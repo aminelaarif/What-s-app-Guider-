@@ -1,0 +1,154 @@
+{
+  "app": {
+    "name": "Guider",
+    "tagline": "WhatsApp automation for service businesses"
+  },
+  "common": {
+    "save": "Save changes",
+    "saving": "Saving…",
+    "saved": "Saved",
+    "cancel": "Cancel",
+    "create": "Create",
+    "creating": "Creating…",
+    "loading": "Loading…",
+    "retry": "Try again",
+    "optional": "optional",
+    "readOnly": "Only owners and admins can change these settings.",
+    "comingIn": "Coming in milestone {{milestone}}",
+    "errorGeneric": "Something went wrong. Please try again.",
+    "errorNetwork": "Can't reach the server. Check your connection and try again."
+  },
+  "languages": {
+    "label": "Language",
+    "en": "English",
+    "fr": "Français",
+    "ar": "العربية",
+    "ar-TN": "تونسي"
+  },
+  "roles": {
+    "owner": "Owner",
+    "admin": "Admin",
+    "agent": "Agent"
+  },
+  "auth": {
+    "email": "Email",
+    "password": "Password",
+    "loginTitle": "Log in to your account",
+    "loginSubtitle": "Welcome back. Enter your details to continue.",
+    "loginSubmit": "Log in",
+    "loggingIn": "Logging in…",
+    "noAccount": "No account yet?",
+    "createAccount": "Create an account",
+    "registerTitle": "Create your account",
+    "registerSubtitle": "Set up your business in less than a minute.",
+    "fullName": "Your name",
+    "businessName": "Business name",
+    "businessLanguage": "Main language for customers",
+    "businessTimezone": "Business timezone",
+    "passwordHint": "At least 10 characters. A short sentence is easiest to remember.",
+    "registerSubmit": "Create account",
+    "registering": "Creating account…",
+    "haveAccount": "Already have an account?",
+    "logout": "Log out"
+  },
+  "nav": {
+    "groups": {
+      "inbox": "Inbox",
+      "automation": "Automation",
+      "system": "System"
+    },
+    "overview": "Overview",
+    "conversations": "Conversations",
+    "customers": "Customers",
+    "automatedReplies": "Automated replies",
+    "welcomeMessages": "Welcome messages",
+    "faqs": "FAQs",
+    "menus": "Chat menus",
+    "keywordRules": "Keyword rules",
+    "workingHours": "Working hours",
+    "awayMessages": "Away messages",
+    "connections": "WhatsApp connections",
+    "automationStatus": "Automation status",
+    "settings": "Settings"
+  },
+  "placeholder": {
+    "overview": "Connection status, conversations, unread messages and automation activity at a glance.",
+    "conversations": "Your WhatsApp inbox: read and reply to customers, assign conversations and hand them over between the bot and your team.",
+    "customers": "Everyone who has contacted your business, with their history, language, tags and notes.",
+    "automatedReplies": "One place to see every automatic reply: welcome messages, FAQs, keyword rules and menus.",
+    "welcomeMessages": "The message new customers receive the first time they write to you, in each of your languages.",
+    "faqs": "Questions customers ask often, with the keywords that trigger each answer.",
+    "menus": "Numbered menus customers can navigate by replying 1, 2, 3…",
+    "keywordRules": "Automatic actions triggered by words like “price”, “location” or “booking”.",
+    "workingHours": "Your opening hours for each day, holidays and timezone.",
+    "awayMessages": "Automatic replies sent outside working hours or when you're away.",
+    "connections": "Connect your WhatsApp number by scanning a QR code, and monitor the connection.",
+    "automationStatus": "Health of the automation engine, recent activity and errors."
+  },
+  "topbar": {
+    "switchBusiness": "Switch business",
+    "yourBusinesses": "Your businesses",
+    "createBusiness": "Create business",
+    "newBusinessTitle": "Create a new business",
+    "newBusinessName": "Business name",
+    "openMenu": "Open menu",
+    "closeMenu": "Close menu",
+    "account": "Account"
+  },
+  "settings": {
+    "title": "Settings",
+    "subtitle": "Your business profile and your account.",
+    "businessTitle": "Business profile",
+    "businessDescription": "Customers may receive this information in automatic replies.",
+    "name": "Business name",
+    "industry": "Industry",
+    "timezone": "Timezone",
+    "timezoneHint": "Used for working hours and message times.",
+    "defaultLanguage": "Default language",
+    "enabledLanguages": "Languages you reply in",
+    "enabledLanguagesHint": "Automatic replies can be written in each of these languages.",
+    "phone": "Phone",
+    "email": "Email",
+    "address": "Address",
+    "locationUrl": "Map link",
+    "locationUrlHint": "A Google Maps link customers can open.",
+    "automation": "Automatic replies",
+    "automationHint": "Turn off to pause every automatic reply for this business. Your team can still reply manually.",
+    "savedMessage": "Settings saved.",
+    "accountTitle": "Your account",
+    "accountDescription": "This information is only visible to your team.",
+    "profileSaved": "Profile saved.",
+    "passwordTitle": "Change password",
+    "passwordDescription": "Changing your password logs you out on every other device.",
+    "currentPassword": "Current password",
+    "newPassword": "New password",
+    "changePassword": "Change password",
+    "passwordChanged": "Password changed. Your other sessions were logged out."
+  },
+  "industries": {
+    "padel": "Padel / sports club",
+    "restaurant": "Restaurant / café",
+    "gym": "Gym / fitness",
+    "hotel": "Hotel",
+    "salon": "Beauty salon / barber",
+    "realEstate": "Real estate",
+    "other": "Other"
+  },
+  "notFound": {
+    "title": "Page not found",
+    "description": "The page you're looking for doesn't exist or was moved.",
+    "home": "Go to the dashboard",
+    "businessTitle": "Business not found",
+    "businessDescription": "This business doesn't exist, or your account doesn't have access to it."
+  },
+  "status": {
+    "title": "System status"
+  },
+  "errors": {
+    "INVALID_CREDENTIALS": "Email or password is incorrect.",
+    "EMAIL_TAKEN": "An account with this email already exists.",
+    "RATE_LIMITED": "Too many attempts. Please wait a minute and try again.",
+    "FORBIDDEN": "You don't have permission to do this.",
+    "VALIDATION_FAILED": "Please check the highlighted fields."
+  }
+}

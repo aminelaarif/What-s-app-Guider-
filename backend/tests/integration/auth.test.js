@@ -169,3 +169,19 @@ describe('change password', () => {
     assert.equal(res.body.error.details[0].path, 'currentPassword');
   });
 });
+
+describe('update my profile', () => {
+  it('saves the preferred UI language and name', async () => {
+    const { agent, csrf } = await registerUser(t.app);
+    const res = await agent.patch('/api/v1/auth/me').set('X-CSRF-Token', csrf).send({ preferredLanguage: 'ar-TN', fullName: 'Amine L' });
+    assert.equal(res.status, 200);
+    assert.equal(res.body.user.preferredLanguage, 'ar-TN');
+    assert.equal(res.body.user.fullName, 'Amine L');
+  });
+
+  it('rejects unknown languages and fields', async () => {
+    const { agent, csrf } = await registerUser(t.app);
+    assert.equal((await agent.patch('/api/v1/auth/me').set('X-CSRF-Token', csrf).send({ preferredLanguage: 'de' })).status, 422);
+    assert.equal((await agent.patch('/api/v1/auth/me').set('X-CSRF-Token', csrf).send({ email: 'x@y.com' })).status, 422);
+  });
+});

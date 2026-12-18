@@ -50,3 +50,8 @@ export async function changePassword(req, res) {
   await authService.changePassword(req.body, req);
   res.status(204).end();
 }
+
+export async function updateMe(req, res) {
+  const user = await authService.updateMe(req.body, req);
+  res.json(await meBody(user, req.session));
+}

@@ -1,0 +1,154 @@
+{
+  "app": {
+    "name": "Guider",
+    "tagline": "L'automatisation WhatsApp pour les entreprises de services"
+  },
+  "common": {
+    "save": "Enregistrer",
+    "saving": "Enregistrement…",
+    "saved": "Enregistré",
+    "cancel": "Annuler",
+    "create": "Créer",
+    "creating": "Création…",
+    "loading": "Chargement…",
+    "retry": "Réessayer",
+    "optional": "facultatif",
+    "readOnly": "Seuls les propriétaires et les administrateurs peuvent modifier ces paramètres.",
+    "comingIn": "Disponible à l'étape {{milestone}}",
+    "errorGeneric": "Une erreur est survenue. Veuillez réessayer.",
+    "errorNetwork": "Impossible de joindre le serveur. Vérifiez votre connexion et réessayez."
+  },
+  "languages": {
+    "label": "Langue",
+    "en": "English",
+    "fr": "Français",
+    "ar": "العربية",
+    "ar-TN": "تونسي"
+  },
+  "roles": {
+    "owner": "Propriétaire",
+    "admin": "Administrateur",
+    "agent": "Agent"
+  },
+  "auth": {
+    "email": "E-mail",
+    "password": "Mot de passe",
+    "loginTitle": "Connexion à votre compte",
+    "loginSubtitle": "Bon retour. Saisissez vos identifiants pour continuer.",
+    "loginSubmit": "Se connecter",
+    "loggingIn": "Connexion…",
+    "noAccount": "Pas encore de compte ?",
+    "createAccount": "Créer un compte",
+    "registerTitle": "Créez votre compte",
+    "registerSubtitle": "Configurez votre entreprise en moins d'une minute.",
+    "fullName": "Votre nom",
+    "businessName": "Nom de l'entreprise",
+    "businessLanguage": "Langue principale des clients",
+    "businessTimezone": "Fuseau horaire de l'entreprise",
+    "passwordHint": "Au moins 10 caractères. Une courte phrase est plus facile à retenir.",
+    "registerSubmit": "Créer le compte",
+    "registering": "Création du compte…",
+    "haveAccount": "Vous avez déjà un compte ?",
+    "logout": "Se déconnecter"
+  },
+  "nav": {
+    "groups": {
+      "inbox": "Messagerie",
+      "automation": "Automatisation",
+      "system": "Système"
+    },
+    "overview": "Vue d'ensemble",
+    "conversations": "Conversations",
+    "customers": "Clients",
+    "automatedReplies": "Réponses automatiques",
+    "welcomeMessages": "Messages de bienvenue",
+    "faqs": "FAQ",
+    "menus": "Menus de discussion",
+    "keywordRules": "Règles par mots-clés",
+    "workingHours": "Horaires d'ouverture",
+    "awayMessages": "Messages d'absence",
+    "connections": "Connexions WhatsApp",
+    "automationStatus": "État de l'automatisation",
+    "settings": "Paramètres"
+  },
+  "placeholder": {
+    "overview": "L'état de la connexion, les conversations, les messages non lus et l'activité de l'automatisation en un coup d'œil.",
+    "conversations": "Votre messagerie WhatsApp : lisez et répondez aux clients, assignez les conversations et passez le relais entre le bot et votre équipe.",
+    "customers": "Toutes les personnes qui ont contacté votre entreprise, avec leur historique, leur langue, leurs étiquettes et vos notes.",
+    "automatedReplies": "Toutes les réponses automatiques au même endroit : bienvenue, FAQ, règles par mots-clés et menus.",
+    "welcomeMessages": "Le message reçu par un nouveau client lors de son premier contact, dans chacune de vos langues.",
+    "faqs": "Les questions fréquentes de vos clients, avec les mots-clés qui déclenchent chaque réponse.",
+    "menus": "Des menus numérotés que les clients parcourent en répondant 1, 2, 3…",
+    "keywordRules": "Des actions automatiques déclenchées par des mots comme « prix », « adresse » ou « réservation ».",
+    "workingHours": "Vos horaires pour chaque jour, les jours fériés et le fuseau horaire.",
+    "awayMessages": "Des réponses automatiques envoyées en dehors des horaires ou pendant votre absence.",
+    "connections": "Connectez votre numéro WhatsApp en scannant un QR code et surveillez la connexion.",
+    "automationStatus": "La santé du moteur d'automatisation, l'activité récente et les erreurs."
+  },
+  "topbar": {
+    "switchBusiness": "Changer d'entreprise",
+    "yourBusinesses": "Vos entreprises",
+    "createBusiness": "Créer une entreprise",
+    "newBusinessTitle": "Créer une nouvelle entreprise",
+    "newBusinessName": "Nom de l'entreprise",
+    "openMenu": "Ouvrir le menu",
+    "closeMenu": "Fermer le menu",
+    "account": "Compte"
+  },
+  "settings": {
+    "title": "Paramètres",
+    "subtitle": "Le profil de votre entreprise et votre compte.",
+    "businessTitle": "Profil de l'entreprise",
+    "businessDescription": "Vos clients peuvent recevoir ces informations dans les réponses automatiques.",
+    "name": "Nom de l'entreprise",
+    "industry": "Secteur",
+    "timezone": "Fuseau horaire",
+    "timezoneHint": "Utilisé pour les horaires d'ouverture et l'heure des messages.",
+    "defaultLanguage": "Langue par défaut",
+    "enabledLanguages": "Langues de réponse",
+    "enabledLanguagesHint": "Les réponses automatiques peuvent être rédigées dans chacune de ces langues.",
+    "phone": "Téléphone",
+    "email": "E-mail",
+    "address": "Adresse",
+    "locationUrl": "Lien de localisation",
+    "locationUrlHint": "Un lien Google Maps que vos clients peuvent ouvrir.",
+    "automation": "Réponses automatiques",
+    "automationHint": "Désactivez pour suspendre toutes les réponses automatiques de cette entreprise. Votre équipe peut toujours répondre manuellement.",
+    "savedMessage": "Paramètres enregistrés.",
+    "accountTitle": "Votre compte",
+    "accountDescription": "Ces informations ne sont visibles que par votre équipe.",
+    "profileSaved": "Profil enregistré.",
+    "passwordTitle": "Changer le mot de passe",
+    "passwordDescription": "Changer votre mot de passe vous déconnecte de tous vos autres appareils.",
+    "currentPassword": "Mot de passe actuel",
+    "newPassword": "Nouveau mot de passe",
+    "changePassword": "Changer le mot de passe",
+    "passwordChanged": "Mot de passe changé. Vos autres sessions ont été déconnectées."
+  },
+  "industries": {
+    "padel": "Padel / club sportif",
+    "restaurant": "Restaurant / café",
+    "gym": "Salle de sport",
+    "hotel": "Hôtel",
+    "salon": "Salon de beauté / coiffeur",
+    "realEstate": "Immobilier",
+    "other": "Autre"
+  },
+  "notFound": {
+    "title": "Page introuvable",
+    "description": "La page que vous cherchez n'existe pas ou a été déplacée.",
+    "home": "Aller au tableau de bord",
+    "businessTitle": "Entreprise introuvable",
+    "businessDescription": "Cette entreprise n'existe pas, ou votre compte n'y a pas accès."
+  },
+  "status": {
+    "title": "État du système"
+  },
+  "errors": {
+    "INVALID_CREDENTIALS": "E-mail ou mot de passe incorrect.",
+    "EMAIL_TAKEN": "Un compte existe déjà avec cet e-mail.",
+    "RATE_LIMITED": "Trop de tentatives. Patientez une minute et réessayez.",
+    "FORBIDDEN": "Vous n'avez pas l'autorisation de faire cela.",
+    "VALIDATION_FAILED": "Veuillez vérifier les champs signalés."
+  }
+}

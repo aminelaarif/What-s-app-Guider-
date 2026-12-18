@@ -24,3 +24,8 @@ export async function updatePassword(id, passwordHash, { trx } = {}) {
 export async function touchLogin(id, { trx } = {}) {
   await (trx ?? db)('users').where({ id }).update({ last_login_at: db.fn.now() });
 }
+
+export async function updateProfile(id, patch, { trx } = {}) {
+  const [user] = await (trx ?? db)('users').where({ id }).update(patch).returning('*');
+  return user;
+}

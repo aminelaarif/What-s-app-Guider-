@@ -1,0 +1,106 @@
+{
+  "_comment": "Tunisian Arabic (Derja). Any key missing here falls back to ar.json (Modern Standard Arabic). DRAFT: to be reviewed by a native speaker.",
+  "common": {
+    "save": "سجّل التبديلات",
+    "saving": "قاعد يسجّل…",
+    "saved": "تسجّل",
+    "cancel": "بطّل",
+    "create": "اعمل",
+    "creating": "قاعد يتعمل…",
+    "loading": "قاعد يتحمّل…",
+    "retry": "عاود جرّب",
+    "optional": "موش لازم",
+    "readOnly": "كان المولى والمسؤولين ينجموا يبدّلوا الإعدادات هاذي.",
+    "comingIn": "جاي في المرحلة {{milestone}}",
+    "errorGeneric": "صار مشكل. عاود جرّب.",
+    "errorNetwork": "ما نجمناش نوصلو للسيرفور. ثبّت في الكونكسيون متاعك وعاود جرّب."
+  },
+  "languages": {
+    "label": "اللغة",
+    "en": "English",
+    "fr": "Français",
+    "ar": "العربية",
+    "ar-TN": "تونسي"
+  },
+  "roles": {
+    "owner": "المولى",
+    "admin": "مسؤول",
+    "agent": "خدّام"
+  },
+  "auth": {
+    "loginTitle": "ادخل لحسابك",
+    "loginSubtitle": "مرحبا بيك من جديد. دخّل المعلومات متاعك باش تكمّل.",
+    "loginSubmit": "ادخل",
+    "loggingIn": "قاعد يدخل…",
+    "noAccount": "ما عندكش حساب؟",
+    "createAccount": "اعمل حساب",
+    "registerTitle": "اعمل حسابك",
+    "registerSubtitle": "حضّر البيزنس متاعك في أقل من دقيقة.",
+    "fullName": "اسمك",
+    "businessName": "اسم البيزنس",
+    "businessLanguage": "اللغة الأساسية متاع الكليونات",
+    "businessTimezone": "التوقيت متاع البيزنس",
+    "passwordHint": "على الأقل 10 حروف. جملة صغيرة أسهل باش تتفكّرها.",
+    "registerSubmit": "اعمل الحساب",
+    "registering": "قاعد يتعمل الحساب…",
+    "haveAccount": "عندك حساب ديجا؟",
+    "logout": "اخرج"
+  },
+  "nav": {
+    "groups": {
+      "inbox": "الميساجات",
+      "automation": "الأوتوماتيك",
+      "system": "السيستام"
+    },
+    "overview": "نظرة عامة",
+    "conversations": "المحادثات",
+    "customers": "الكليونات",
+    "automatedReplies": "الردود الأوتوماتيك",
+    "welcomeMessages": "ميساجات الترحيب",
+    "faqs": "الأسئلة اللي يتعاودو",
+    "menus": "المنيوات",
+    "keywordRules": "قواعد الكلمات",
+    "workingHours": "أوقات الخدمة",
+    "awayMessages": "ميساجات الغياب",
+    "connections": "الربط بالواتساب",
+    "automationStatus": "حالة الأوتوماتيك",
+    "settings": "الإعدادات"
+  },
+  "topbar": {
+    "switchBusiness": "بدّل البيزنس",
+    "yourBusinesses": "البيزنسات متاعك",
+    "createBusiness": "اعمل بيزنس جديد",
+    "newBusinessTitle": "اعمل بيزنس جديد",
+    "newBusinessName": "اسم البيزنس",
+    "openMenu": "حلّ المنيو",
+    "closeMenu": "سكّر المنيو",
+    "account": "الحساب"
+  },
+  "settings": {
+    "subtitle": "الملف متاع البيزنس والحساب متاعك.",
+    "businessTitle": "الملف متاع البيزنس",
+    "businessDescription": "الكليونات ينجموا يوصلوهم المعلومات هاذي في الردود الأوتوماتيك.",
+    "name": "اسم البيزنس",
+    "timezoneHint": "يتستعمل لأوقات الخدمة ووقت الميساجات.",
+    "enabledLanguages": "اللغات اللي تجاوب بيهم",
+    "automation": "الردود الأوتوماتيك",
+    "automationHint": "سكّرها باش توقف الردود الأوتوماتيك الكل. الفريق متاعك ينجم يجاوب بيدو.",
+    "savedMessage": "الإعدادات تسجّلت.",
+    "accountTitle": "الحساب متاعك",
+    "passwordTitle": "بدّل كلمة السر",
+    "passwordDescription": "كي تبدّل كلمة السر، تخرج من الأجهزة الأخرى الكل.",
+    "currentPassword": "كلمة السر الحالية",
+    "newPassword": "كلمة السر الجديدة",
+    "changePassword": "بدّل كلمة السر",
+    "passwordChanged": "كلمة السر تبدّلت. خرجناك من الأجهزة الأخرى."
+  },
+  "notFound": {
+    "title": "الصفحة موش موجودة",
+    "home": "ارجع للوحة التحكم",
+    "businessTitle": "البيزنس موش موجود"
+  },
+  "errors": {
+    "INVALID_CREDENTIALS": "الإيميل ولا كلمة السر غالطين.",
+    "RATE_LIMITED": "برشا محاولات. استنّى دقيقة وعاود جرّب."
+  }
+}

@@ -26,3 +26,10 @@ export const changePasswordBody = z.object({
   currentPassword: z.string().min(1).max(PASSWORD_MAX),
   newPassword: z.string().max(PASSWORD_MAX),
 });
+
+export const updateMeBody = z
+  .object({
+    fullName: z.string().trim().min(2).max(120).optional(),
+    preferredLanguage: z.enum(LANGUAGES).optional(),
+  })
+  .strict();

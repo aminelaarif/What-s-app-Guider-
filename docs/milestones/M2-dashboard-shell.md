@@ -1,6 +1,8 @@
 # M2: Dashboard shell (login, layout, languages, RTL)
 
-**Status:** proposed, waiting for approval. No code has been written for it yet.
+**Status:** done (approved 2026-12-18). The test steps below were run in headless Chrome against the Docker stack. 39 backend tests pass.
+
+> **Review needed:** the Arabic and especially the Tunisian (Derja) texts in `frontend/src/i18n/locales/ar.json` and `ar-TN.json` are drafts. Any phrase missing from `ar-TN.json` falls back to Modern Standard Arabic. Validation messages that come from the server are still in English for now.
 
 ## Goal
 

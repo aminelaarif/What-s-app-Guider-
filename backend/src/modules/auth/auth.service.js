@@ -112,3 +112,12 @@ export async function changePassword({ currentPassword, newPassword }, req) {
     await audit.record({ actorUserId: user.id, action: 'auth.password_change', targetType: 'user', targetId: user.id, req }, { trx });
   });
 }
+
+// Profile fields the user can change themselves (name, UI language).
+export async function updateMe(input, req) {
+  const patch = {};
+  if (input.fullName !== undefined) patch.full_name = input.fullName;
+  if (input.preferredLanguage !== undefined) patch.preferred_language = input.preferredLanguage;
+  if (Object.keys(patch).length === 0) return req.user;
+  return usersRepo.updateProfile(req.user.id, patch);
+}

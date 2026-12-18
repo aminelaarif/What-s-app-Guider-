@@ -2,7 +2,7 @@
 
 A multi-tenant SaaS that lets service businesses (padel clubs, restaurants, gyms, salons, hotels, real-estate agencies…) automate WhatsApp customer communication: welcome messages, menus, FAQs, keyword replies, working hours, away messages and human handoff, all managed from a web dashboard.
 
-> **Status: M1 (database, authentication, businesses) done.** Next milestone: M2 (dashboard shell with login and RTL).
+> **Status: M2 (dashboard shell) done.** Next milestone: M3 (WhatsApp gateway and QR connection).
 
 ## Stack
 
@@ -34,7 +34,8 @@ docker compose up --build
 
 | What | Where |
 |---|---|
-| Status page (React) | http://localhost:5173 |
+| Dashboard (React) | http://localhost:5173 |
+| System status page | http://localhost:5173/status |
 | API health | http://localhost:3000/health |
 | n8n editor | http://localhost:5678 |
 
