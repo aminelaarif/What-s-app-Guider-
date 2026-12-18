@@ -1,0 +1,68 @@
+// Builds the two Express apps without starting them, so tests can use them
+// directly (supertest) and api.js can start them on real ports.
+import express from 'express';
+import helmet from 'helmet';
+import cookieParser from 'cookie-parser';
+import { checkDb } from './lib/db.js';
+import { checkRedis } from './lib/redis.js';
+import { requireJson } from './middleware/requireJson.js';
+import { createErrorHandler, notFoundHandler } from './middleware/errorHandler.js';
+import { createRateLimiters } from './middleware/rateLimit.js';
+import { authRouter } from './modules/auth/auth.routes.js';
+import { businessesRouter } from './modules/businesses/businesses.routes.js';
+
+export function createApps({ redis, logger }) {
+  const limiters = createRateLimiters(redis);
+
+  async function healthReport() {
+    const [dbOk, redisOk] = await Promise.all([checkDb(), checkRedis(redis)]);
+    return {
+      ok: dbOk && redisOk,
+      body: {
+        status: dbOk && redisOk ? 'ok' : 'degraded',
+        db: dbOk ? 'ok' : 'down',
+        redis: redisOk ? 'ok' : 'down',
+        time: new Date().toISOString(),
+      },
+    };
+  }
+  const health = async (_req, res) => {
+    const { ok, body } = await healthReport();
+    res.status(ok ? 200 : 503).json(body);
+  };
+
+  // -------------------------------------------------------------- public app
+  const publicApp = express();
+  publicApp.disable('x-powered-by');
+  // Requests arrive through a proxy (Vite in development, Caddy/nginx in
+  // production) on a private network. Trusting those addresses makes req.ip the
+  // real client IP, which rate limiting and audit logs need.
+  publicApp.set('trust proxy', 'loopback, uniquelocal');
+  publicApp.use(helmet());
+  publicApp.use(express.json({ limit: '100kb' }));
+  publicApp.use(cookieParser());
+
+  publicApp.get('/health', health);
+
+  const apiV1 = express.Router();
+  apiV1.use(requireJson);
+  apiV1.get('/health', health);
+  apiV1.use('/auth', authRouter({ limiters }));
+  apiV1.use('/businesses', businessesRouter({ limiters }));
+  publicApp.use('/api/v1', apiV1);
+
+  publicApp.use(notFoundHandler);
+  publicApp.use(createErrorHandler(logger));
+
+  // ------------------------------------------------------------ internal app
+  // Only n8n calls this app. Its routes arrive in M7, each requiring the API key
+  // and a context token. Health stays open so n8n can check the backend is up.
+  const internalApp = express();
+  internalApp.disable('x-powered-by');
+  internalApp.use(express.json({ limit: '100kb' }));
+  internalApp.get('/internal/v1/health', (_req, res) => res.json({ status: 'ok' }));
+  internalApp.use(notFoundHandler);
+  internalApp.use(createErrorHandler(logger));
+
+  return { publicApp, internalApp };
+}

@@ -1,0 +1,31 @@
+// /api/v1/businesses
+//
+// Order of checks on tenant routes:
+//   requireAuth → requireCsrf → requireMembership → requireRole → validate → controller
+import { Router } from 'express';
+import { requireAuth } from '../../middleware/requireAuth.js';
+import { requireCsrf } from '../../middleware/csrf.js';
+import { requireMembership } from '../../middleware/requireMembership.js';
+import { requireRole } from '../../middleware/requireRole.js';
+import { validate } from '../../middleware/validate.js';
+import * as controller from './businesses.controller.js';
+import { createBusinessBody, updateBusinessBody } from './businesses.schemas.js';
+
+export function businessesRouter({ limiters }) {
+  const router = Router();
+  router.use(requireAuth, limiters.api, requireCsrf);
+
+  router.get('/', controller.list);
+  router.post('/', validate({ body: createBusinessBody }), controller.create);
+
+  router.get('/:businessId', requireMembership, controller.get);
+  router.patch(
+    '/:businessId',
+    requireMembership,
+    requireRole('owner', 'admin'),
+    validate({ body: updateBusinessBody }),
+    controller.update,
+  );
+
+  return router;
+}

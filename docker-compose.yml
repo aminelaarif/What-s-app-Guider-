@@ -92,6 +92,7 @@ services:
       # Live reload in development: your edits in ./backend/src restart the process.
       - ./backend/src:/app/src
       - ./backend/migrations:/app/migrations
+      - ./backend/tests:/app/tests
     ports:
       - "${API_PORT:-3000}:${API_PORT:-3000}"
       # INTERNAL_PORT is deliberately NOT published. Only n8n (same network) can reach it.

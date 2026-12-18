@@ -1,0 +1,79 @@
+# Ready-made requests for M1.
+# Use with the VS Code "REST Client" extension (click "Send Request" above each one),
+# or copy them into Postman / Insomnia.
+#
+# Steps: run "register" (or "login"), copy csrfToken and business.id from the
+# response into the two variables below, then try the other requests.
+
+@base = http://localhost:3000/api/v1
+@csrf = paste-csrfToken-here
+@businessId = paste-business-id-here
+
+### Register: creates your user + first business, and logs you in
+POST {{base}}/auth/register
+Content-Type: application/json
+
+{
+  "email": "amine@example.com",
+  "password": "correct-horse-battery",
+  "fullName": "Amine",
+  "businessName": "Padel Club Lac 2",
+  "businessTimezone": "Africa/Tunis",
+  "businessDefaultLanguage": "ar-TN"
+}
+
+### Login
+POST {{base}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "amine@example.com",
+  "password": "correct-horse-battery"
+}
+
+### Who am I? (also returns a fresh csrfToken)
+GET {{base}}/auth/me
+
+### My businesses
+GET {{base}}/businesses
+
+### One business
+GET {{base}}/businesses/{{businessId}}
+
+### Update business settings (owner/admin, needs CSRF token)
+PATCH {{base}}/businesses/{{businessId}}
+Content-Type: application/json
+X-CSRF-Token: {{csrf}}
+
+{
+  "phone": "+21671000000",
+  "enabledLanguages": ["ar-TN", "fr"],
+  "locationUrl": "https://maps.google.com/?q=Lac+2+Tunis"
+}
+
+### Same request WITHOUT the CSRF token → 403
+PATCH {{base}}/businesses/{{businessId}}
+Content-Type: application/json
+
+{ "name": "Should fail" }
+
+### Create a second business
+POST {{base}}/businesses
+Content-Type: application/json
+X-CSRF-Token: {{csrf}}
+
+{ "name": "Restaurant Yasmine", "defaultLanguage": "fr", "enabledLanguages": ["fr", "ar-TN"] }
+
+### Change password (logs out your other sessions)
+POST {{base}}/auth/password
+Content-Type: application/json
+X-CSRF-Token: {{csrf}}
+
+{ "currentPassword": "correct-horse-battery", "newPassword": "a-brand-new-passphrase" }
+
+### Logout
+POST {{base}}/auth/logout
+Content-Type: application/json
+X-CSRF-Token: {{csrf}}
+
+{}

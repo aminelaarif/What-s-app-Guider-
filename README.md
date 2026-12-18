@@ -2,7 +2,7 @@
 
 A multi-tenant SaaS that lets service businesses (padel clubs, restaurants, gyms, salons, hotels, real-estate agencies…) automate WhatsApp customer communication: welcome messages, menus, FAQs, keyword replies, working hours, away messages and human handoff, all managed from a web dashboard.
 
-> **Status: M0 (infrastructure skeleton) done.** Architecture approved. Next milestone: M1 (database, authentication, businesses).
+> **Status: M1 (database, authentication, businesses) done.** Next milestone: M2 (dashboard shell with login and RTL).
 
 ## Stack
 
@@ -38,7 +38,7 @@ docker compose up --build
 | API health | http://localhost:3000/health |
 | n8n editor | http://localhost:5678 |
 
-The full test steps for the current milestone are in [docs/milestones](docs/milestones/).
+Run the backend tests with `docker compose exec api npm test`. The full test steps for each milestone are in [docs/milestones](docs/milestones/), and ready-made API requests are in [docs/api](docs/api/).
 
 ## Architecture documents
 

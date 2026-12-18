@@ -1,6 +1,6 @@
 # M1: Database, authentication and businesses
 
-**Status:** proposed, waiting for approval. No code has been written for it yet.
+**Status:** done (approved 2026-12-18). 37 automated tests pass, and the manual checks below were run against the Docker stack.
 
 ## Goal
 
@@ -85,9 +85,10 @@ Inviting employees by email waits until there's an email-sending milestone. The 
 ### Root
 | File | Purpose |
 |---|---|
-| `docker-compose.yml` | Changed: a Postgres init script also creates the `wa_platform_test` database |
-| `infra/postgres/init/01-test-db.sql` | Creates the test database the first time the volume is initialized |
+| `docker-compose.yml` | Changed: mounts `backend/tests` into the API container so `npm test` runs there |
 | `docs/api/auth-and-businesses.http` | Ready-made requests you can run from VS Code's REST Client or adapt for Postman |
+
+*Change from the plan:* instead of a Postgres init script, the test helper creates the `wa_platform_test` database when it's missing. Init scripts only run on a brand-new volume, so the script wouldn't have worked on the volume you already created in M0. Tests also use Redis database 15, so they never touch development data.
 
 ## How you'll test it
 
