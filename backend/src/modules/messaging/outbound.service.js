@@ -4,7 +4,7 @@
 // Idempotency: the caller sends a unique key per message. If the same key
 // comes again (double click, network retry), the first message is returned
 // and nothing is sent twice.
-import { db } from '../../lib/db.js';
+import { transaction } from '../../lib/db.js';
 import { errors } from '../../lib/errors.js';
 import { queueOutboundMessage } from '../../lib/queues.js';
 import * as accountsRepo from '../whatsapp/accounts.repository.js';
@@ -40,7 +40,7 @@ export function createOutboundService({ outboundQueue, broker }) {
       }
       await connectedAccount(businessId, conversation.whatsapp_account_id);
 
-      const message = await db.transaction(async (trx) => {
+      const message = await transaction(async (trx) => {
         const inserted = await messagesRepo.insertOutbound(
           businessId,
           { conversationId, accountId: conversation.whatsapp_account_id, senderType, senderMemberId, automationSource, webhookEventId, body, idempotencyKey },

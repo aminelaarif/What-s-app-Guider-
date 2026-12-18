@@ -8,7 +8,7 @@ export const inboxBase = (u) => `/api/v1/businesses/${u.businessId}/conversation
 
 export async function connectedAccount(t, gw, { phone = '21698000000', owner } = {}) {
   const user = owner ?? (await registerUser(t.app));
-  const status = async (id) => (await t.db('whatsapp_sessions').where({ whatsapp_account_id: id }).first())?.status;
+  const status = async (id) => (await t.prisma.whatsapp_sessions.findFirst({ where: { whatsapp_account_id: id } }))?.status;
   const created = await user.agent.post(`${waBase(user)}/accounts`).set('X-CSRF-Token', user.csrf).send({});
   const id = created.body.account.id;
   await user.agent.post(`${waBase(user)}/accounts/${id}/connect`).set('X-CSRF-Token', user.csrf).send({});

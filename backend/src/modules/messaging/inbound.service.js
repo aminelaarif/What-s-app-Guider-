@@ -3,7 +3,7 @@
 //
 // Trust boundary: the message carries only the account id. Which business it
 // belongs to comes from OUR database, never from the message.
-import { db } from '../../lib/db.js';
+import { transaction } from '../../lib/db.js';
 import * as accountsRepo from '../whatsapp/accounts.repository.js';
 import * as customersRepo from './customers.repository.js';
 import * as conversationsRepo from './conversations.repository.js';
@@ -41,7 +41,7 @@ export function createInboundService({ broker, logger, deliveryQueue = null }) {
       const inbound = m.direction === 'inbound';
       let result;
       try {
-        result = await db.transaction(async (trx) => {
+        result = await transaction(async (trx) => {
           const customer = await customersRepo.upsertFromMessage(
             businessId,
             { ...m.customer, at: m.timestamp, inbound },

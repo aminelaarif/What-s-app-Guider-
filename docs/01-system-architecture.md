@@ -58,7 +58,7 @@ Only the reverse proxy is exposed to the internet. It routes `/` to the frontend
 
 | Need | Choice | Why |
 |---|---|---|
-| DB access + migrations | **Knex** | Plain SQL-shaped query builder with migrations. You learn real SQL, with no code generation or hidden magic. |
+| DB access + migrations | **Prisma** (7, with the `pg` driver adapter) | A readable schema file (`prisma/schema.prisma`), typed model queries for simple reads and writes, and Prisma Migrate. Queries Prisma can't express (ON CONFLICT, row locks, forward-only status updates, trigram search) stay as SQL through `$queryRaw`, whose values are always sent as parameters. Switched from Knex after M7 (see `docs/milestones/prisma-switch.md`). |
 | Validation | **zod** | One schema validates request bodies, internal payloads and env vars |
 | Queues / retries | **BullMQ** (on Redis) | Retries with backoff, delayed jobs, per-account concurrency |
 | Logging | **pino** | Fast structured JSON logs; one `requestId`/`eventId` follows a message end to end |
@@ -165,9 +165,11 @@ whatsapp-automation/
 ```
 backend/
 ├── package.json
-├── knexfile.js
+├── prisma.config.js              # Prisma CLI settings (schema path, migrations, DATABASE_URL)
+├── prisma/
+│   ├── schema.prisma             # every table, as Prisma models (snake_case, same as the columns)
+│   └── migrations/               # SQL migrations, applied by `npm run migrate` / at dev start-up
 ├── Dockerfile                    # includes Chromium deps; same image for api and gateway
-├── migrations/                   # 001_users_businesses.js, 002_whatsapp.js, ...
 ├── seeds/                        # demo business, demo FAQs
 ├── src/
 │   ├── api.js                    # entry: Express HTTP server + queue consumers

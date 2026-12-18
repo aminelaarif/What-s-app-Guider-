@@ -63,7 +63,7 @@ Later modules: booking (Google Calendar), Google Sheets export, OpenAI-assisted 
 |---|---|---|---|
 | D1 | Process architecture | A single process / **B API + gateway** / C container per tenant | **B** (01 §1) |
 | D2 | Session storage | **LocalAuth on Docker volume** / RemoteAuth (S3) now | **LocalAuth** now, RemoteAuth at multi-server stage |
-| D3 | DB access | **Knex** / Prisma / raw `pg` | **Knex** (SQL-close, simple migrations, plain JS) |
+| D3 | DB access | Knex / **Prisma** / raw `pg` | **Prisma** since the switch after M7 (asked for by the owner). M0 to M7 were built with Knex. |
 | D4 | Dashboard realtime | **SSE** / Socket.IO | **SSE** (one-way is enough; no extra dependency) |
 | D5 | Dashboard auth | **Cookie session** / JWT | **Cookie session** (simpler revocation, safer storage) |
 | D6 | Matching logic location | n8n Code nodes / **backend `automation/match`, n8n orchestrates** | **Backend matching**: unit-testable, one normalizer, n8n stays readable |

@@ -1,31 +1,29 @@
-// SQL for the users table. Users are global (not tied to one business).
-import { db } from '../../lib/db.js';
+// Queries for the users table. Users are global (not tied to one business).
+import { prisma } from '../../lib/db.js';
 
-export async function findById(id, { trx } = {}) {
-  return (trx ?? db)('users').where({ id }).whereNull('disabled_at').first();
+export function findById(id, { trx } = {}) {
+  return (trx ?? prisma).users.findFirst({ where: { id, disabled_at: null } });
 }
 
-export async function findByEmail(email, { trx } = {}) {
+export function findByEmail(email, { trx } = {}) {
   // email is citext, so this comparison is case-insensitive.
-  return (trx ?? db)('users').where({ email }).first();
+  return (trx ?? prisma).users.findUnique({ where: { email } });
 }
 
-export async function create({ email, passwordHash, fullName, preferredLanguage }, { trx } = {}) {
-  const [user] = await (trx ?? db)('users')
-    .insert({ email, password_hash: passwordHash, full_name: fullName, preferred_language: preferredLanguage })
-    .returning('*');
-  return user;
+export function create({ email, passwordHash, fullName, preferredLanguage }, { trx } = {}) {
+  return (trx ?? prisma).users.create({
+    data: { email, password_hash: passwordHash, full_name: fullName, preferred_language: preferredLanguage },
+  });
 }
 
 export async function updatePassword(id, passwordHash, { trx } = {}) {
-  await (trx ?? db)('users').where({ id }).update({ password_hash: passwordHash });
+  await (trx ?? prisma).users.update({ where: { id }, data: { password_hash: passwordHash } });
 }
 
 export async function touchLogin(id, { trx } = {}) {
-  await (trx ?? db)('users').where({ id }).update({ last_login_at: db.fn.now() });
+  await (trx ?? prisma).users.update({ where: { id }, data: { last_login_at: new Date() } });
 }
 
-export async function updateProfile(id, patch, { trx } = {}) {
-  const [user] = await (trx ?? db)('users').where({ id }).update(patch).returning('*');
-  return user;
+export function updateProfile(id, patch, { trx } = {}) {
+  return (trx ?? prisma).users.update({ where: { id }, data: patch });
 }

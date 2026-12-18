@@ -38,8 +38,8 @@ describe('register', () => {
       email: uniqueEmail(), password: STRONG_PASSWORD, fullName: 'A B', businessName: 'Biz',
     });
     const token = res.headers['set-cookie'].find((c) => c.startsWith('sid=')).split(';')[0].slice(4);
-    const user = await t.db('users').first();
-    const session = await t.db('user_sessions').first();
+    const user = await t.prisma.users.findFirst();
+    const session = await t.prisma.user_sessions.findFirst();
     assert.match(user.password_hash, /^\$argon2id\$/);
     assert.notEqual(session.token_hash, token);
     assert.equal(session.token_hash.length, 64);
@@ -114,7 +114,7 @@ describe('login and logout', () => {
     const res = await agent.post('/api/v1/auth/logout').set('X-CSRF-Token', csrf).send({});
     assert.equal(res.status, 204);
     assert.equal((await agent.get('/api/v1/auth/me')).status, 401);
-    const session = await t.db('user_sessions').first();
+    const session = await t.prisma.user_sessions.findFirst();
     assert.ok(session.revoked_at);
   });
 
@@ -132,7 +132,7 @@ describe('login and logout', () => {
     const { payload } = await registerUser(t.app);
     await request(t.app).post('/api/v1/auth/login').send({ email: payload.email, password: 'wrong-password-123' });
     await request(t.app).post('/api/v1/auth/login').send({ email: payload.email, password: payload.password });
-    const actions = (await t.db('audit_logs').orderBy('id')).map((r) => r.action);
+    const actions = (await t.prisma.audit_logs.findMany({ orderBy: { id: 'asc' } })).map((r) => r.action);
     assert.deepEqual(actions, ['business.create', 'auth.register', 'auth.login_failed', 'auth.login']);
   });
 });

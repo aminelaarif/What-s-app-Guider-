@@ -3,7 +3,8 @@
 import { once } from 'node:events';
 import pg from 'pg';
 import request from 'supertest';
-import { db } from '../../src/lib/db.js';
+import { prisma } from '../../src/lib/db.js';
+import { migrate } from '../../src/lib/migrate.js';
 import { createRedis } from '../../src/lib/redis.js';
 import { createLogger } from '../../src/lib/logger.js';
 import { createApps } from '../../src/app.js';
@@ -43,7 +44,7 @@ async function ensureTestDatabase() {
 
 export async function setupTestApp() {
   await ensureTestDatabase();
-  await db.migrate.latest({ directory: './migrations' });
+  await migrate(process.env.DATABASE_URL);
   const logger = createLogger('test');
   const redis = createRedis(logger);
   await once(redis, 'ready');
@@ -57,7 +58,7 @@ export async function setupTestApp() {
   return {
     app: publicApp,
     internalApp,
-    db,
+    prisma,
     redis,
     broker,
     outboundQueue,
@@ -116,7 +117,7 @@ export async function setupTestApp() {
     },
     async reset() {
       await this.stopGateways();
-      await db.raw(`TRUNCATE ${TABLES.join(', ')} RESTART IDENTITY CASCADE`);
+      await prisma.$executeRawUnsafe(`TRUNCATE ${TABLES.join(', ')} RESTART IDENTITY CASCADE`); // fixed table list
       await redis.flushdb(); // clears rate limits, queues and locks
     },
     async close() {
@@ -126,7 +127,7 @@ export async function setupTestApp() {
       await outboundQueue.close();
       await deliveryQueue.close();
       await redis.quit();
-      await db.destroy();
+      await prisma.$disconnect();
     },
   };
 }

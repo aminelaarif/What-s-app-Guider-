@@ -79,7 +79,7 @@ describe('internal API: authentication', () => {
     assert.equal(ctx.status, 404);
     const res = await send(mixed, { key: 'cross-tenant-1' });
     assert.equal(res.status, 404);
-    assert.equal((await t.db('messages').where({ direction: 'outbound' })).length, 0);
+    assert.equal((await t.prisma.messages.findMany({ where: { direction: 'outbound' } })).length, 0);
     assert.equal(a.gw.provider.sent.length, 0);
   });
 });
@@ -95,9 +95,9 @@ describe('internal API: sending', () => {
     assert.equal(again.body.duplicate, true);
     assert.equal(again.body.message_id, first.body.message_id);
 
-    await waitFor(async () => (await t.db('messages').where({ id: first.body.message_id }).first()).status === 'read', { message: 'read', timeoutMs: 8000 });
+    await waitFor(async () => (await t.prisma.messages.findFirst({ where: { id: first.body.message_id } })).status === 'read', { message: 'read', timeoutMs: 8000 });
     assert.deepEqual(gw.provider.sent.map((s) => [s.chatId, s.body]), [[r.customer.wa_id, 'pong ✅']]);
-    const row = await t.db('messages').where({ id: first.body.message_id }).first();
+    const row = await t.prisma.messages.findFirst({ where: { id: first.body.message_id } });
     assert.equal(row.sender_type, 'automation');
     assert.equal(row.automation_source, 'test');
     assert.equal(row.webhook_event_id, r.event.id);
@@ -115,19 +115,19 @@ describe('internal API: sending', () => {
     assert.equal(bad.status, 422, 'no extra fields such as a phone number');
     assert.equal((await send(token, { text: 'x'.repeat(4097), key: 'evt-123456:long' })).status, 422);
 
-    await t.db('conversations').where({ id: r.conversation.id }).update({ handling_mode: 'human' });
+    await t.prisma.conversations.updateMany({ where: { id: r.conversation.id }, data: { handling_mode: 'human' } });
     const human = await send(token, { key: 'evt-123456:human' });
     assert.equal(human.status, 409);
     assert.equal(human.body.error.code, 'CONVERSATION_IN_HUMAN_MODE');
-    await t.db('conversations').where({ id: r.conversation.id }).update({ handling_mode: 'bot' });
+    await t.prisma.conversations.updateMany({ where: { id: r.conversation.id }, data: { handling_mode: 'bot' } });
 
     await gw.provider.simulateUnlink(accountId);
-    await waitFor(async () => (await t.db('whatsapp_sessions').where({ whatsapp_account_id: accountId }).first()).status === 'LOGGED_OUT', { message: 'logged out' });
+    await waitFor(async () => (await t.prisma.whatsapp_sessions.findFirst({ where: { whatsapp_account_id: accountId } })).status === 'LOGGED_OUT', { message: 'logged out' });
     const offline = await send(token, { key: 'evt-123456:offline' });
     assert.equal(offline.status, 503);
     assert.equal(offline.body.error.code, 'WHATSAPP_NOT_CONNECTED');
     assert.equal(offline.headers['retry-after'], '60');
-    assert.equal((await t.db('messages').where({ direction: 'outbound' })).length, 0, 'nothing stored');
+    assert.equal((await t.prisma.messages.findMany({ where: { direction: 'outbound' } })).length, 0, 'nothing stored');
   });
 
   it('at most 5 automatic replies per minute in one conversation', async () => {
@@ -147,7 +147,7 @@ describe('internal API: errors and ack', () => {
       message: 'Request failed with status code 500', details: { attempts: 3 },
     });
     assert.equal(err.status, 201);
-    const row = await t.db('automation_errors').where({ id: err.body.id }).first();
+    const row = await t.prisma.automation_errors.findFirst({ where: { id: err.body.id } });
     assert.equal(row.business_id, r.businessId);
     assert.equal(row.source, 'n8n');
     assert.equal(row.webhook_event_id, r.event.id);
@@ -157,7 +157,7 @@ describe('internal API: errors and ack', () => {
 
     const ack = await auth(api().post('/internal/v1/automation/ack')).send({ event_id: r.event.id, result: 'test' });
     assert.equal(ack.status, 200);
-    const event = await t.db('webhook_events').where({ id: r.event.id }).first();
+    const event = await t.prisma.webhook_events.findFirst({ where: { id: r.event.id } });
     assert.ok(event.processed_at);
     assert.equal(event.result, 'test');
   });

@@ -131,8 +131,8 @@ describe('thread', () => {
     const gw = await t.startFakeGateway();
     const { owner, id } = await connectedAccount(t, gw);
     const agent = await registerUser(t.app);
-    const membership = await t.db('business_members').where({ business_id: agent.businessId }).first();
-    await t.db('business_members').insert({ business_id: owner.businessId, user_id: membership.user_id, role: 'agent' });
+    const membership = await t.prisma.business_members.findFirst({ where: { business_id: agent.businessId } });
+    await t.prisma.business_members.create({ data: { business_id: owner.businessId, user_id: membership.user_id, role: 'agent' } });
     const r = await inbound.storeIncoming(gatewayMessage(id));
     const list = await agent.agent.get(inboxBase(owner));
     assert.equal(list.status, 200);
@@ -147,7 +147,7 @@ describe('media', () => {
     const gw = await t.startFakeGateway();
     const { owner, id } = await connectedAccount(t, gw);
     gw.provider.simulateIncoming(id, { type: 'image', body: 'Look' });
-    const msg = await waitFor(() => t.db('messages').where({ whatsapp_account_id: id, type: 'image' }).first(), { message: 'image stored' });
+    const msg = await waitFor(() => t.prisma.messages.findFirst({ where: { whatsapp_account_id: id, type: 'image' } }), { message: 'image stored' });
     assert.equal(msg.media.downloadStatus, 'stored');
 
     const thread = await owner.agent.get(`${inboxBase(owner)}/${msg.conversation_id}/messages`);
@@ -167,8 +167,8 @@ describe('media', () => {
     const gw = await t.startFakeGateway();
     const { owner, id } = await connectedAccount(t, gw);
     gw.provider.simulateIncoming(id, { type: 'image' });
-    const msg = await waitFor(() => t.db('messages').where({ whatsapp_account_id: id, type: 'image' }).first(), { message: 'image' });
-    await t.db('messages').where({ id: msg.id }).update({ media: { ...msg.media, mimetype: 'text/html', filename: '../evil".html' } });
+    const msg = await waitFor(() => t.prisma.messages.findFirst({ where: { whatsapp_account_id: id, type: 'image' } }), { message: 'image' });
+    await t.prisma.messages.updateMany({ where: { id: msg.id }, data: { media: { ...msg.media, mimetype: 'text/html', filename: '../evil".html' } } });
     const file = await owner.agent.get(`${inboxBase(owner)}/${msg.conversation_id}/messages/${msg.id}/media`);
     assert.equal(file.headers['content-type'], 'application/octet-stream');
     assert.match(file.headers['content-disposition'], /^attachment; filename\*=UTF-8''\.\._evil_\.html$/);
@@ -189,7 +189,7 @@ describe('tenant isolation', () => {
     const gw = await t.startFakeGateway();
     const { owner, id } = await connectedAccount(t, gw);
     gw.provider.simulateIncoming(id, { type: 'image' });
-    const msg = await waitFor(() => t.db('messages').where({ whatsapp_account_id: id }).first(), { message: 'message' });
+    const msg = await waitFor(() => t.prisma.messages.findFirst({ where: { whatsapp_account_id: id } }), { message: 'message' });
     const stranger = await registerUser(t.app);
     const own = inboxBase(stranger);
     const paths = [

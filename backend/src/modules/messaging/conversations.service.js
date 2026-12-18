@@ -2,6 +2,7 @@
 import fs from 'node:fs/promises';
 import { env } from '../../config/env.js';
 import { errors, AppError } from '../../lib/errors.js';
+import { isUniqueViolation } from '../../lib/db.js';
 import { decodeCursor, encodeCursor } from '../../lib/cursor.js';
 import { mediaPath } from '../../providers/mediaStore.js';
 import * as conversationsRepo from './conversations.repository.js';
@@ -70,7 +71,7 @@ export function createConversationsService({ broker }) {
       try {
         await conversationsRepo.setStatus(businessId, conversationId, status);
       } catch (err) {
-        if (err.code !== '23505') throw err;
+        if (!isUniqueViolation(err)) throw err;
         throw errors.conflict('ALREADY_OPEN', 'This customer already has another open conversation. Continue there instead.');
       }
       await publishConversation(broker, businessId, conversationId);

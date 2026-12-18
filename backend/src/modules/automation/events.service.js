@@ -6,7 +6,7 @@
 // by the delivery worker each time it sends, so a retried event still carries a
 // valid 15-minute token.
 import { randomUUID } from 'node:crypto';
-import { db } from '../../lib/db.js';
+import { prisma } from '../../lib/db.js';
 import { normalize } from '../../lib/textNormalize.js';
 import * as businessesRepo from '../businesses/businesses.repository.js';
 import * as eventsRepo from './webhookEvents.repository.js';
@@ -106,12 +106,12 @@ export async function recordMessageReceived(trx, { businessId, account, customer
 // Fresh context for GET /internal/v1/context: same shape as the event, without
 // the message. Returns null if the conversation isn't in this business.
 export async function loadContext(businessId, conversationId) {
-  const conversation = await db('conversations').where({ business_id: businessId, id: conversationId }).first();
+  const conversation = await prisma.conversations.findFirst({ where: { business_id: businessId, id: conversationId } });
   if (!conversation) return null;
   const [business, customer, account] = await Promise.all([
     businessesRepo.findById(businessId),
-    db('customers').where({ business_id: businessId, id: conversation.customer_id }).first(),
-    db('whatsapp_accounts').where({ business_id: businessId, id: conversation.whatsapp_account_id }).first(),
+    prisma.customers.findFirst({ where: { business_id: businessId, id: conversation.customer_id } }),
+    prisma.whatsapp_accounts.findFirst({ where: { business_id: businessId, id: conversation.whatsapp_account_id } }),
   ]);
   if (!business || !customer || !account) return null;
   return { schema_version: SCHEMA_VERSION, ...contextParts({ business, account, customer, conversation }) };

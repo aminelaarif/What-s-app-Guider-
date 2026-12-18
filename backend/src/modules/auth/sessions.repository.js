@@ -1,45 +1,38 @@
-// SQL for user_sessions. We only ever store and look up the SHA-256 hash of
-// the cookie token, never the token itself.
-import { db } from '../../lib/db.js';
+// Queries for user_sessions. We only ever store and look up the SHA-256 hash
+// of the cookie token, never the token itself.
+import { prisma } from '../../lib/db.js';
 
-export async function create({ userId, tokenHash, csrfToken, ip, userAgent, expiresAt }, { trx } = {}) {
-  const [session] = await (trx ?? db)('user_sessions')
-    .insert({
+export function create({ userId, tokenHash, csrfToken, ip, userAgent, expiresAt }, { trx } = {}) {
+  return (trx ?? prisma).user_sessions.create({
+    data: {
       user_id: userId,
       token_hash: tokenHash,
       csrf_token: csrfToken,
-      ip,
-      user_agent: userAgent?.slice(0, 500),
+      ip: ip ?? null,
+      user_agent: userAgent?.slice(0, 500) ?? null,
       expires_at: expiresAt,
-    })
-    .returning('*');
-  return session;
+    },
+  });
 }
 
 // A session is valid if it isn't revoked, isn't expired, and its user isn't disabled.
-export async function findValidByTokenHash(tokenHash) {
-  return db('user_sessions as s')
-    .join('users as u', 'u.id', 's.user_id')
-    .where('s.token_hash', tokenHash)
-    .whereNull('s.revoked_at')
-    .where('s.expires_at', '>', db.fn.now())
-    .whereNull('u.disabled_at')
-    .select('s.*')
-    .first();
+export function findValidByTokenHash(tokenHash) {
+  return prisma.user_sessions.findFirst({
+    where: { token_hash: tokenHash, revoked_at: null, expires_at: { gt: new Date() }, users: { disabled_at: null } },
+  });
 }
 
 export async function extend(id, expiresAt) {
-  await db('user_sessions').where({ id }).update({ last_used_at: db.fn.now(), expires_at: expiresAt });
+  await prisma.user_sessions.update({ where: { id }, data: { last_used_at: new Date(), expires_at: expiresAt } });
 }
 
 export async function revoke(id) {
-  await db('user_sessions').where({ id }).whereNull('revoked_at').update({ revoked_at: db.fn.now() });
+  await prisma.user_sessions.updateMany({ where: { id, revoked_at: null }, data: { revoked_at: new Date() } });
 }
 
 export async function revokeAllForUserExcept(userId, keepSessionId, { trx } = {}) {
-  await (trx ?? db)('user_sessions')
-    .where({ user_id: userId })
-    .whereNot({ id: keepSessionId })
-    .whereNull('revoked_at')
-    .update({ revoked_at: db.fn.now() });
+  await (trx ?? prisma).user_sessions.updateMany({
+    where: { user_id: userId, id: { not: keepSessionId }, revoked_at: null },
+    data: { revoked_at: new Date() },
+  });
 }

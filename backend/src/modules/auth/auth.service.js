@@ -1,5 +1,5 @@
 // Business rules for authentication.
-import { db } from '../../lib/db.js';
+import { isUniqueViolation, transaction } from '../../lib/db.js';
 import { errors } from '../../lib/errors.js';
 import * as usersRepo from './users.repository.js';
 import * as sessionService from './session.service.js';
@@ -22,7 +22,7 @@ export async function register(input, req) {
   const passwordHash = await hashPassword(input.password);
 
   try {
-    return await db.transaction(async (trx) => {
+    return await transaction(async (trx) => {
       const user = await usersRepo.create(
         {
           email: input.email,
@@ -52,8 +52,8 @@ export async function register(input, req) {
       return { user, business, token, session };
     });
   } catch (err) {
-    // 23505 = unique_violation: the email is already registered.
-    if (err.code === '23505' && err.constraint === 'users_email_unique') {
+    // The unique index on email refused it: the email is already registered.
+    if (isUniqueViolation(err, 'email')) {
       throw errors.conflict('EMAIL_TAKEN', 'An account with this email already exists.');
     }
     throw err;
@@ -106,7 +106,7 @@ export async function changePassword({ currentPassword, newPassword }, req) {
   }
 
   const passwordHash = await hashPassword(newPassword);
-  await db.transaction(async (trx) => {
+  await transaction(async (trx) => {
     await usersRepo.updatePassword(user.id, passwordHash, { trx });
     await sessionService.revokeOthers(user.id, req.session.id, { trx });
     await audit.record({ actorUserId: user.id, action: 'auth.password_change', targetType: 'user', targetId: user.id, req }, { trx });

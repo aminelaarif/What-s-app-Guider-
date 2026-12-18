@@ -21,7 +21,7 @@ import { deleteMediaOlderThan } from './providers/mediaStore.js';
 import { createWwebjsProvider } from './providers/wwebjs/WwebjsProvider.js';
 import { createFakeProvider } from './providers/fake/FakeProvider.js';
 import { gatewayStore } from './modules/whatsapp/accounts.repository.js';
-import { db } from './lib/db.js';
+import { prisma } from './lib/db.js';
 
 const logger = createLogger('wa-gateway');
 const redis = createRedis(logger);
@@ -119,7 +119,7 @@ onShutdown(logger, async () => {
   await new Promise((resolve) => server.close(resolve));
   await eventsQueue.close();
   await inboundQueue.close();
-  await db.destroy();
+  await prisma.$disconnect();
   await redis.quit().catch(() => {});
 });
 

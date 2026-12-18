@@ -1,72 +1,79 @@
-// SQL for whatsapp_accounts and whatsapp_sessions.
+// Queries for whatsapp_accounts and whatsapp_sessions.
 // Tenant rule: every function that serves a dashboard request takes businessId first.
-import { db } from '../../lib/db.js';
+import { prisma } from '../../lib/db.js';
 
-const WITH_SESSION = [
-  'a.*',
-  's.status',
-  's.worker_id',
-  's.last_qr_at',
-  's.last_connected_at',
-  's.last_disconnected_at',
-  's.last_seen_at',
-  's.last_error_code',
-  's.last_error_message',
-  's.reconnect_attempts',
-  's.wwebjs_version',
-];
+// Session columns shown next to the account (the row looks like the old JOIN).
+const SESSION_FIELDS = {
+  status: true,
+  worker_id: true,
+  last_qr_at: true,
+  last_connected_at: true,
+  last_disconnected_at: true,
+  last_seen_at: true,
+  last_error_code: true,
+  last_error_message: true,
+  reconnect_attempts: true,
+  wwebjs_version: true,
+};
+const EMPTY_SESSION = Object.fromEntries(Object.keys(SESSION_FIELDS).map((k) => [k, null]));
 
-function baseQuery() {
-  return db('whatsapp_accounts as a')
-    .leftJoin('whatsapp_sessions as s', 's.whatsapp_account_id', 'a.id')
-    .whereNull('a.deleted_at')
-    .select(WITH_SESSION);
+function flatten(account) {
+  if (!account) return undefined;
+  const { whatsapp_sessions: sessions, ...rest } = account;
+  return { ...rest, ...EMPTY_SESSION, ...(sessions?.[0] ?? {}) };
 }
 
-export function listForBusiness(businessId) {
-  return baseQuery().where('a.business_id', businessId).orderBy('a.created_at', 'asc');
+function findAccounts(where, options = {}) {
+  return prisma.whatsapp_accounts.findMany({
+    where: { ...where, deleted_at: null },
+    include: { whatsapp_sessions: { select: SESSION_FIELDS } },
+    ...options,
+  });
 }
 
-export function findForBusiness(businessId, accountId) {
-  return baseQuery().where('a.business_id', businessId).where('a.id', accountId).first();
+export async function listForBusiness(businessId) {
+  return (await findAccounts({ business_id: businessId }, { orderBy: { created_at: 'asc' } })).map(flatten);
+}
+
+export async function findForBusiness(businessId, accountId) {
+  return flatten((await findAccounts({ business_id: businessId, id: accountId }))[0]);
 }
 
 // Only for gateway events: the gateway knows the account id but not the
 // business. The business is looked up here, from our own database.
-export function findByIdForGateway(accountId) {
-  return baseQuery().where('a.id', accountId).first();
+export async function findByIdForGateway(accountId) {
+  return flatten((await findAccounts({ id: accountId }))[0]);
 }
 
-export async function countForBusiness(businessId) {
-  const row = await db('whatsapp_accounts').where({ business_id: businessId }).whereNull('deleted_at').count('* as n').first();
-  return Number(row.n);
+export function countForBusiness(businessId) {
+  return prisma.whatsapp_accounts.count({ where: { business_id: businessId, deleted_at: null } });
 }
 
 export async function create(businessId, { label, authStorageRef }, { trx } = {}) {
-  const q = trx ?? db;
-  const [account] = await q('whatsapp_accounts').insert({ business_id: businessId, label }).returning('*');
-  await q('whatsapp_sessions').insert({
-    whatsapp_account_id: account.id,
-    business_id: businessId,
-    auth_storage_ref: authStorageRef(account.id),
-  });
-  return account;
+  const run = async (q) => {
+    const account = await q.whatsapp_accounts.create({ data: { business_id: businessId, label } });
+    await q.whatsapp_sessions.create({
+      data: { whatsapp_account_id: account.id, business_id: businessId, auth_storage_ref: authStorageRef(account.id) },
+    });
+    return account;
+  };
+  return trx ? run(trx) : prisma.$transaction(run);
 }
 
 export async function updateAccount(businessId, accountId, patch, { trx } = {}) {
-  await (trx ?? db)('whatsapp_accounts').where({ business_id: businessId, id: accountId }).update(patch);
+  await (trx ?? prisma).whatsapp_accounts.updateMany({ where: { business_id: businessId, id: accountId }, data: patch });
 }
 
 export async function updateSession(businessId, accountId, patch, { trx } = {}) {
-  await (trx ?? db)('whatsapp_sessions').where({ business_id: businessId, whatsapp_account_id: accountId }).update(patch);
+  await (trx ?? prisma).whatsapp_sessions.updateMany({
+    where: { business_id: businessId, whatsapp_account_id: accountId },
+    data: patch,
+  });
 }
 
 export async function insertConnectionEvent(businessId, accountId, row, { trx } = {}) {
-  await (trx ?? db)('whatsapp_connection_events').insert({
-    business_id: businessId,
-    whatsapp_account_id: accountId,
-    ...row,
-    meta: row.meta ? JSON.stringify(row.meta) : null,
+  await (trx ?? prisma).whatsapp_connection_events.create({
+    data: { business_id: businessId, whatsapp_account_id: accountId, ...row, meta: row.meta ?? undefined },
   });
 }
 
@@ -74,16 +81,19 @@ export async function insertConnectionEvent(businessId, accountId, row, { trx } 
 
 // Accounts the user wants connected, oldest first (restored in that order).
 export async function listDesiredConnected() {
-  const rows = await db('whatsapp_accounts')
-    .where({ desired_state: 'connected', provider: 'wwebjs' })
-    .whereNull('deleted_at')
-    .orderBy('created_at', 'asc')
-    .select('id');
+  const rows = await prisma.whatsapp_accounts.findMany({
+    where: { desired_state: 'connected', provider: 'wwebjs', deleted_at: null },
+    orderBy: { created_at: 'asc' },
+    select: { id: true },
+  });
   return rows.map((r) => r.id);
 }
 
 export async function getDesiredState(accountId) {
-  const row = await db('whatsapp_accounts').where({ id: accountId }).whereNull('deleted_at').first('desired_state');
+  const row = await prisma.whatsapp_accounts.findFirst({
+    where: { id: accountId, deleted_at: null },
+    select: { desired_state: true },
+  });
   return row?.desired_state ?? 'disconnected';
 }
 
@@ -93,17 +103,21 @@ export const gatewayStore = { listDesiredConnected, getDesiredState };
 
 // Newest first, cursor = id of the last item already shown.
 export async function listConnectionEvents(businessId, accountId, { cursor, limit }) {
-  const q = db('whatsapp_connection_events')
-    .where({ business_id: businessId, whatsapp_account_id: accountId })
-    .orderBy('id', 'desc')
-    .limit(limit + 1);
-  if (cursor) q.where('id', '<', cursor);
-  const rows = await q;
+  const rows = await prisma.whatsapp_connection_events.findMany({
+    where: {
+      business_id: businessId,
+      whatsapp_account_id: accountId,
+      ...(cursor ? { id: { lt: BigInt(cursor) } } : {}),
+    },
+    orderBy: { id: 'desc' },
+    take: limit + 1,
+  });
   const hasMore = rows.length > limit;
   const items = hasMore ? rows.slice(0, limit) : rows;
   return { items, nextCursor: hasMore ? String(items[items.length - 1].id) : null };
 }
 
 export async function deleteConnectionEventsBefore(date) {
-  return db('whatsapp_connection_events').where('created_at', '<', date).del();
+  const { count } = await prisma.whatsapp_connection_events.deleteMany({ where: { created_at: { lt: date } } });
+  return count;
 }

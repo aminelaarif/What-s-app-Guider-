@@ -103,7 +103,9 @@ services:
     volumes:
       # Live reload in development: your edits in ./backend/src restart the process.
       - ./backend/src:/app/src
-      - ./backend/migrations:/app/migrations
+      # Migrations are read from here. After changing schema.prisma, rebuild
+      # the images (docker compose up --build) so the Prisma Client is regenerated.
+      - ./backend/prisma:/app/prisma
       - ./backend/tests:/app/tests
       # Photos, voice notes and documents downloaded by the gateway. Read-only here.
       - wa_media:/data/media:ro

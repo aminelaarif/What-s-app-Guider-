@@ -11,7 +11,7 @@ before(async () => { t = await setupTestApp(); inbound = inboundService(t); });
 after(async () => { await t.close(); });
 beforeEach(async () => { await t.reset(); });
 
-const message = (id) => t.db('messages').where({ id }).first();
+const message = (id) => t.prisma.messages.findFirst({ where: { id } });
 const waitForStatus = (id, status, timeoutMs = 8000) =>
   waitFor(async () => (await message(id))?.status === status, { message: `message ${status}`, timeoutMs });
 
@@ -42,7 +42,7 @@ describe('sending a reply', () => {
     const row = await message(id);
     assert.match(row.provider_message_id, /^true_21655123456@c\.us_/);
     assert.deepEqual(gw.provider.sent.map((s) => [s.chatId, s.body]), [['21655123456@c.us', 'Ahla bik']]);
-    const conv = await t.db('conversations').where({ id: conversationId }).first();
+    const conv = await t.prisma.conversations.findFirst({ where: { id: conversationId } });
     assert.equal(conv.unread_count, 0, 'replying counts as reading');
     assert.equal(conv.last_message_preview, 'Ahla bik');
   });
@@ -54,7 +54,7 @@ describe('sending a reply', () => {
     assert.equal(a.body.message.id, b.body.message.id);
     await waitForStatus(a.body.message.id, 'read');
     assert.equal(gw.provider.sent.length, 1);
-    assert.equal((await t.db('messages').where({ direction: 'outbound' })).length, 1);
+    assert.equal((await t.prisma.messages.findMany({ where: { direction: 'outbound' } })).length, 1);
     const bad = await reply('x', 'bad key!');
     assert.equal(bad.status, 400);
   });
@@ -62,11 +62,11 @@ describe('sending a reply', () => {
   it('refuses to send when WhatsApp is not connected', async () => {
     const { gw, reply, accountId } = await setup();
     await gw.provider.simulateUnlink(accountId);
-    await waitFor(async () => (await t.db('whatsapp_sessions').where({ whatsapp_account_id: accountId }).first()).status === 'LOGGED_OUT', { message: 'logged out' });
+    await waitFor(async () => (await t.prisma.whatsapp_sessions.findFirst({ where: { whatsapp_account_id: accountId } })).status === 'LOGGED_OUT', { message: 'logged out' });
     const res = await reply('Hello?');
     assert.equal(res.status, 409);
     assert.equal(res.body.error.code, 'WHATSAPP_NOT_CONNECTED');
-    assert.equal((await t.db('messages').where({ direction: 'outbound' })).length, 0);
+    assert.equal((await t.prisma.messages.findMany({ where: { direction: 'outbound' } })).length, 0);
   });
 
   it('a failed send is marked failed and can be retried', async () => {
@@ -104,7 +104,7 @@ describe('sending a reply', () => {
     const res = await reply('Echo test');
     await waitForStatus(res.body.message.id, 'read');
     await new Promise((r) => setTimeout(r, 300));
-    const outbound = await t.db('messages').where({ conversation_id: conversationId, direction: 'outbound' });
+    const outbound = await t.prisma.messages.findMany({ where: { conversation_id: conversationId, direction: 'outbound' } });
     assert.equal(outbound.length, 1);
     assert.equal(outbound[0].sender_type, 'agent');
   });

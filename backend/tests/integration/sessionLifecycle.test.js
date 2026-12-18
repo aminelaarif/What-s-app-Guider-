@@ -15,11 +15,11 @@ beforeEach(async () => { await t.reset(); });
 
 const FAST = { backoffScheduleMs: [30, 30, 30], reconnectMaxAttempts: 3 };
 const base = (u) => `/api/v1/businesses/${u.businessId}/whatsapp`;
-const session = (id) => t.db('whatsapp_sessions').where({ whatsapp_account_id: id }).first();
-const account = (id) => t.db('whatsapp_accounts').where({ id }).first();
+const session = (id) => t.prisma.whatsapp_sessions.findFirst({ where: { whatsapp_account_id: id } });
+const account = (id) => t.prisma.whatsapp_accounts.findFirst({ where: { id } });
 const waitForStatus = (id, status, timeoutMs = 5000) =>
   waitFor(async () => (await session(id))?.status === status, { message: `status ${status}`, timeoutMs });
-const history = async (id) => (await t.db('whatsapp_connection_events').where({ whatsapp_account_id: id }).orderBy('id'));
+const history = async (id) => (await t.prisma.whatsapp_connection_events.findMany({ where: { whatsapp_account_id: id }, orderBy: { id: 'asc' } }));
 
 // Registers a business, creates its account, connects and scans with the fake phone.
 async function connectedAccount(gw, phone = '21698000000') {
@@ -61,7 +61,7 @@ describe('restore after a gateway restart', () => {
     const owner = await registerUser(t.app);
     const created = await owner.agent.post(`${base(owner)}/accounts`).set('X-CSRF-Token', owner.csrf).send({});
     const id = created.body.account.id;
-    await t.db('whatsapp_accounts').where({ id }).update({ desired_state: 'connected' });
+    await t.prisma.whatsapp_accounts.updateMany({ where: { id }, data: { desired_state: 'connected' } });
     await gw.manager.restore();
     await waitForStatus(id, 'QR_EXPIRED');
     assert.equal((await account(id)).desired_state, 'disconnected');
@@ -180,7 +180,7 @@ describe('reconcile loop', () => {
     await gw2.manager.reconcile(); // nothing running yet, but it's wanted
     await waitForStatus(id, 'CONNECTED');
 
-    await t.db('whatsapp_accounts').where({ id }).update({ desired_state: 'disconnected' });
+    await t.prisma.whatsapp_accounts.updateMany({ where: { id }, data: { desired_state: 'disconnected' } });
     await gw2.manager.reconcile();
     await waitForStatus(id, 'DISCONNECTED');
     assert.equal(gw2.manager.size, 0);

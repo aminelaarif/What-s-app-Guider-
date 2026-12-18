@@ -16,9 +16,9 @@ after(async () => { await t.close(); });
 beforeEach(async () => { await t.reset(); });
 
 const base = (u) => `/api/v1/businesses/${u.businessId}/whatsapp`;
-const sessionStatus = async (id) => (await t.db('whatsapp_sessions').where({ whatsapp_account_id: id }).first())?.status;
-const messages = (accountId) => t.db('messages').where({ whatsapp_account_id: accountId }).orderBy('provider_timestamp');
-const conversations = (businessId) => t.db('conversations').where({ business_id: businessId }).orderBy('created_at');
+const sessionStatus = async (id) => (await t.prisma.whatsapp_sessions.findFirst({ where: { whatsapp_account_id: id } }))?.status;
+const messages = (accountId) => t.prisma.messages.findMany({ where: { whatsapp_account_id: accountId }, orderBy: { provider_timestamp: 'asc' } });
+const conversations = (businessId) => t.prisma.conversations.findMany({ where: { business_id: businessId }, orderBy: { created_at: 'asc' } });
 
 async function connectedAccount(gw, phone = '21698000000') {
   const owner = await registerUser(t.app);
@@ -62,7 +62,7 @@ describe('receiving a message', () => {
     assert.equal(msg.status, 'received');
     assert.equal(msg.body, 'Aslema, 9adeh soum terrain?');
 
-    const customer = await t.db('customers').where({ business_id: owner.businessId }).first();
+    const customer = await t.prisma.customers.findFirst({ where: { business_id: owner.businessId } });
     assert.equal(customer.wa_id, '21655123456@c.us');
     assert.equal(customer.phone_number, '+21655123456');
     assert.equal(customer.profile_name, 'Sami');
@@ -87,7 +87,7 @@ describe('receiving a message', () => {
     const convs = await conversations(owner.businessId);
     assert.equal(convs.length, 1);
     assert.equal(convs[0].unread_count, 3);
-    assert.equal((await t.db('customers').where({ business_id: owner.businessId })).length, 1);
+    assert.equal((await t.prisma.customers.findMany({ where: { business_id: owner.businessId } })).length, 1);
     const image = (await messages(id)).find((m) => m.type === 'image');
     assert.equal(image.media.mimetype, 'image/png');
   });
@@ -107,7 +107,7 @@ describe('receiving a message', () => {
     const [conv] = await conversations(owner.businessId);
     assert.equal(conv.unread_count, 0);
     assert.equal(conv.last_message_preview, 'Ahla bik');
-    const customer = await t.db('customers').where({ business_id: owner.businessId }).first();
+    const customer = await t.prisma.customers.findFirst({ where: { business_id: owner.businessId } });
     assert.equal(customer.profile_name, 'Test customer', 'the reply does not overwrite the customer name');
   });
 });
@@ -145,7 +145,7 @@ describe('duplicates and races', () => {
     const results = await Promise.all(Array.from({ length: 5 }, () => service.storeIncoming(gatewayMessage(id))));
     assert.ok(results.every((r) => r.status === 'stored'));
     assert.equal(results.filter((r) => r.isNewCustomer).length, 1, 'exactly one message created the customer');
-    assert.equal((await t.db('customers').where({ business_id: owner.businessId })).length, 1);
+    assert.equal((await t.prisma.customers.findMany({ where: { business_id: owner.businessId } })).length, 1);
     const convs = await conversations(owner.businessId);
     assert.equal(convs.length, 1);
     assert.equal(convs[0].unread_count, 5);
@@ -168,7 +168,7 @@ describe('conversations', () => {
     const gw = await t.startFakeGateway();
     const { owner, id } = await connectedAccount(gw);
     await service.storeIncoming(gatewayMessage(id));
-    await t.db('conversations').where({ business_id: owner.businessId }).update({ status: 'resolved', resolved_at: new Date() });
+    await t.prisma.conversations.updateMany({ where: { business_id: owner.businessId }, data: { status: 'resolved', resolved_at: new Date() } });
     const next = await service.storeIncoming(gatewayMessage(id));
     assert.equal(next.openedConversation, true);
     assert.equal(next.isNewCustomer, false);
@@ -190,7 +190,7 @@ describe('safety', () => {
   it('drops messages for unknown accounts and invalid data', async () => {
     assert.equal((await service.storeIncoming(gatewayMessage('7d3e4f60-1b2c-4d5e-8f9a-0b1c2d3e4f50'))).status, 'unknown_account');
     assert.equal((await service.storeIncoming({ accountId: 'nope' })).status, 'invalid');
-    assert.equal((await t.db('messages')).length, 0);
+    assert.equal((await t.prisma.messages.findMany()).length, 0);
   });
 
   it('ignores "message yourself" on the business phone', async () => {
@@ -206,10 +206,10 @@ describe('safety', () => {
     const b = await connectedAccount(gw, '21698000002');
     await service.storeIncoming(gatewayMessage(a.id));
     await service.storeIncoming(gatewayMessage(b.id));
-    const customers = await t.db('customers').where({ wa_id: '21655123456@c.us' });
+    const customers = await t.prisma.customers.findMany({ where: { wa_id: '21655123456@c.us' } });
     assert.equal(customers.length, 2);
     assert.notEqual(customers[0].business_id, customers[1].business_id);
-    const aMessages = await t.db('messages').where({ business_id: a.owner.businessId });
+    const aMessages = await t.prisma.messages.findMany({ where: { business_id: a.owner.businessId } });
     assert.equal(aMessages.length, 1);
     assert.equal(aMessages[0].whatsapp_account_id, a.id);
   });
@@ -220,11 +220,11 @@ describe('safety', () => {
     const b = await connectedAccount(gw, '21698000002');
     const stored = await service.storeIncoming(gatewayMessage(a.id));
     await assert.rejects(
-      t.db('messages').insert({
+      t.prisma.messages.create({ data: {
         business_id: b.owner.businessId, conversation_id: stored.conversation.id, whatsapp_account_id: b.id,
         direction: 'inbound', sender_type: 'customer', type: 'text', status: 'received', provider_timestamp: new Date(),
-      }),
-      /foreign key/,
+      } }),
+      /foreign key/i,
     );
   });
 });

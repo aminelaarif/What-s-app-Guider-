@@ -36,7 +36,7 @@ function startDelivery(options = {}) {
   });
   return delivery;
 }
-const events = () => t.db('webhook_events').orderBy('created_at');
+const events = () => t.prisma.webhook_events.findMany({ orderBy: { created_at: 'asc' } });
 
 async function setup() {
   const gw = await t.startFakeGateway();
@@ -113,7 +113,7 @@ describe('events to n8n', () => {
     const delivered = (await events())[0];
     assert.equal(delivered.last_response_code, 200);
     assert.equal(n8n.requests.at(-1).headers['x-event-id'], delivered.id, 'same event id on every try');
-    assert.equal(await t.db('automation_errors').count('* as n').first().then((x) => Number(x.n)), 0);
+    assert.equal(await t.prisma.automation_errors.count(), 0);
   });
 
   it('a timeout counts as a failure; after the last retry the event is dead and an error is recorded', async () => {
@@ -125,7 +125,7 @@ describe('events to n8n', () => {
     const event = (await events())[0];
     assert.equal(event.attempts, 6, 'first try + 5 retries');
     assert.equal(event.last_error, 'timeout');
-    const errors = await t.db('automation_errors');
+    const errors = await t.prisma.automation_errors.findMany();
     assert.equal(errors.length, 1);
     assert.equal(errors[0].source, 'api');
     assert.equal(errors[0].error_code, 'N8N_DELIVERY_FAILED');
@@ -136,18 +136,18 @@ describe('events to n8n', () => {
   it('automation off or a blocked customer: recorded as skipped, nothing sent', async () => {
     const { owner, accountId } = await setup();
     startDelivery();
-    await t.db('businesses').where({ id: owner.businessId }).update({ automation_enabled: false });
+    await t.prisma.businesses.updateMany({ where: { id: owner.businessId }, data: { automation_enabled: false } });
     const a = await inbound.storeIncoming(gatewayMessage(accountId));
     assert.equal(a.event.status, 'skipped');
     assert.equal(a.event.skip_reason, 'automation_off');
 
-    await t.db('businesses').where({ id: owner.businessId }).update({ automation_enabled: true });
-    await t.db('customers').where({ id: a.customer.id }).update({ is_blocked: true });
+    await t.prisma.businesses.updateMany({ where: { id: owner.businessId }, data: { automation_enabled: true } });
+    await t.prisma.customers.updateMany({ where: { id: a.customer.id }, data: { is_blocked: true } });
     const b = await inbound.storeIncoming(gatewayMessage(accountId));
     assert.equal(b.event.skip_reason, 'customer_blocked');
 
-    await t.db('customers').where({ id: a.customer.id }).update({ is_blocked: false });
-    await t.db('conversations').where({ id: a.conversation.id }).update({ handling_mode: 'human' });
+    await t.prisma.customers.updateMany({ where: { id: a.customer.id }, data: { is_blocked: false } });
+    await t.prisma.conversations.updateMany({ where: { id: a.conversation.id }, data: { handling_mode: 'human' } });
     const c = await inbound.storeIncoming(gatewayMessage(accountId));
     assert.equal(c.event.skip_reason, 'human_mode');
 
@@ -173,7 +173,7 @@ describe('events to n8n', () => {
     await waitFor(async () => (await events())[0]?.status === 'delivered', { message: 'delivered' });
     await delivery.sweep();
     await delivery.sweep();
-    const errors = await t.db('automation_errors');
+    const errors = await t.prisma.automation_errors.findMany();
     assert.equal(errors.length, 1);
     assert.equal(errors[0].error_code, 'N8N_NOT_PROCESSED');
     assert.equal(errors[0].severity, 'warning');
@@ -197,7 +197,7 @@ describe('automation status page', () => {
     assert.equal(res.body.errors[0].customerName, 'Sami');
 
     const agentUser = await registerUser(t.app);
-    await t.db('business_members').insert({ business_id: owner.businessId, user_id: agentUser.body.user.id, role: 'agent' });
+    await t.prisma.business_members.create({ data: { business_id: owner.businessId, user_id: agentUser.body.user.id, role: 'agent' } });
     assert.equal((await agentUser.agent.get(`/api/v1/businesses/${owner.businessId}/automation/status`)).status, 403);
     const own = await agentUser.agent.get(`/api/v1/businesses/${agentUser.businessId}/automation/status`);
     assert.equal(own.status, 200);

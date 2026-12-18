@@ -5,6 +5,7 @@
 // belongs to comes from OUR database, never from the event.
 import { Worker } from 'bullmq';
 import { QUEUES, bullConnection } from '../../lib/queues.js';
+import { isUniqueViolation } from '../../lib/db.js';
 import * as accountsRepo from './accounts.repository.js';
 import { qrToDataUrl } from './whatsapp.service.js';
 import { toAccountDto } from './whatsapp.serializers.js';
@@ -75,7 +76,7 @@ export function createEventHandler({ broker, commandsQueue, logger }) {
           await commandsQueue.add('logout', { type: 'logout', accountId: account.id });
         }
       } catch (err) {
-        if (err.code !== '23505') throw err;
+        if (!isUniqueViolation(err)) throw err;
         // This phone number is already connected to another business.
         await commandsQueue.add('logout', { type: 'logout', accountId: account.id });
         status = 'FAILED';

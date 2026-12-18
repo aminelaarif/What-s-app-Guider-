@@ -2,7 +2,7 @@
 
 A multi-tenant SaaS that lets service businesses (padel clubs, restaurants, gyms, salons, hotels, real-estate agencies…) automate WhatsApp customer communication: welcome messages, menus, FAQs, keyword replies, working hours, away messages and human handoff, all managed from a web dashboard.
 
-> **Status: M7 (the n8n bridge: signed events to n8n, replies back through the backend, Automation status page) built; real-phone tests for M3 to M7 pending.** Next milestone: M8 (welcome messages).
+> **Status: M7 (the n8n bridge: signed events to n8n, replies back through the backend, Automation status page) built; real-phone tests for M3 to M7 pending.** Next milestone: M8 (welcome messages). The backend now uses **Prisma** for PostgreSQL (switched after M7, see `docs/milestones/prisma-switch.md`): after pulling, run `docker compose up -d --build`.
 
 ## Stack
 

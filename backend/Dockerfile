@@ -9,7 +9,14 @@ WORKDIR /app
 # whatsapp-web.js depends on Puppeteer, which normally downloads its own
 # Chromium (~170 MB). We use the system Chromium in the gateway image instead.
 ENV PUPPETEER_SKIP_DOWNLOAD=true
-COPY package.json package-lock.json ./
+# Prisma's migration engine needs OpenSSL, which the slim image doesn't include.
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends openssl ca-certificates \
+  && rm -rf /var/lib/apt/lists/*
+# The Prisma schema is copied before `npm ci`, whose postinstall step
+# generates the Prisma Client from it.
+COPY package.json package-lock.json prisma.config.js ./
+COPY prisma ./prisma
 RUN npm ci
 COPY . .
 
@@ -26,7 +33,7 @@ CMD ["node", "src/api.js"]
 FROM base AS gateway
 # Chromium + fonts (including Arabic) so WhatsApp Web renders correctly.
 RUN apt-get update \
-  && apt-get install -y --no-install-recommends chromium fonts-liberation fonts-noto-core ca-certificates dumb-init \
+  && apt-get install -y --no-install-recommends chromium fonts-liberation fonts-noto-core dumb-init \
   && rm -rf /var/lib/apt/lists/*
 ENV PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium
 # Session files live on the wa_auth volume mounted here. Only this image uses it.

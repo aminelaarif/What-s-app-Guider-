@@ -7,7 +7,8 @@
 import { once } from 'node:events';
 import { env, isProduction } from './config/env.js';
 import { createLogger } from './lib/logger.js';
-import { db } from './lib/db.js';
+import { prisma } from './lib/db.js';
+import { migrate } from './lib/migrate.js';
 import { createRedis } from './lib/redis.js';
 import { onShutdown } from './lib/shutdown.js';
 import { createApps } from './app.js';
@@ -27,9 +28,8 @@ await once(redis, 'ready');
 // In development the schema is brought up to date automatically. In production
 // migrations are a separate, deliberate deploy step (npm run migrate).
 if (!isProduction) {
-  const [batch, applied] = await db.migrate.latest({ directory: './migrations' });
-  if (applied.length) logger.info({ batch, applied }, 'database migrations applied');
-  else logger.info('database schema is up to date');
+  const output = await migrate();
+  logger.info({ prisma: output.trim().split('\n').slice(-1)[0] }, 'database migrations checked');
 }
 
 const broker = await createBroker({ redis, logger });
@@ -66,5 +66,5 @@ onShutdown(logger, async () => {
   await deliveryQueue.close();
   await commandsQueue.close();
   await outboundQueue.close();
-  await Promise.allSettled([db.destroy(), redis.quit()]);
+  await Promise.allSettled([prisma.$disconnect(), redis.quit()]);
 });

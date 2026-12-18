@@ -1,33 +1,28 @@
-// SQL for the businesses table.
+// Queries for the businesses table.
 // Tenant rule: functions that act on one business take businessId as the
 // first argument, and callers get it from req.business (already verified).
-import { db } from '../../lib/db.js';
+import { prisma } from '../../lib/db.js';
 
-export async function findById(businessId, { trx } = {}) {
-  return (trx ?? db)('businesses').where({ id: businessId }).whereNull('deleted_at').first();
+export function findById(businessId, { trx } = {}) {
+  return (trx ?? prisma).businesses.findFirst({ where: { id: businessId, deleted_at: null } });
 }
 
-export async function create(data, { trx } = {}) {
-  const [business] = await (trx ?? db)('businesses').insert(data).returning('*');
-  return business;
+export function create(data, { trx } = {}) {
+  return (trx ?? prisma).businesses.create({ data });
 }
 
 export async function update(businessId, patch, { trx } = {}) {
-  const [business] = await (trx ?? db)('businesses')
-    .where({ id: businessId })
-    .whereNull('deleted_at')
-    .update(patch)
-    .returning('*');
-  return business;
+  const q = trx ?? prisma;
+  const { count } = await q.businesses.updateMany({ where: { id: businessId, deleted_at: null }, data: patch });
+  return count ? q.businesses.findUnique({ where: { id: businessId } }) : undefined;
 }
 
 // Every business the user is an active member of, with their role.
 export async function listForUser(userId) {
-  return db('businesses as b')
-    .join('business_members as m', 'm.business_id', 'b.id')
-    .where('m.user_id', userId)
-    .where('m.is_active', true)
-    .whereNull('b.deleted_at')
-    .select('b.*', 'm.role as member_role', 'm.id as member_id')
-    .orderBy('b.created_at', 'asc');
+  const members = await prisma.business_members.findMany({
+    where: { user_id: userId, is_active: true, businesses: { deleted_at: null } },
+    include: { businesses: true },
+    orderBy: { businesses: { created_at: 'asc' } },
+  });
+  return members.map((m) => ({ ...m.businesses, member_role: m.role, member_id: m.id }));
 }

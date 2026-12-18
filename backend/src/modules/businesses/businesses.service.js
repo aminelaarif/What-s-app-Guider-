@@ -1,6 +1,6 @@
 // Business rules for businesses.
 import { randomBytes } from 'node:crypto';
-import { db } from '../../lib/db.js';
+import { transaction } from '../../lib/db.js';
 import * as businessesRepo from './businesses.repository.js';
 import * as membersRepo from './members.repository.js';
 import * as audit from '../audit/audit.service.js';
@@ -43,7 +43,7 @@ export async function createBusinessWithOwner({ userId, input, req }, { trx } = 
     );
     return { business, member };
   };
-  return trx ? run(trx) : db.transaction(run);
+  return trx ? run(trx) : transaction(run);
 }
 
 const FIELD_MAP = {
@@ -70,7 +70,7 @@ export async function updateBusiness({ business, input, userId, req }) {
   }
   if (Object.keys(patch).length === 0) return business;
 
-  return db.transaction(async (trx) => {
+  return transaction(async (trx) => {
     const updated = await businessesRepo.update(business.id, patch, { trx });
     await audit.record(
       {

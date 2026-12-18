@@ -20,14 +20,14 @@ async function createAccount(user) {
 }
 
 const sessionStatus = async (accountId) =>
-  (await t.db('whatsapp_sessions').where({ whatsapp_account_id: accountId }).first())?.status;
+  (await t.prisma.whatsapp_sessions.findFirst({ where: { whatsapp_account_id: accountId } }))?.status;
 
 const waitForStatus = (accountId, status) =>
   waitFor(async () => (await sessionStatus(accountId)) === status, { message: `status ${status}` });
 
 async function addMember(businessId, role) {
   const u = await registerUser(t.app, { businessName: `${role} own business` });
-  await t.db('business_members').insert({ business_id: businessId, user_id: u.body.user.id, role });
+  await t.prisma.business_members.create({ data: { business_id: businessId, user_id: u.body.user.id, role } });
   return u;
 }
 
@@ -134,14 +134,14 @@ describe('connect → QR → scan → connected → logout', () => {
     assert.equal(logout.status, 202);
     await waitForStatus(account.id, 'DISCONNECTED');
     await assert.rejects(fs.access(sessionDir(gw.authDir, account.id)), 'session folder deleted');
-    const row = await t.db('whatsapp_accounts').where({ id: account.id }).first();
+    const row = await t.prisma.whatsapp_accounts.findFirst({ where: { id: account.id } });
     assert.equal(row.desired_state, 'disconnected');
     assert.equal(gw.manager.size, 0, 'client stopped');
 
-    const actions = (await t.db('audit_logs').where({ business_id: owner.businessId }).orderBy('id')).map((r) => r.action);
+    const actions = (await t.prisma.audit_logs.findMany({ where: { business_id: owner.businessId }, orderBy: { id: 'asc' } })).map((r) => r.action);
     assert.ok(actions.includes('whatsapp.connect'));
     assert.ok(actions.includes('whatsapp.logout'));
-    const history = await t.db('whatsapp_connection_events').where({ whatsapp_account_id: account.id });
+    const history = await t.prisma.whatsapp_connection_events.findMany({ where: { whatsapp_account_id: account.id } });
     assert.ok(history.length >= 4);
     assert.ok(history.every((h) => !JSON.stringify(h.meta ?? {}).includes('FAKE-QR')), 'QR never stored in the database');
 
@@ -180,7 +180,7 @@ describe('connect → QR → scan → connected → logout', () => {
     await owner.agent.post(`${base(owner.businessId)}/accounts/${account.id}/connect`).set('X-CSRF-Token', owner.csrf).send({});
     await waitForStatus(account.id, 'QR_EXPIRED');
     await waitFor(() => gw.manager.size === 0, { message: 'client removed' });
-    const row = await t.db('whatsapp_accounts').where({ id: account.id }).first();
+    const row = await t.prisma.whatsapp_accounts.findFirst({ where: { id: account.id } });
     assert.equal(row.desired_state, 'disconnected');
 
     // "Generate new QR" starts again.
@@ -202,7 +202,7 @@ describe('connect → QR → scan → connected → logout', () => {
     }
     await waitForStatus(accA.id, 'CONNECTED');
     await waitFor(async () => {
-      const s = await t.db('whatsapp_sessions').where({ whatsapp_account_id: accB.id }).first();
+      const s = await t.prisma.whatsapp_sessions.findFirst({ where: { whatsapp_account_id: accB.id } });
       return s.last_error_code === 'PHONE_IN_USE' || (s.status === 'DISCONNECTED' && s.last_error_code === 'PHONE_IN_USE');
     }, { message: 'PHONE_IN_USE' });
   });

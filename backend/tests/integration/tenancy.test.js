@@ -29,7 +29,7 @@ describe('tenant isolation', () => {
       .set('X-CSRF-Token', b.csrf)
       .send({ name: 'Hacked' });
     assert.equal(res.status, 404);
-    const row = await t.db('businesses').where({ id: a.businessId }).first();
+    const row = await t.prisma.businesses.findFirst({ where: { id: a.businessId } });
     assert.equal(row.name, 'Business A');
   });
 
@@ -56,7 +56,7 @@ describe('tenant isolation', () => {
 describe('roles', () => {
   async function addAgent(businessId) {
     const agentUser = await registerUser(t.app, { businessName: 'Agent own business' });
-    await t.db('business_members').insert({ business_id: businessId, user_id: agentUser.body.user.id, role: 'agent' });
+    await t.prisma.business_members.create({ data: { business_id: businessId, user_id: agentUser.body.user.id, role: 'agent' } });
     return agentUser;
   }
 
@@ -79,7 +79,7 @@ describe('roles', () => {
   it('a deactivated member loses access', async () => {
     const owner = await registerUser(t.app);
     const agent = await addAgent(owner.businessId);
-    await t.db('business_members').where({ business_id: owner.businessId, user_id: agent.body.user.id }).update({ is_active: false });
+    await t.prisma.business_members.updateMany({ where: { business_id: owner.businessId, user_id: agent.body.user.id }, data: { is_active: false } });
     assert.equal((await agent.agent.get(`/api/v1/businesses/${owner.businessId}`)).status, 404);
   });
 });
@@ -95,7 +95,7 @@ describe('business settings', () => {
     assert.equal(res.body.business.name, 'Padel Club Lac 2');
     assert.equal(res.body.business.defaultLanguage, 'fr');
 
-    const log = await t.db('audit_logs').where({ action: 'business.update' }).first();
+    const log = await t.prisma.audit_logs.findFirst({ where: { action: 'business.update' } });
     assert.equal(log.business_id, owner.businessId);
     assert.equal(log.changes.after.name, 'Padel Club Lac 2');
   });
@@ -134,8 +134,8 @@ describe('business settings', () => {
 describe('audit log', () => {
   it('is append-only at the database level', async () => {
     await registerUser(t.app);
-    await assert.rejects(t.db('audit_logs').update({ action: 'tampered' }), /append-only/);
-    await assert.rejects(t.db('audit_logs').del(), /append-only/);
+    await assert.rejects(t.prisma.audit_logs.updateMany({ data: { action: 'tampered' } }), /append-only/);
+    await assert.rejects(t.prisma.audit_logs.deleteMany(), /append-only/);
   });
 });
 
