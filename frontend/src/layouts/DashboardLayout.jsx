@@ -14,12 +14,14 @@ import { FullPageError } from '../components/ui/FullPageError.jsx';
 import { BusinessNotFound } from '../pages/NotFoundPage.jsx';
 import { cn } from '../components/ui/cn.js';
 import { rememberBusiness } from '../pages/RootRedirect.jsx';
+import { useBusinessStream } from '../features/realtime/useBusinessStream.js';
 
 export function DashboardLayout() {
   const { t } = useTranslation();
   const { businessId, business, role, isPending, error, refetch } = useCurrentBusiness();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const location = useLocation();
+  useBusinessStream(business ? businessId : null);
 
   useEffect(() => setDrawerOpen(false), [location.pathname]);
   useEffect(() => {

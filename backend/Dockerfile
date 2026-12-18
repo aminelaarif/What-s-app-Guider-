@@ -1,17 +1,36 @@
-# Same image runs both the API and the WhatsApp gateway (see docker-compose.yml).
-# Milestone M3 switches the base to a Debian image and adds Chromium for whatsapp-web.js.
-FROM node:22-alpine
+# One codebase, two images (decision D1):
+#   target "api"     → Express API. Small, no browser.
+#   target "gateway" → WhatsApp gateway. Adds Chromium for whatsapp-web.js.
+# docker-compose.yml picks the target for each service.
 
+# ---------------------------------------------------------------- base
+FROM node:22-bookworm-slim AS base
 WORKDIR /app
-
+# whatsapp-web.js depends on Puppeteer, which normally downloads its own
+# Chromium (~170 MB). We use the system Chromium in the gateway image instead.
+ENV PUPPETEER_SKIP_DOWNLOAD=true
 COPY package.json package-lock.json ./
 RUN npm ci
-
 COPY . .
 
-# Run as the unprivileged "node" user that ships with the image, never as root.
-RUN mkdir -p /data/wwebjs-auth && chown -R node:node /app /data/wwebjs-auth
+# ----------------------------------------------------------------- api
+FROM base AS api
+RUN chown -R node:node /app
 USER node
-
-EXPOSE 3000 3001 3002
+EXPOSE 3000 3001
 CMD ["npm", "run", "start:api"]
+
+# ------------------------------------------------------------- gateway
+FROM base AS gateway
+# Chromium + fonts (including Arabic) so WhatsApp Web renders correctly.
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends chromium fonts-liberation fonts-noto-core ca-certificates dumb-init \
+  && rm -rf /var/lib/apt/lists/*
+ENV PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium
+# Session files live on the wa_auth volume mounted here. Only this image uses it.
+RUN mkdir -p /data/wwebjs-auth && chown -R node:node /app /data/wwebjs-auth && chmod 700 /data/wwebjs-auth
+USER node
+EXPOSE 3002
+# dumb-init forwards stop signals and cleans up Chromium child processes.
+ENTRYPOINT ["dumb-init", "--"]
+CMD ["npm", "run", "start:gateway"]

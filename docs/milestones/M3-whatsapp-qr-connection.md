@@ -1,6 +1,8 @@
 # M3: WhatsApp gateway and QR connection
 
-**Status:** proposed, waiting for approval. No code has been written for it yet.
+**Status:** built (approved 2026-12-18). 51 automated tests pass with the fake provider, and the Connections page was checked in Chrome. **The real QR scan (steps 3–9) is still to be confirmed on your machine.**
+
+> **Try the page without a phone:** set `WA_PROVIDER=fake` in `.env` and restart. The page shows a fake QR with a **Simulate a scan** button.
 
 ## Goal
 

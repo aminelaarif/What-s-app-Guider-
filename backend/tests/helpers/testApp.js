@@ -7,8 +7,20 @@ import { db } from '../../src/lib/db.js';
 import { createRedis } from '../../src/lib/redis.js';
 import { createLogger } from '../../src/lib/logger.js';
 import { createApps } from '../../src/app.js';
+import os from 'node:os';
+import path from 'node:path';
+import fs from 'node:fs/promises';
+import { Worker } from 'bullmq';
+import { QUEUES, bullConnection, createQueue } from '../../src/lib/queues.js';
+import { createBroker } from '../../src/modules/realtime/broker.js';
+import { startEventsConsumer } from '../../src/modules/whatsapp/events.consumer.js';
+import { SessionManager } from '../../src/providers/SessionManager.js';
+import { createFakeProvider } from '../../src/providers/fake/FakeProvider.js';
 
-const TABLES = ['audit_logs', 'user_sessions', 'business_members', 'businesses', 'users'];
+const TABLES = [
+  'whatsapp_connection_events', 'whatsapp_sessions', 'whatsapp_accounts',
+  'audit_logs', 'user_sessions', 'business_members', 'businesses', 'users',
+];
 
 async function ensureTestDatabase() {
   const name = new URL(process.env.DATABASE_URL).pathname.slice(1);
@@ -29,18 +41,52 @@ export async function setupTestApp() {
   const logger = createLogger('test');
   const redis = createRedis(logger);
   await once(redis, 'ready');
-  const { publicApp, internalApp } = createApps({ redis, logger });
+  const broker = await createBroker({ redis, logger });
+  const commandsQueue = createQueue(QUEUES.commands);
+  const { publicApp, internalApp } = createApps({ redis, logger, broker, commandsQueue });
+  const closers = [];
 
   return {
     app: publicApp,
     internalApp,
     db,
     redis,
+    broker,
+    // Starts a WhatsApp gateway inside the test process, using the fake provider.
+    async startFakeGateway({ maxQrRefreshes = 5, qrIntervalMs = 60_000 } = {}) {
+      const authDir = await fs.mkdtemp(path.join(os.tmpdir(), 'wa-auth-'));
+      const provider = createFakeProvider({ authDir, maxQrRefreshes, qrIntervalMs });
+      const eventsQueue = createQueue(QUEUES.events);
+      const manager = new SessionManager({
+        provider, redis, authDir, logger, workerId: 'test-gateway',
+        publish: (event) => eventsQueue.add(event.eventType, event),
+      });
+      const commandWorker = new Worker(QUEUES.commands, (job) => manager.handleCommand(job.data), {
+        connection: bullConnection(), concurrency: 5,
+      });
+      const consumer = startEventsConsumer({ broker, commandsQueue, logger });
+      const gw = { provider, manager, authDir };
+      closers.push(async () => {
+        await commandWorker.close();
+        await consumer.close();
+        await manager.shutdown();
+        await eventsQueue.close();
+        await fs.rm(authDir, { recursive: true, force: true });
+      });
+      return gw;
+    },
+    async stopGateways() {
+      while (closers.length) await closers.pop()();
+    },
     async reset() {
+      await this.stopGateways();
       await db.raw(`TRUNCATE ${TABLES.join(', ')} RESTART IDENTITY CASCADE`);
-      await redis.flushdb(); // clears rate-limit counters
+      await redis.flushdb(); // clears rate limits, queues and locks
     },
     async close() {
+      await this.stopGateways();
+      await broker.close();
+      await commandsQueue.close();
       await redis.quit();
       await db.destroy();
     },
@@ -68,5 +114,17 @@ export async function registerUser(app, overrides = {}) {
   };
   const res = await agent.post('/api/v1/auth/register').send(payload);
   if (res.status !== 201) throw new Error(`register failed: ${res.status} ${JSON.stringify(res.body)}`);
-  return { agent, body: res.body, payload, csrf: res.body.csrfToken, businessId: res.body.business.id };
+  const cookie = res.headers['set-cookie'].map((c) => c.split(';')[0]).join('; ');
+  return { agent, body: res.body, payload, cookie, csrf: res.body.csrfToken, businessId: res.body.business.id };
+}
+
+// Polls fn() until it returns a truthy value (or throws after timeoutMs).
+export async function waitFor(fn, { timeoutMs = 5000, intervalMs = 50, message = 'condition' } = {}) {
+  const start = Date.now();
+  for (;;) {
+    const value = await fn();
+    if (value) return value;
+    if (Date.now() - start > timeoutMs) throw new Error(`Timed out waiting for ${message}`);
+    await new Promise((r) => setTimeout(r, intervalMs));
+  }
 }

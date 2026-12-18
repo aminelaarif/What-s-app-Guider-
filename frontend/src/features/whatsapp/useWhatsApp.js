@@ -1,0 +1,69 @@
+// Data hooks for the WhatsApp Connections page.
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { api } from '../../lib/apiClient.js';
+
+export const accountsKey = (businessId) => ['wa-accounts', businessId];
+export const qrKey = (accountId) => ['wa-qr', accountId];
+
+const base = (businessId) => `/businesses/${businessId}/whatsapp/accounts`;
+
+export function useWhatsAppAccounts(businessId) {
+  return useQuery({
+    queryKey: accountsKey(businessId),
+    queryFn: async () => (await api(base(businessId))).items,
+    // Live updates arrive over the stream; this is only a safety net.
+    refetchInterval: 60_000,
+  });
+}
+
+// The latest QR for an account. Normally filled by the live stream; if the page
+// was opened mid-scan, fetch it once from the API.
+export function useQr(businessId, accountId, enabled) {
+  return useQuery({
+    queryKey: qrKey(accountId),
+    queryFn: async () => {
+      try {
+        return await api(`${base(businessId)}/${accountId}/qr`);
+      } catch (err) {
+        if (err.status === 404) return null;
+        throw err;
+      }
+    },
+    enabled: Boolean(enabled && accountId),
+    staleTime: Infinity,
+    retry: false,
+  });
+}
+
+// Replace one account in the cached list (used by mutations and the live stream).
+export function upsertAccount(queryClient, businessId, account) {
+  queryClient.setQueryData(accountsKey(businessId), (list = []) => {
+    const exists = list.some((a) => a.id === account.id);
+    return exists ? list.map((a) => (a.id === account.id ? account : a)) : [...list, account];
+  });
+}
+
+function useAccountAction(businessId, path) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (accountId) => api(`${base(businessId)}/${accountId}/${path}`, { method: 'POST', body: {} }),
+    onSuccess: (data) => data?.account && upsertAccount(queryClient, businessId, data.account),
+  });
+}
+
+export const useConnect = (businessId) => useAccountAction(businessId, 'connect');
+export const useRefreshQr = (businessId) => useAccountAction(businessId, 'qr/refresh');
+export const useLogoutWhatsApp = (businessId) => useAccountAction(businessId, 'logout');
+export const useSimulateScan = (businessId) => useAccountAction(businessId, 'dev/simulate-scan');
+
+// First-time setup: create the account, then connect it.
+export function useCreateAndConnect(businessId) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async () => {
+      const { account } = await api(base(businessId), { method: 'POST', body: {} });
+      return api(`${base(businessId)}/${account.id}/connect`, { method: 'POST', body: {} });
+    },
+    onSuccess: (data) => upsertAccount(queryClient, businessId, data.account),
+  });
+}

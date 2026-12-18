@@ -10,8 +10,10 @@ import { requireRole } from '../../middleware/requireRole.js';
 import { validate } from '../../middleware/validate.js';
 import * as controller from './businesses.controller.js';
 import { createBusinessBody, updateBusinessBody } from './businesses.schemas.js';
+import { whatsappRouter } from '../whatsapp/whatsapp.routes.js';
+import { streamHandler } from '../realtime/stream.controller.js';
 
-export function businessesRouter({ limiters }) {
+export function businessesRouter({ limiters, whatsapp, broker }) {
   const router = Router();
   router.use(requireAuth, limiters.api, requireCsrf);
 
@@ -26,6 +28,9 @@ export function businessesRouter({ limiters }) {
     validate({ body: updateBusinessBody }),
     controller.update,
   );
+
+  router.get('/:businessId/stream', requireMembership, streamHandler(broker));
+  router.use('/:businessId/whatsapp', requireMembership, whatsappRouter({ whatsapp }));
 
   return router;
 }

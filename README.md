@@ -2,7 +2,7 @@
 
 A multi-tenant SaaS that lets service businesses (padel clubs, restaurants, gyms, salons, hotels, real-estate agencies…) automate WhatsApp customer communication: welcome messages, menus, FAQs, keyword replies, working hours, away messages and human handoff, all managed from a web dashboard.
 
-> **Status: M2 (dashboard shell) done.** Next milestone: M3 (WhatsApp gateway and QR connection).
+> **Status: M3 (WhatsApp gateway and QR connection) built; real-phone test pending.** Next milestone: M4 (session lifecycle: restore, reconnect, watchdog).
 
 ## Stack
 

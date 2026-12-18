@@ -24,6 +24,16 @@ const schema = z.object({
   N8N_WEBHOOK_SECRET: secret('N8N_WEBHOOK_SECRET'),
   N8N_INTERNAL_API_KEY: secret('N8N_INTERNAL_API_KEY'),
   CONTEXT_TOKEN_SECRET: secret('CONTEXT_TOKEN_SECRET'),
+
+  // WhatsApp gateway
+  //   wwebjs = real WhatsApp through whatsapp-web.js
+  //   fake   = pretend provider for tests and machines without Chromium
+  WA_PROVIDER: z.enum(['wwebjs', 'fake']).default('wwebjs'),
+  WA_AUTH_DIR: z.string().default('/data/wwebjs-auth'),
+  WA_QR_MAX_REFRESHES: z.coerce.number().int().min(1).max(20).default(5),
+  PUPPETEER_EXECUTABLE_PATH: z.string().optional(),
+  // Identifies this gateway process in locks and logs (defaults to the container hostname).
+  WORKER_ID: z.string().default(process.env.HOSTNAME || 'gw-local'),
 });
 
 const parsed = schema.safeParse(process.env);

@@ -11,6 +11,9 @@ import { db } from './lib/db.js';
 import { createRedis } from './lib/redis.js';
 import { onShutdown } from './lib/shutdown.js';
 import { createApps } from './app.js';
+import { createBroker } from './modules/realtime/broker.js';
+import { startEventsConsumer } from './modules/whatsapp/events.consumer.js';
+import { QUEUES, createQueue } from './lib/queues.js';
 
 const logger = createLogger('api');
 const redis = createRedis(logger);
@@ -26,7 +29,11 @@ if (!isProduction) {
   else logger.info('database schema is up to date');
 }
 
-const { publicApp, internalApp } = createApps({ redis, logger });
+const broker = await createBroker({ redis, logger });
+const commandsQueue = createQueue(QUEUES.commands);
+const eventsConsumer = startEventsConsumer({ broker, commandsQueue, logger });
+
+const { publicApp, internalApp } = createApps({ redis, logger, broker, commandsQueue });
 
 const publicServer = publicApp.listen(env.API_PORT, () =>
   logger.info({ port: env.API_PORT }, 'public API listening'),
@@ -36,9 +43,12 @@ const internalServer = internalApp.listen(env.INTERNAL_PORT, () =>
 );
 
 onShutdown(logger, async () => {
+  await broker.close(); // ends open SSE streams so the servers can close
   await Promise.all([
     new Promise((resolve) => publicServer.close(resolve)),
     new Promise((resolve) => internalServer.close(resolve)),
   ]);
+  await eventsConsumer.close();
+  await commandsQueue.close();
   await Promise.allSettled([db.destroy(), redis.quit()]);
 });

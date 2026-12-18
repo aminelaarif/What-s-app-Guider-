@@ -1,0 +1,35 @@
+// Where WhatsApp session files live, and how to delete them safely.
+//
+// LocalAuth keeps each account's login in <WA_AUTH_DIR>/session-<accountId>.
+// That folder IS the login: anyone with a copy can use the WhatsApp account.
+// It is only ever mounted in the gateway container.
+import path from 'node:path';
+import fs from 'node:fs/promises';
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function sessionDir(baseDir, accountId) {
+  if (!UUID_RE.test(accountId)) throw new Error('Invalid account id');
+  const base = path.resolve(baseDir);
+  const dir = path.resolve(base, `session-${accountId}`);
+  // Defence in depth: never touch anything outside the session directory.
+  if (path.dirname(dir) !== base) throw new Error('Refusing to use a path outside the session directory');
+  return dir;
+}
+
+export function storageRef(accountId) {
+  return `local:session-${accountId}`;
+}
+
+export async function hasSession(baseDir, accountId) {
+  try {
+    await fs.access(sessionDir(baseDir, accountId));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function deleteSession(baseDir, accountId) {
+  await fs.rm(sessionDir(baseDir, accountId), { recursive: true, force: true, maxRetries: 3, retryDelay: 500 });
+}

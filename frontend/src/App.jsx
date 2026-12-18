@@ -10,11 +10,15 @@ import { DashboardLayout } from './layouts/DashboardLayout.jsx';
 import { LoginPage } from './pages/auth/LoginPage.jsx';
 import { RegisterPage } from './pages/auth/RegisterPage.jsx';
 import { SettingsPage } from './pages/settings/SettingsPage.jsx';
+import { ConnectionsPage } from './pages/connections/ConnectionsPage.jsx';
 import { PlaceholderPage } from './pages/PlaceholderPage.jsx';
 import { NotFoundPage } from './pages/NotFoundPage.jsx';
 import { StatusPage } from './pages/StatusPage.jsx';
 import { RootRedirect } from './pages/RootRedirect.jsx';
 import { NAV_ITEMS } from './components/layout/navigation.js';
+
+// Sections that have a real page; the others show a placeholder for now.
+const REAL_PAGES = new Set(['settings', 'connections']);
 
 export default function App() {
   return (
@@ -33,7 +37,8 @@ export default function App() {
         <Route path="/b/:businessId" element={<DashboardLayout />}>
           <Route index element={<Navigate to="overview" replace />} />
           <Route path="settings" element={<SettingsPage />} />
-          {NAV_ITEMS.filter((item) => item.key !== 'settings').map((item) => (
+          <Route path="connections" element={<ConnectionsPage />} />
+          {NAV_ITEMS.filter((item) => !REAL_PAGES.has(item.key)).map((item) => (
             <Route key={item.key} path={item.path} element={<PlaceholderPage item={item} />} />
           ))}
           <Route path="*" element={<NotFoundPage />} />

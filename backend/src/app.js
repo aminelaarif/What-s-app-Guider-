@@ -10,9 +10,13 @@ import { createErrorHandler, notFoundHandler } from './middleware/errorHandler.j
 import { createRateLimiters } from './middleware/rateLimit.js';
 import { authRouter } from './modules/auth/auth.routes.js';
 import { businessesRouter } from './modules/businesses/businesses.routes.js';
+import { createWhatsAppService } from './modules/whatsapp/whatsapp.service.js';
 
-export function createApps({ redis, logger }) {
+// broker: live updates (modules/realtime/broker.js)
+// commandsQueue: BullMQ queue to the WhatsApp gateway
+export function createApps({ redis, logger, broker, commandsQueue }) {
   const limiters = createRateLimiters(redis);
+  const whatsapp = createWhatsAppService({ commandsQueue, redis });
 
   async function healthReport() {
     const [dbOk, redisOk] = await Promise.all([checkDb(), checkRedis(redis)]);
@@ -48,7 +52,7 @@ export function createApps({ redis, logger }) {
   apiV1.use(requireJson);
   apiV1.get('/health', health);
   apiV1.use('/auth', authRouter({ limiters }));
-  apiV1.use('/businesses', businessesRouter({ limiters }));
+  apiV1.use('/businesses', businessesRouter({ limiters, whatsapp, broker }));
   publicApp.use('/api/v1', apiV1);
 
   publicApp.use(notFoundHandler);
