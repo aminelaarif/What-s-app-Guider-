@@ -1,0 +1,45 @@
+# WhatsApp Business Automation Platform
+
+A multi-tenant SaaS that lets service businesses (padel clubs, restaurants, gyms, salons, hotels, real-estate agencies…) automate WhatsApp customer communication: welcome messages, menus, FAQs, keyword replies, working hours, away messages and human handoff, all managed from a web dashboard.
+
+> **Status: architecture phase.** No implementation code yet. The documents below describe the proposed design and are waiting for approval before Milestone M0 starts.
+
+## Stack
+
+| Layer | Technology |
+|---|---|
+| Frontend | React + Vite + JavaScript + Tailwind CSS + Lucide icons |
+| Backend | Node.js + Express (JavaScript) |
+| Database | PostgreSQL |
+| Queues / cache | Redis (BullMQ) |
+| WhatsApp | `whatsapp-web.js` (QR auth, LocalAuth), behind a provider layer so it can be swapped for the official Cloud API |
+| Automation | n8n (webhooks + HTTP to backend) |
+| Infra | Docker + Docker Compose |
+
+## Architecture documents
+
+| Doc | Contents (sections of the brief) |
+|---|---|
+| [01 — System architecture](docs/01-system-architecture.md) | §1 recommended architecture and alternatives · §2 message-flow diagram · §3 responsibilities · §4 folder structures · §5 WhatsApp session management and risks · §11 multi-business session strategy |
+| [02 — Database schema](docs/02-database-schema.md) | §6 PostgreSQL tables, relationships, indexes, constraints, tenant isolation, text normalization |
+| [03 — APIs, n8n, payloads, security](docs/03-api-n8n-contracts-security.md) | §7 API endpoints (public, internal, webhooks) · §8 n8n workflows and contracts · §9 example payloads · §10 backend↔n8n security · security and reliability checklist |
+| [04 — Roadmap, decisions, migration](docs/04-roadmap-risks-migration.md) | §12 milestones with tests · §13 decisions and risks · §14 Cloud API migration |
+
+## Architecture at a glance
+
+```
+Customer ─▶ WhatsApp ─▶ whatsapp-web.js (wa-gateway) ─▶ Redis ─▶ Express API ─▶ n8n
+Customer ◀─ WhatsApp ◀─ whatsapp-web.js (wa-gateway) ◀─ Redis ◀─ Express API ◀─ n8n
+                                                                   │
+                                          PostgreSQL ◀─────────────┤
+                                          React dashboard ◀── SSE ─┘
+```
+
+- **wa-gateway** owns every WhatsApp client (one headless Chromium per number) and the session files. It knows nothing about businesses or automation.
+- **Express API** owns tenants, data, security and the bridge to n8n.
+- **n8n** decides what to reply, and can only reply inside the conversation it was given.
+- **The frontend** only ever talks to the API.
+
+## Important: whatsapp-web.js is unofficial
+
+It automates WhatsApp Web in a browser. It is not the WhatsApp Business Platform, carries a real risk of number restrictions or bans, and can break when WhatsApp changes its web app. The design keeps that risk contained and keeps a path open to the official Cloud API, per business, without rewriting automation or business logic. See [01 §5.6](docs/01-system-architecture.md#56-risks-of-whatsapp-webjs-you-must-accept-these-knowingly) and [04 §14](docs/04-roadmap-risks-migration.md#14-migration-strategy-whatsapp-webjs--whatsapp-cloud-api).
