@@ -10,11 +10,15 @@ import * as conversationsRepo from './conversations.repository.js';
 import * as messagesRepo from './messages.repository.js';
 import { inboundMessage } from './inbound.schemas.js';
 import { publishConversation, publishMessage } from './realtime.js';
+import { recordMessageReceived } from '../automation/events.service.js';
+import { queueDelivery } from '../automation/delivery.worker.js';
 
 // Thrown inside the transaction to roll it back: a duplicate leaves no trace.
 class Duplicate extends Error {}
 
-export function createInboundService({ broker, logger }) {
+// deliveryQueue (optional): the n8n delivery queue. Without it, events still
+// get delivered by the sweeper within a minute.
+export function createInboundService({ broker, logger, deliveryQueue = null }) {
   return {
     // Returns { status: 'stored' | 'duplicate' | 'unknown_account' | 'invalid' | 'self_chat', ... }
     async storeIncoming(input) {
@@ -72,7 +76,11 @@ export function createInboundService({ broker, logger }) {
             { direction: m.direction, at: m.timestamp, preview: conversationsRepo.previewFor(m) },
             { trx },
           );
-          return { customer, conversation: updated, message, openedConversation: opened };
+          // Only customers' messages go to n8n: never staff replies or the phone.
+          const event = m.senderType === 'customer' && inbound
+            ? await recordMessageReceived(trx, { businessId, account, customer, conversation: updated, message })
+            : null;
+          return { customer, conversation: updated, message, openedConversation: opened, event };
         });
       } catch (err) {
         if (err instanceof Duplicate) {
@@ -91,6 +99,11 @@ export function createInboundService({ broker, logger }) {
       // Live updates for open dashboards (after commit, so they can be read back).
       await publishMessage(broker, businessId, result.message.id);
       await publishConversation(broker, businessId, result.conversation.id);
+      if (result.event?.status === 'pending' && deliveryQueue) {
+        await queueDelivery(deliveryQueue, result.event).catch((err) =>
+          logger.warn({ err, eventId: result.event.id }, 'could not queue n8n delivery; the sweeper will retry'),
+        );
+      }
 
       return {
         status: 'stored',
@@ -100,6 +113,7 @@ export function createInboundService({ broker, logger }) {
         customer: result.customer,
         conversation: result.conversation,
         message: result.message,
+        event: result.event,
       };
     },
   };

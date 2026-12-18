@@ -329,5 +329,43 @@
     "composerHint": "Enter to send, Shift+Enter for a new line.",
     "notConnected": "WhatsApp is not connected, so replies can’t be sent right now.",
     "goToConnections": "Go to WhatsApp connections"
+  },
+  "automation": {
+    "subtitle": "Is the automation engine working, and what did it do with your customers' messages?",
+    "refresh": "Refresh",
+    "agentsCannotSee": "Only owners and admins can see the automation status.",
+    "pausedForBusiness": "Automatic replies are turned off for this business. Messages are recorded but not sent to the automation engine.",
+    "openSettings": "Open settings",
+    "deliveryOff": "Sending messages to the automation engine is turned off on this server (N8N_DELIVERY_ENABLED=false). They wait and will be sent once it's turned on.",
+    "engineUp": "Automation engine is running",
+    "engineUpHint": "New customer messages are sent to it within seconds.",
+    "engineDown": "Automation engine is not reachable",
+    "engineDownHint": "Messages are kept and sent again automatically when it's back. Nothing is lost.",
+    "lastDelivered": "Last message handed over: {{time}}",
+    "neverDelivered": "No message handed over yet.",
+    "last24h": "Last 24 hours",
+    "last24hHint": "Customer messages sent to the automation engine. Skipped: automation off, blocked customer or a person handling the chat.",
+    "delivered": "Handed over",
+    "waiting": "Waiting to retry",
+    "dead": "Failed for good",
+    "skipped": "Skipped",
+    "errorsTitle": "Latest errors",
+    "errorsHint": "Problems reported by the automation engine or by the platform.",
+    "noErrors": "No errors. Everything is working.",
+    "openConversation": "Open conversation with {{name}}",
+    "customer": "customer",
+    "severity": {
+      "warning": "Warning",
+      "error": "Error"
+    },
+    "source": {
+      "n8n": "Reported by the automation engine",
+      "api": "Reported by the platform",
+      "gateway": "Reported by the WhatsApp connection"
+    },
+    "errorCodes": {
+      "N8N_DELIVERY_FAILED": "A customer message could not be handed to the automation engine after several tries. It was not answered automatically.",
+      "N8N_NOT_PROCESSED": "The automation engine received a message but didn't finish handling it. Check its executions in n8n."
+    }
   }
 }

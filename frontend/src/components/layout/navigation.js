@@ -29,7 +29,7 @@ export const NAV_GROUPS = [
     key: 'system',
     items: [
       { key: 'connections', path: 'connections', icon: Smartphone, milestone: 'M3' },
-      { key: 'automationStatus', path: 'automation-status', icon: Activity, milestone: 'M13' },
+      { key: 'automationStatus', path: 'automation-status', icon: Activity, milestone: 'M7' },
       { key: 'settings', path: 'settings', icon: Settings },
     ],
   },

@@ -13,10 +13,12 @@ import { businessesRouter } from './modules/businesses/businesses.routes.js';
 import { createWhatsAppService } from './modules/whatsapp/whatsapp.service.js';
 import { createConversationsService } from './modules/messaging/conversations.service.js';
 import { createOutboundService } from './modules/messaging/outbound.service.js';
+import { internalRouter } from './modules/automation/internal.routes.js';
 
 // broker: live updates (modules/realtime/broker.js)
 // commandsQueue / outboundQueue: BullMQ queues to the WhatsApp gateway
-export function createApps({ redis, logger, broker, commandsQueue, outboundQueue }) {
+// automation: options for the Automation status page (tests replace the n8n check)
+export function createApps({ redis, logger, broker, commandsQueue, outboundQueue, automation = {} }) {
   const limiters = createRateLimiters(redis);
   const whatsapp = createWhatsAppService({ commandsQueue, redis });
   const conversations = createConversationsService({ broker });
@@ -56,19 +58,19 @@ export function createApps({ redis, logger, broker, commandsQueue, outboundQueue
   apiV1.use(requireJson);
   apiV1.get('/health', health);
   apiV1.use('/auth', authRouter({ limiters }));
-  apiV1.use('/businesses', businessesRouter({ limiters, whatsapp, broker, conversations, outbound }));
+  apiV1.use('/businesses', businessesRouter({ limiters, whatsapp, broker, conversations, outbound, automation }));
   publicApp.use('/api/v1', apiV1);
 
   publicApp.use(notFoundHandler);
   publicApp.use(createErrorHandler(logger));
 
   // ------------------------------------------------------------ internal app
-  // Only n8n calls this app. Its routes arrive in M7, each requiring the API key
-  // and a context token. Health stays open so n8n can check the backend is up.
+  // Only n8n calls this app. Every route needs the API key and a context token,
+  // except health, which lets n8n check the backend is up.
   const internalApp = express();
   internalApp.disable('x-powered-by');
   internalApp.use(express.json({ limit: '100kb' }));
-  internalApp.get('/internal/v1/health', (_req, res) => res.json({ status: 'ok' }));
+  internalApp.use('/internal/v1', internalRouter({ outbound, limiters, logger }));
   internalApp.use(notFoundHandler);
   internalApp.use(createErrorHandler(logger));
 

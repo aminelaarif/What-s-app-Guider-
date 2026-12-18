@@ -43,5 +43,5 @@ export function customer(n, name) {
 }
 
 export function inboundService(t) {
-  return createInboundService({ broker: t.broker, logger: createLogger('test') });
+  return createInboundService({ broker: t.broker, logger: createLogger('test'), deliveryQueue: t.deliveryQueue });
 }

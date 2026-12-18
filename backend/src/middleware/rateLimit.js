@@ -44,6 +44,22 @@ export function createRateLimiters(redis) {
       keyGenerator: (req) => `user:${req.user.id}`,
       store: store('send-message'),
     }),
+    // Automatic replies from n8n (keys come from the verified context token):
+    // a looping workflow can't spam a customer or get the number banned.
+    automationPerConversation: rateLimit({
+      ...base,
+      windowMs: 60_000,
+      limit: 5,
+      keyGenerator: (req) => `conv:${req.ctx.conversationId}`,
+      store: store('auto-conv'),
+    }),
+    automationPerBusiness: rateLimit({
+      ...base,
+      windowMs: 60_000,
+      limit: 60,
+      keyGenerator: (req) => `biz:${req.ctx.businessId}`,
+      store: store('auto-biz'),
+    }),
     // General ceiling for logged-in API use.
     api: rateLimit({
       ...base,

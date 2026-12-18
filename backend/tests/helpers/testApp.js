@@ -20,9 +20,10 @@ import { createFakeProvider } from '../../src/providers/fake/FakeProvider.js';
 import { startOutboundWorker } from '../../src/providers/outbound.js';
 import { env } from '../../src/config/env.js';
 import { gatewayStore } from '../../src/modules/whatsapp/accounts.repository.js';
+import { createDeliveryQueue } from '../../src/modules/automation/delivery.worker.js';
 
 const TABLES = [
-  'messages', 'conversations', 'customers',
+  'automation_errors', 'webhook_events', 'messages', 'conversations', 'customers',
   'whatsapp_connection_events', 'whatsapp_sessions', 'whatsapp_accounts',
   'audit_logs', 'user_sessions', 'business_members', 'businesses', 'users',
 ];
@@ -49,6 +50,7 @@ export async function setupTestApp() {
   const broker = await createBroker({ redis, logger });
   const commandsQueue = createQueue(QUEUES.commands);
   const outboundQueue = createQueue(QUEUES.outbound);
+  const deliveryQueue = createDeliveryQueue();
   const { publicApp, internalApp } = createApps({ redis, logger, broker, commandsQueue, outboundQueue });
   const closers = [];
 
@@ -59,6 +61,7 @@ export async function setupTestApp() {
     redis,
     broker,
     outboundQueue,
+    deliveryQueue,
     // Starts a WhatsApp gateway inside the test process, using the fake provider.
     // Pass `authDir` to share session files between two gateways (restart tests),
     // and `options` to shorten timers (backoff, watchdog...).
@@ -79,7 +82,7 @@ export async function setupTestApp() {
       });
       // Only one events consumer per test app (like one API process).
       const consumer = this._consumer ?? (this._consumer = startEventsConsumer({ broker, commandsQueue, logger }));
-      const inboundConsumer = this._inbound ?? (this._inbound = startInboundConsumer({ broker, logger }));
+      const inboundConsumer = this._inbound ?? (this._inbound = startInboundConsumer({ broker, logger, deliveryQueue }));
       let stopped = false;
       const gw = {
         provider, manager, authDir, inboundQueue,
@@ -121,6 +124,7 @@ export async function setupTestApp() {
       await broker.close();
       await commandsQueue.close();
       await outboundQueue.close();
+      await deliveryQueue.close();
       await redis.quit();
       await db.destroy();
     },

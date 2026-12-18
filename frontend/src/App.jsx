@@ -13,6 +13,7 @@ import { SettingsPage } from './pages/settings/SettingsPage.jsx';
 import { ConnectionsPage } from './pages/connections/ConnectionsPage.jsx';
 import { OverviewPage } from './pages/overview/OverviewPage.jsx';
 import { ConversationsPage } from './pages/conversations/ConversationsPage.jsx';
+import { AutomationStatusPage } from './pages/automation/AutomationStatusPage.jsx';
 import { PlaceholderPage } from './pages/PlaceholderPage.jsx';
 import { NotFoundPage } from './pages/NotFoundPage.jsx';
 import { StatusPage } from './pages/StatusPage.jsx';
@@ -20,7 +21,7 @@ import { RootRedirect } from './pages/RootRedirect.jsx';
 import { NAV_ITEMS } from './components/layout/navigation.js';
 
 // Sections that have a real page; the others show a placeholder for now.
-const REAL_PAGES = new Set(['overview', 'conversations', 'settings', 'connections']);
+const REAL_PAGES = new Set(['overview', 'conversations', 'settings', 'connections', 'automationStatus']);
 
 export default function App() {
   return (
@@ -43,6 +44,7 @@ export default function App() {
           <Route path="conversations/:conversationId" element={<ConversationsPage />} />
           <Route path="settings" element={<SettingsPage />} />
           <Route path="connections" element={<ConnectionsPage />} />
+          <Route path="automation-status" element={<AutomationStatusPage />} />
           {NAV_ITEMS.filter((item) => !REAL_PAGES.has(item.key)).map((item) => (
             <Route key={item.key} path={item.path} element={<PlaceholderPage item={item} />} />
           ))}

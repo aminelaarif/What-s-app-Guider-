@@ -14,8 +14,9 @@ import { whatsappRouter } from '../whatsapp/whatsapp.routes.js';
 import { streamHandler } from '../realtime/stream.controller.js';
 import { getOverview } from './overview.controller.js';
 import { conversationsRouter } from '../messaging/conversations.routes.js';
+import { automationRouter } from '../automation/automation.routes.js';
 
-export function businessesRouter({ limiters, whatsapp, broker, conversations, outbound }) {
+export function businessesRouter({ limiters, whatsapp, broker, conversations, outbound, automation }) {
   const router = Router();
   router.use(requireAuth, limiters.api, requireCsrf);
 
@@ -35,6 +36,7 @@ export function businessesRouter({ limiters, whatsapp, broker, conversations, ou
   router.get('/:businessId/stream', requireMembership, streamHandler(broker));
   router.use('/:businessId/whatsapp', requireMembership, whatsappRouter({ whatsapp }));
   router.use('/:businessId/conversations', requireMembership, conversationsRouter({ conversations, outbound, limiters }));
+  router.use('/:businessId/automation', requireMembership, automationRouter(automation));
 
   return router;
 }

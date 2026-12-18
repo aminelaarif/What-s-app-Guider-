@@ -5,8 +5,8 @@ import { Worker } from 'bullmq';
 import { QUEUES, bullConnection } from '../../lib/queues.js';
 import { createInboundService } from './inbound.service.js';
 
-export function startInboundConsumer({ broker, logger }) {
-  const service = createInboundService({ broker, logger });
+export function startInboundConsumer({ broker, logger, deliveryQueue = null }) {
+  const service = createInboundService({ broker, logger, deliveryQueue });
   // Several at once is safe: the transaction and unique indexes handle races,
   // and the dashboard orders messages by WhatsApp's timestamp, not arrival.
   const worker = new Worker(QUEUES.inbound, (job) => service.storeIncoming(job.data), {

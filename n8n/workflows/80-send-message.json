@@ -1,0 +1,57 @@
+{
+  "id": "waSendMessage080",
+  "name": "80 Send Message",
+  "active": false,
+  "nodes": [
+    {
+      "id": "b0000000-0000-4000-8000-000000000001",
+      "name": "When called by another workflow",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        300
+      ],
+      "parameters": {
+        "inputSource": "passthrough"
+      }
+    },
+    {
+      "id": "b0000000-0000-4000-8000-000000000002",
+      "name": "Send via backend",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        300
+      ],
+      "parameters": {
+        "jsCode": "// The ONLY place where n8n sends WhatsApp replies (through the backend).\n// Input: { context_token, event_id, step, text, automation_source }\n//  - Idempotency-Key = event_id:step, so a retried workflow never sends twice.\n//  - 409 (a person took over the conversation): stop quietly.\n//  - 5xx / 503 (number offline) / 429 / network error: retry 3 times (5 s, 15 s, 30 s).\n//  - Anything else, or still failing: report to /automation/errors.\nconst BASE = $env.BACKEND_INTERNAL_URL + '/internal/v1';\nconst WAITS_MS = [5000, 15000, 30000];\nconst sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));\n\nasync function call(path, token, body, extraHeaders = {}) {\n  try {\n    const res = await this.helpers.httpRequest({\n      method: 'POST',\n      url: BASE + path,\n      headers: { Authorization: 'Bearer ' + $env.N8N_INTERNAL_API_KEY, 'X-Context-Token': token, ...extraHeaders },\n      body,\n      json: true,\n      timeout: 10000,\n      returnFullResponse: true,\n      ignoreHttpStatusErrors: true,\n    });\n    return { status: res.statusCode, body: res.body };\n  } catch (error) {\n    return { status: null, body: null, error: error.message };\n  }\n}\n\nconst results = [];\nfor (const item of $input.all()) {\n  const { context_token, event_id, step, text, automation_source } = item.json;\n  const key = event_id + ':' + step;\n  let res;\n  for (let attempt = 0; attempt <= WAITS_MS.length; attempt++) {\n    res = await call.call(this, '/messages/send', context_token, { type: 'text', text, automation_source }, { 'Idempotency-Key': key });\n    const retryable = res.status === null || res.status === 429 || res.status >= 500;\n    if (!retryable || attempt === WAITS_MS.length) break;\n    await sleep(WAITS_MS[attempt]);\n  }\n  const code = res.body && res.body.error && res.body.error.code;\n  if (res.status === 200 || res.status === 202) {\n    results.push({ json: { sent: true, message_id: res.body.message_id, duplicate: res.body.duplicate } });\n  } else if (res.status === 409 && code === 'CONVERSATION_IN_HUMAN_MODE') {\n    results.push({ json: { sent: false, reason: 'human_mode' } });\n  } else {\n    const message = res.error || (res.body && res.body.error && res.body.error.message) || ('HTTP ' + res.status);\n    await call.call(this, '/automation/errors', context_token, {\n      event_id,\n      workflow_name: $workflow.name,\n      workflow_execution_id: String($execution.id),\n      node_name: 'Send via backend',\n      error_code: code || (res.status ? 'HTTP_' + res.status : 'NETWORK_ERROR'),\n      message: String(message).slice(0, 2000),\n      severity: 'error',\n      details: { step, attempts: WAITS_MS.length + 1, status: res.status },\n    });\n    results.push({ json: { sent: false, reason: code || 'error', status: res.status } });\n  }\n}\nreturn results;\n"
+      }
+    }
+  ],
+  "connections": {
+    "When called by another workflow": {
+      "main": [
+        [
+          {
+            "node": "Send via backend",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner",
+    "errorWorkflow": "waAutoErrors0090"
+  },
+  "pinData": {},
+  "tags": [],
+  "meta": {
+    "templateCredsSetupCompleted": true
+  }
+}

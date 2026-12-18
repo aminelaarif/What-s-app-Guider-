@@ -16,6 +16,7 @@ import { startEventsConsumer } from './modules/whatsapp/events.consumer.js';
 import { startInboundConsumer } from './modules/messaging/inbound.consumer.js';
 import { QUEUES, createQueue } from './lib/queues.js';
 import { startCleanupJob } from './jobs/cleanup.js';
+import { createDeliveryQueue, startDeliveryWorker } from './modules/automation/delivery.worker.js';
 
 const logger = createLogger('api');
 const redis = createRedis(logger);
@@ -34,8 +35,13 @@ if (!isProduction) {
 const broker = await createBroker({ redis, logger });
 const commandsQueue = createQueue(QUEUES.commands);
 const outboundQueue = createQueue(QUEUES.outbound);
+const deliveryQueue = createDeliveryQueue();
 const eventsConsumer = startEventsConsumer({ broker, commandsQueue, logger });
-const inboundConsumer = startInboundConsumer({ broker, logger });
+const inboundConsumer = startInboundConsumer({ broker, logger, deliveryQueue });
+// N8N_DELIVERY_ENABLED=false (a machine without n8n): events are still recorded
+// and wait as "pending" until delivery is turned on again.
+const delivery = env.N8N_DELIVERY_ENABLED ? startDeliveryWorker({ queue: deliveryQueue, logger }) : null;
+if (!delivery) logger.warn('n8n delivery is turned off (N8N_DELIVERY_ENABLED=false); events will wait');
 const stopCleanup = startCleanupJob(logger);
 
 const { publicApp, internalApp } = createApps({ redis, logger, broker, commandsQueue, outboundQueue });
@@ -56,6 +62,8 @@ onShutdown(logger, async () => {
   ]);
   await eventsConsumer.close();
   await inboundConsumer.close();
+  await delivery?.close();
+  await deliveryQueue.close();
   await commandsQueue.close();
   await outboundQueue.close();
   await Promise.allSettled([db.destroy(), redis.quit()]);

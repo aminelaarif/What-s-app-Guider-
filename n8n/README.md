@@ -25,20 +25,27 @@ docker-compose passes these to n8n. Workflows read them with `{{ $env.NAME }}`:
 
 Quick check from inside n8n: an **HTTP Request** node with `GET {{ $env.BACKEND_INTERNAL_URL }}/internal/v1/health` should return `{"status":"ok"}`.
 
-## Version control for workflows
+## The workflows (M7)
 
-n8n stores workflows in its own database (the `n8n_data` volume). To keep them in git, export them into `workflows/` after changing them:
+| File | What it does |
+|---|---|
+| `workflows/00-incoming-message-handler.json` | Webhook `POST /webhook/wa-incoming`. Checks the signature and timestamp (answers 401 if wrong, so the backend retries), answers 200, then decides what to do. For now only `#ping` gets a reply ("pong ✅"); every event is acked with its result (`test` or `ignored`). |
+| `workflows/80-send-message.json` | The only place that sends replies: `POST /internal/v1/messages/send` with the context token and `Idempotency-Key: <event_id>:<step>`. Retries 3 times on 5xx/503/429, stops quietly on 409 (a person took over), reports other failures to `/automation/errors`. |
+| `workflows/90-automation-error-handler.json` | n8n's error workflow for 00 and 80: reports the failed workflow and node to the backend logs. |
+
+They contain no secrets: they read `BACKEND_INTERNAL_URL`, `N8N_WEBHOOK_SECRET` and `N8N_INTERNAL_API_KEY` from n8n's environment.
+
+## Import and export
 
 ```bash
-# Export every workflow, one file each, into n8n/workflows/
-docker compose exec n8n n8n export:workflow --all --separate --output=/home/node/.n8n/export/
-docker compose cp n8n:/home/node/.n8n/export/. n8n/workflows/
-
-# Import them into a fresh n8n
-docker compose cp n8n/workflows/. n8n:/home/node/.n8n/import/
-docker compose exec n8n n8n import:workflow --separate --input=/home/node/.n8n/import/
+./n8n/scripts/import.sh   # imports the 3 workflows and publishes them (safe to run again)
+./n8n/scripts/export.sh   # after editing in n8n: writes them back to n8n/workflows/
 ```
 
-**Never export or commit credentials.** Create credentials once in the n8n UI.
+n8n 3 calls activating a workflow **publishing** it. After changing a workflow in the editor, press *Publish* so the webhook uses the new version, then export and commit.
 
-The workflow files arrive from milestone M7 (Incoming Message Handler, Send Message, Automation Error Handler).
+**Never export or commit credentials.** These workflows don't need any.
+
+## Quick test
+
+With the stack running and the workflows imported, send `#ping` to the business number from another phone (or use "Simulate an incoming message" with `WA_PROVIDER=fake`). "pong ✅" comes back within a few seconds, and **Automation status** shows it as handed over.

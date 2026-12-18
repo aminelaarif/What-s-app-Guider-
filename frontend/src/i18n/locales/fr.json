@@ -329,5 +329,43 @@
     "composerHint": "Entrée pour envoyer, Maj+Entrée pour aller à la ligne.",
     "notConnected": "WhatsApp n’est pas connecté : impossible d’envoyer des réponses pour le moment.",
     "goToConnections": "Aller aux connexions WhatsApp"
+  },
+  "automation": {
+    "subtitle": "Le moteur d'automatisation fonctionne-t-il, et qu'a-t-il fait des messages de vos clients ?",
+    "refresh": "Actualiser",
+    "agentsCannotSee": "Seuls les propriétaires et les administrateurs peuvent voir l'état des automatisations.",
+    "pausedForBusiness": "Les réponses automatiques sont désactivées pour cette entreprise. Les messages sont enregistrés mais pas envoyés au moteur d'automatisation.",
+    "openSettings": "Ouvrir les paramètres",
+    "deliveryOff": "L'envoi des messages au moteur d'automatisation est désactivé sur ce serveur (N8N_DELIVERY_ENABLED=false). Ils attendent et partiront dès sa réactivation.",
+    "engineUp": "Le moteur d'automatisation fonctionne",
+    "engineUpHint": "Les nouveaux messages des clients lui sont transmis en quelques secondes.",
+    "engineDown": "Le moteur d'automatisation est injoignable",
+    "engineDownHint": "Les messages sont conservés et renvoyés automatiquement à son retour. Rien n'est perdu.",
+    "lastDelivered": "Dernier message transmis : {{time}}",
+    "neverDelivered": "Aucun message transmis pour l'instant.",
+    "last24h": "Dernières 24 heures",
+    "last24hHint": "Messages de clients transmis au moteur d'automatisation. Ignorés : automatisation désactivée, client bloqué ou conversation prise en main par une personne.",
+    "delivered": "Transmis",
+    "waiting": "En attente de nouvel essai",
+    "dead": "Échec définitif",
+    "skipped": "Ignorés",
+    "errorsTitle": "Dernières erreurs",
+    "errorsHint": "Problèmes signalés par le moteur d'automatisation ou par la plateforme.",
+    "noErrors": "Aucune erreur. Tout fonctionne.",
+    "openConversation": "Ouvrir la conversation avec {{name}}",
+    "customer": "le client",
+    "severity": {
+      "warning": "Avertissement",
+      "error": "Erreur"
+    },
+    "source": {
+      "n8n": "Signalé par le moteur d'automatisation",
+      "api": "Signalé par la plateforme",
+      "gateway": "Signalé par la connexion WhatsApp"
+    },
+    "errorCodes": {
+      "N8N_DELIVERY_FAILED": "Un message client n'a pas pu être transmis au moteur d'automatisation après plusieurs essais. Il n'a pas reçu de réponse automatique.",
+      "N8N_NOT_PROCESSED": "Le moteur d'automatisation a reçu un message mais n'a pas fini de le traiter. Vérifiez ses exécutions dans n8n."
+    }
   }
 }

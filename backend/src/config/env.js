@@ -24,6 +24,17 @@ const schema = z.object({
   N8N_WEBHOOK_SECRET: secret('N8N_WEBHOOK_SECRET'),
   N8N_INTERNAL_API_KEY: secret('N8N_INTERNAL_API_KEY'),
   CONTEXT_TOKEN_SECRET: secret('CONTEXT_TOKEN_SECRET'),
+  // During a key rotation n8n may still use the old key for a while: both are accepted.
+  N8N_INTERNAL_API_KEY_PREVIOUS: z.string().min(32).optional().or(z.literal('').transform(() => undefined)),
+  // Send events to n8n (M7). Turn off on machines without n8n.
+  N8N_DELIVERY_ENABLED: z.enum(['true', 'false']).default('true').transform((v) => v === 'true'),
+  // Waits between delivery attempts, in ms (5 retries, then the event is "dead"). Tests shorten them.
+  N8N_RETRY_DELAYS_MS: z
+    .string()
+    .default('10000,30000,120000,600000,1800000')
+    .transform((v) => v.split(',').map((n) => Number(n.trim())))
+    .refine((list) => list.length > 0 && list.every((n) => Number.isInteger(n) && n >= 0), 'Comma-separated milliseconds'),
+  N8N_TIMEOUT_MS: z.coerce.number().int().min(100).default(10_000),
 
   // WhatsApp gateway
   //   wwebjs = real WhatsApp through whatsapp-web.js

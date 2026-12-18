@@ -1,0 +1,54 @@
+{
+  "id": "waAutoErrors0090",
+  "name": "90 Automation Error Handler",
+  "active": false,
+  "nodes": [
+    {
+      "id": "c0000000-0000-4000-8000-000000000001",
+      "name": "Error Trigger",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        300
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "c0000000-0000-4000-8000-000000000002",
+      "name": "Report to backend",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        300
+      ],
+      "parameters": {
+        "jsCode": "// n8n runs this workflow when another workflow fails. It doesn't get the\n// failed event (so no context token): the report goes to the backend's logs.\n// Failures of a delivered event also show on Automation status, because the\n// backend notices when n8n doesn't finish an event within 5 minutes.\nconst e = $input.first().json;\nawait this.helpers.httpRequest({\n  method: 'POST',\n  url: $env.BACKEND_INTERNAL_URL + '/internal/v1/automation/workflow-errors',\n  headers: { Authorization: 'Bearer ' + $env.N8N_INTERNAL_API_KEY },\n  body: {\n    workflow_name: e.workflow && e.workflow.name,\n    workflow_id: e.workflow && String(e.workflow.id),\n    workflow_execution_id: e.execution && e.execution.id ? String(e.execution.id) : null,\n    node_name: e.execution && e.execution.lastNodeExecuted,\n    message: String((e.execution && e.execution.error && e.execution.error.message) || (e.trigger && e.trigger.error && e.trigger.error.message) || 'unknown error').slice(0, 2000),\n    execution_url: e.execution && e.execution.url ? String(e.execution.url).slice(0, 500) : null,\n  },\n  json: true,\n  timeout: 10000,\n});\nreturn [{ json: { reported: true } }];\n"
+      }
+    }
+  ],
+  "connections": {
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Report to backend",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "pinData": {},
+  "tags": [],
+  "meta": {
+    "templateCredsSetupCompleted": true
+  }
+}

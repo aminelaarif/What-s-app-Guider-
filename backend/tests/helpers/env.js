@@ -19,3 +19,8 @@ process.env.REDIS_URL = redisUrl.toString();
 // Media files go to a temporary folder (the real volume is read-only in the API container).
 process.env.MEDIA_DIR = `${process.env.TMPDIR ?? '/tmp'}/wa-media-test`;
 process.env.OUTBOUND_RETRY_DELAY_MS = '50';
+// n8n delivery in tests goes to a fake n8n server started by the test, with short retry waits.
+process.env.N8N_RETRY_DELAYS_MS = '30,30,30,30,30';
+process.env.N8N_TIMEOUT_MS = '500';
+// A fixed "previous" internal key, to test key rotation.
+process.env.N8N_INTERNAL_API_KEY_PREVIOUS = 'previous-key-for-tests-0123456789abcdef';

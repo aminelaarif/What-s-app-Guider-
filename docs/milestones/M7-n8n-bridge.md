@@ -1,6 +1,6 @@
 # M7: The n8n bridge (events out, replies back)
 
-**Status:** proposed, waiting for approval. No code has been written for it yet.
+**Status:** built. Tested here with the fake WhatsApp provider, a fake n8n inside the tests, and the real n8n 3.6.8 container. Real-phone test pending.
 
 ## Goal
 
@@ -115,3 +115,14 @@ What I can test here: everything with the fake provider and a fake n8n inside th
 ## Not in M7
 
 The real automations: welcome (M8), hours and away messages (M9), FAQs and keywords (M10), menus (M11), handoff (M12). Retrying dead events from the dashboard, error counters and alerts (M13). Per-business n8n settings (`integration_settings`): not needed yet, since every business uses the same workflows; it comes back when a business needs its own.
+
+## Notes from building it
+
+- **n8n version:** pinned to `n8nio/n8n:3.6.8` (the current v3 release when M7 was built). Both details I wanted to check work on it: the webhook gives the raw body to the signature check (option "Raw body"), and the Code node can use `crypto` with `NODE_FUNCTION_ALLOW_BUILTIN=crypto`.
+- **Retries:** the first try, then a retry after 10 s, 30 s, 2 min, 10 min and 30 min. If the last one fails (so 6 tries in about 43 minutes), the event is `dead` and an `N8N_DELIVERY_FAILED` error appears on Automation status. The plan said "after 5 failures"; I kept all five waits it listed instead.
+- **Activating workflows:** n8n 3 replaced "activate" with **publish**. `n8n/scripts/import.sh` imports and publishes all three; you don't need to do it in the editor.
+- **Workflow crashes:** n8n's error workflow (90) is only told which workflow and node failed, not which customer message, so it has no context token. It reports to a separate endpoint, `POST /internal/v1/automation/workflow-errors` (API key only), which writes to the API logs. To still show these on Automation status, the backend notices when n8n received an event but never said it finished (no `ack` within 5 minutes) and records an `N8N_NOT_PROCESSED` warning on that conversation.
+- **Send failures inside n8n:** workflow 80 does the sending and its own retries in one Code node (3 retries after 5 s, 15 s and 30 s on 5xx, 503, 429 or network errors), stops quietly on human mode, and reports anything else to `/automation/errors` with the token.
+- **Idempotency keys** from n8n are stored as `n8n:<key>`, so they can never collide with a dashboard key.
+- **Old events:** delivered and skipped events are deleted after 30 days; `dead` ones are kept for M13's retry button.
+- **Tested with the real n8n container:** `#ping` → "pong ✅" on the (fake) phone, shown as *Automation* in the inbox, with the event acked as `test`; "Aslema" delivered and acked as `ignored`; with a wrong secret in n8n the event was refused (401), and once the secret was fixed the next retry delivered it and the pong arrived.

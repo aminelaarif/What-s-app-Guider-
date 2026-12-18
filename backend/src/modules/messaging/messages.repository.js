@@ -74,9 +74,9 @@ export async function insertOutbound(businessId, row, { trx } = {}) {
   const q = trx ?? db;
   const { rows } = await q.raw(
     `INSERT INTO messages (business_id, conversation_id, whatsapp_account_id, direction, sender_type, sender_member_id,
-                           automation_source, type, body, status, idempotency_key, provider_timestamp)
+                           automation_source, webhook_event_id, type, body, status, idempotency_key, provider_timestamp)
      VALUES (:businessId, :conversationId, :accountId, 'outbound', :senderType, :senderMemberId,
-             :automationSource, 'text', :body, 'queued', :idempotencyKey, now())
+             :automationSource, :webhookEventId, 'text', :body, 'queued', :idempotencyKey, now())
      ON CONFLICT (business_id, idempotency_key) WHERE idempotency_key IS NOT NULL DO NOTHING
      RETURNING *`,
     {
@@ -86,6 +86,7 @@ export async function insertOutbound(businessId, row, { trx } = {}) {
       senderType: row.senderType,
       senderMemberId: row.senderMemberId ?? null,
       automationSource: row.automationSource ?? null,
+      webhookEventId: row.webhookEventId ?? null,
       body: row.body,
       idempotencyKey: row.idempotencyKey ?? null,
     },

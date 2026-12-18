@@ -2,7 +2,7 @@
 
 A multi-tenant SaaS that lets service businesses (padel clubs, restaurants, gyms, salons, hotels, real-estate agencies…) automate WhatsApp customer communication: welcome messages, menus, FAQs, keyword replies, working hours, away messages and human handoff, all managed from a web dashboard.
 
-> **Status: M6 (conversations inbox: read, reply, ticks, media) built; real-phone tests for M3 to M6 pending.** Next milestone: M7 (the n8n bridge).
+> **Status: M7 (the n8n bridge: signed events to n8n, replies back through the backend, Automation status page) built; real-phone tests for M3 to M7 pending.** Next milestone: M8 (welcome messages).
 
 ## Stack
 

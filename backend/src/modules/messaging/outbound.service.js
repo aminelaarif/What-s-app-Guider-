@@ -23,7 +23,9 @@ export function createOutboundService({ outboundQueue, broker }) {
 
   return {
     // Returns { message, created }. created = false when the idempotency key was already used.
-    async sendText(businessId, conversationId, { body, senderType, senderMemberId = null, automationSource = null, idempotencyKey = null }) {
+    // senderType 'automation' (n8n, M7) also needs automationSource and webhookEventId,
+    // and is refused once a person has taken over the conversation.
+    async sendText(businessId, conversationId, { body, senderType, senderMemberId = null, automationSource = null, webhookEventId = null, idempotencyKey = null }) {
       if (idempotencyKey) {
         const existing = await messagesRepo.findByIdempotencyKey(businessId, idempotencyKey);
         if (existing) {
@@ -33,12 +35,15 @@ export function createOutboundService({ outboundQueue, broker }) {
       }
       const conversation = await conversationsRepo.findWithCustomer(businessId, conversationId);
       if (!conversation) throw errors.notFound('Conversation');
+      if (senderType === 'automation' && conversation.handling_mode === 'human') {
+        throw errors.conflict('CONVERSATION_IN_HUMAN_MODE', 'Automation replies are paused for this conversation.');
+      }
       await connectedAccount(businessId, conversation.whatsapp_account_id);
 
       const message = await db.transaction(async (trx) => {
         const inserted = await messagesRepo.insertOutbound(
           businessId,
-          { conversationId, accountId: conversation.whatsapp_account_id, senderType, senderMemberId, automationSource, body, idempotencyKey },
+          { conversationId, accountId: conversation.whatsapp_account_id, senderType, senderMemberId, automationSource, webhookEventId, body, idempotencyKey },
           { trx },
         );
         if (!inserted) return null; // the same key won a race a moment ago
