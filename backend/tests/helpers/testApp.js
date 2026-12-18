@@ -17,6 +17,8 @@ import { startEventsConsumer } from '../../src/modules/whatsapp/events.consumer.
 import { startInboundConsumer } from '../../src/modules/messaging/inbound.consumer.js';
 import { SessionManager } from '../../src/providers/SessionManager.js';
 import { createFakeProvider } from '../../src/providers/fake/FakeProvider.js';
+import { startOutboundWorker } from '../../src/providers/outbound.js';
+import { env } from '../../src/config/env.js';
 import { gatewayStore } from '../../src/modules/whatsapp/accounts.repository.js';
 
 const TABLES = [
@@ -46,7 +48,8 @@ export async function setupTestApp() {
   await once(redis, 'ready');
   const broker = await createBroker({ redis, logger });
   const commandsQueue = createQueue(QUEUES.commands);
-  const { publicApp, internalApp } = createApps({ redis, logger, broker, commandsQueue });
+  const outboundQueue = createQueue(QUEUES.outbound);
+  const { publicApp, internalApp } = createApps({ redis, logger, broker, commandsQueue, outboundQueue });
   const closers = [];
 
   return {
@@ -55,20 +58,22 @@ export async function setupTestApp() {
     db,
     redis,
     broker,
+    outboundQueue,
     // Starts a WhatsApp gateway inside the test process, using the fake provider.
     // Pass `authDir` to share session files between two gateways (restart tests),
     // and `options` to shorten timers (backoff, watchdog...).
     async startFakeGateway({ maxQrRefreshes = 5, qrIntervalMs = 60_000, authDir: sharedDir, workerId = 'test-gateway', options = {} } = {}) {
       const authDir = sharedDir ?? (await fs.mkdtemp(path.join(os.tmpdir(), 'wa-auth-')));
-      const provider = createFakeProvider({ authDir, maxQrRefreshes, qrIntervalMs });
+      const provider = createFakeProvider({ authDir, mediaDir: env.MEDIA_DIR, maxQrRefreshes, qrIntervalMs });
       const eventsQueue = createQueue(QUEUES.events);
       const inboundQueue = createQueue(QUEUES.inbound);
       const manager = new SessionManager({
         provider, redis, authDir, logger, workerId, store: gatewayStore,
         publish: (event) => eventsQueue.add(event.eventType, event),
         publishMessage: (message) => queueInboundMessage(inboundQueue, message),
-        options: { restoreStaggerMs: 10, healthTimeoutMs: 100, ...options },
+        options: { restoreStaggerMs: 10, healthTimeoutMs: 100, sendSpacingMs: 50, ...options },
       });
+      const outboundWorker = startOutboundWorker({ manager, logger });
       const commandWorker = new Worker(QUEUES.commands, (job) => manager.handleCommand(job.data), {
         connection: bullConnection(), concurrency: 5,
       });
@@ -83,6 +88,7 @@ export async function setupTestApp() {
           if (stopped) return;
           stopped = true;
           await commandWorker.close();
+          await outboundWorker.close();
           await manager.shutdown();
           await eventsQueue.close();
           await inboundQueue.close();
@@ -114,6 +120,7 @@ export async function setupTestApp() {
       await this.stopGateways();
       await broker.close();
       await commandsQueue.close();
+      await outboundQueue.close();
       await redis.quit();
       await db.destroy();
     },

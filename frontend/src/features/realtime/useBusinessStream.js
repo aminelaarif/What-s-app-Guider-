@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { historyKey, qrKey, upsertAccount } from '../whatsapp/useWhatsApp.js';
 import { overviewKey } from '../overview/useOverview.js';
+import { applyStreamEvent } from '../conversations/useConversations.js';
 
 export function useBusinessStream(businessId) {
   const queryClient = useQueryClient();
@@ -31,8 +32,14 @@ export function useBusinessStream(businessId) {
     });
     on('whatsapp.qr', (qr) => queryClient.setQueryData(qrKey(qr.accountId), qr));
     // A message arrived (or was typed on the business phone): counters changed.
-    // The inbox (M6) will also use message.created to show the message itself.
-    on('conversation.updated', () => queryClient.invalidateQueries({ queryKey: overviewKey(businessId) }));
+    on('conversation.updated', (conversation) => {
+      queryClient.invalidateQueries({ queryKey: overviewKey(businessId) });
+      applyStreamEvent(queryClient, businessId, 'conversation.updated', conversation);
+    });
+    // The inbox (M6): new messages, ticks, and removed duplicates.
+    for (const name of ['message.created', 'message.updated', 'message.removed']) {
+      on(name, (data) => applyStreamEvent(queryClient, businessId, name, data));
+    }
 
     return () => source.close();
   }, [businessId, queryClient]);

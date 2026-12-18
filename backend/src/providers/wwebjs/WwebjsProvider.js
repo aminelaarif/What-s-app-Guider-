@@ -4,6 +4,8 @@ import { STATUSES } from '../WhatsAppProvider.js';
 import { deleteSession, sessionDir } from '../authStore.js';
 import { processTreeRssMb } from '../processMemory.js';
 import { normalizeMessage } from '../messageNormalizer.js';
+import { saveMedia } from '../mediaStore.js';
+import { SendError } from '../outbound.js';
 
 const { Client, LocalAuth } = pkg;
 const WWEBJS_VERSION = '1.34.8';
@@ -23,22 +25,29 @@ const CHROMIUM_ARGS = [
   '--disable-extensions',
 ];
 
-export function createWwebjsProvider({ authDir, maxQrRefreshes, executablePath, logger }) {
+export function createWwebjsProvider({ authDir, mediaDir, maxMediaBytes, maxQrRefreshes, executablePath, logger }) {
   return {
     name: 'wwebjs',
-    createClient: (accountId, { onEvent, onMessage }) =>
-      new WwebjsClient({ accountId, authDir, maxQrRefreshes, executablePath, logger, onEvent, onMessage }),
+    createClient: (accountId, { onEvent, onMessage, onAck }) =>
+      new WwebjsClient({ accountId, authDir, mediaDir, maxMediaBytes, maxQrRefreshes, executablePath, logger, onEvent, onMessage, onAck }),
   };
 }
 
 class WwebjsClient {
-  constructor({ accountId, authDir, maxQrRefreshes, executablePath, logger, onEvent, onMessage }) {
+  constructor({ accountId, authDir, mediaDir, maxMediaBytes, maxQrRefreshes, executablePath, logger, onEvent, onMessage, onAck }) {
     this.accountId = accountId;
     this.authDir = authDir;
     this.maxQrRefreshes = maxQrRefreshes;
     this.log = logger.child({ accountId });
     this.onEvent = onEvent;
     this.onMessage = onMessage;
+    this.onAck = onAck;
+    this.mediaDir = mediaDir;
+    this.maxMediaBytes = maxMediaBytes;
+    // Our own sends come back as "new message from me" events. They are already
+    // stored as the agent's reply, so they must not be stored again as a phone reply.
+    this.sendingTo = null; // chat id of the send in progress (one at a time per number)
+    this.ownSent = new Set(); // provider ids of messages we sent recently
     this.status = STATUSES.DISCONNECTED;
     this.qrCount = 0;
     this.closing = false;
@@ -110,6 +119,11 @@ class WwebjsClient {
     // message_create fires for every new message: the customer's, and the ones
     // typed on the business phone (fromMe). The 'message' event only covers the
     // first kind, so listening to both would store customer messages twice.
+    c.on('message_ack', (msg, ack) => {
+      if (!msg?.fromMe || !this.onAck) return;
+      this.onAck({ providerMessageId: msg.id?._serialized, ack });
+    });
+
     c.on('message_create', (msg) => {
       this.#forwardMessage(msg).catch((err) => this.log.error({ err: err.message }, 'failed to forward message'));
     });
@@ -145,12 +159,55 @@ class WwebjsClient {
         this.log.debug({ err: err.message }, 'could not resolve a private WhatsApp id');
       }
     }
+    if (msg.fromMe && (this.ownSent.has(msg.id?._serialized) || (this.sendingTo && this.sendingTo === chatId))) return;
     const { message, skip } = normalizeMessage(msg, { resolvedWaId });
     if (skip) {
       this.log.debug({ skip, type: msg.type }, 'message ignored');
       return;
     }
+    if (message.media && msg.hasMedia) message.media = await this.#downloadMedia(msg, message.media);
     await this.onMessage(message);
+  }
+
+  // WhatsApp's media links expire, so files are downloaded when they arrive.
+  async #downloadMedia(msg, media) {
+    if (media.size && media.size > this.maxMediaBytes) return { ...media, downloadStatus: 'too_large' };
+    try {
+      const file = await msg.downloadMedia();
+      if (!file?.data) return { ...media, downloadStatus: 'failed' };
+      const buffer = Buffer.from(file.data, 'base64');
+      if (buffer.length > this.maxMediaBytes) return { ...media, size: buffer.length, downloadStatus: 'too_large' };
+      const storageKey = await saveMedia(this.mediaDir, this.accountId, buffer, { maxBytes: this.maxMediaBytes });
+      return {
+        ...media,
+        mimetype: file.mimetype ?? media.mimetype,
+        filename: file.filename ?? media.filename,
+        size: buffer.length,
+        storageKey,
+        downloadStatus: 'stored',
+      };
+    } catch (err) {
+      this.log.warn({ err: err.message }, 'could not download media');
+      return { ...media, downloadStatus: 'failed' };
+    }
+  }
+
+  // Sends a text reply. Returns WhatsApp's id for it and the first ack level.
+  async sendText(chatId, body) {
+    if (this.status !== STATUSES.CONNECTED) throw new SendError('NOT_CONNECTED', 'WhatsApp is not connected');
+    this.sendingTo = chatId;
+    try {
+      const sent = await this.client.sendMessage(chatId, body);
+      const providerMessageId = sent?.id?._serialized;
+      if (!providerMessageId) throw new Error('WhatsApp did not return a message id');
+      this.ownSent.add(providerMessageId);
+      setTimeout(() => this.ownSent.delete(providerMessageId), 5 * 60_000).unref?.();
+      return { providerMessageId, ack: sent.ack ?? 1 };
+    } catch (err) {
+      throw new SendError('SEND_FAILED', String(err.message ?? err).slice(0, 300));
+    } finally {
+      this.sendingTo = null;
+    }
   }
 
   async #catchUp() {

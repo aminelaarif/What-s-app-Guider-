@@ -15,7 +15,8 @@ COPY . .
 
 # ----------------------------------------------------------------- api
 FROM base AS api
-RUN chown -R node:node /app
+# /data/media is the wa_media volume, mounted read-only here: the API only serves the files.
+RUN mkdir -p /data/media && chown -R node:node /app /data/media
 USER node
 EXPOSE 3000 3001
 # node runs directly (not through npm) so SIGTERM reaches it for a clean shutdown.
@@ -29,7 +30,8 @@ RUN apt-get update \
   && rm -rf /var/lib/apt/lists/*
 ENV PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium
 # Session files live on the wa_auth volume mounted here. Only this image uses it.
-RUN mkdir -p /data/wwebjs-auth && chown -R node:node /app /data/wwebjs-auth && chmod 700 /data/wwebjs-auth
+RUN mkdir -p /data/wwebjs-auth /data/media && chown -R node:node /app /data/wwebjs-auth /data/media \
+  && chmod 700 /data/wwebjs-auth && chmod 750 /data/media
 USER node
 EXPOSE 3002
 # dumb-init forwards stop signals and cleans up Chromium child processes.

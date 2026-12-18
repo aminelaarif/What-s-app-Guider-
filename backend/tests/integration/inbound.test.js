@@ -89,7 +89,7 @@ describe('receiving a message', () => {
     assert.equal(convs[0].unread_count, 3);
     assert.equal((await t.db('customers').where({ business_id: owner.businessId })).length, 1);
     const image = (await messages(id)).find((m) => m.type === 'image');
-    assert.equal(image.media.mimetype, 'image/jpeg');
+    assert.equal(image.media.mimetype, 'image/png');
   });
 
   it('stores a reply typed on the business phone as outbound and resets unread', async () => {

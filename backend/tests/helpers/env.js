@@ -15,3 +15,7 @@ process.env.DATABASE_URL = dbUrl.toString();
 const redisUrl = new URL(process.env.TEST_REDIS_URL ?? process.env.REDIS_URL);
 if (!process.env.TEST_REDIS_URL) redisUrl.pathname = '/15';
 process.env.REDIS_URL = redisUrl.toString();
+
+// Media files go to a temporary folder (the real volume is read-only in the API container).
+process.env.MEDIA_DIR = `${process.env.TMPDIR ?? '/tmp'}/wa-media-test`;
+process.env.OUTBOUND_RETRY_DELAY_MS = '50';

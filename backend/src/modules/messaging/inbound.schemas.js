@@ -20,6 +20,9 @@ export const inboundMessage = z.object({
       mimetype: z.string().max(256).nullable(),
       filename: z.string().max(512).nullable(),
       size: z.number().int().nonnegative().nullable(),
+      // M6: where the gateway saved the downloaded file (accountId/uuid on the media volume).
+      storageKey: z.string().regex(/^[0-9a-f-]{36}\/[0-9a-f-]{36}$/i).nullable().optional(),
+      downloadStatus: z.enum(['stored', 'too_large', 'failed']).optional(),
     })
     .nullable(),
   quotedProviderMessageId: z.string().max(256).nullable(),

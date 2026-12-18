@@ -149,7 +149,10 @@
     "EMAIL_TAKEN": "An account with this email already exists.",
     "RATE_LIMITED": "Too many attempts. Please wait a minute and try again.",
     "FORBIDDEN": "You don't have permission to do this.",
-    "VALIDATION_FAILED": "Please check the highlighted fields."
+    "VALIDATION_FAILED": "Please check the highlighted fields.",
+    "WHATSAPP_NOT_CONNECTED": "WhatsApp is not connected. Reconnect it on the WhatsApp connections page, then try again.",
+    "ALREADY_OPEN": "This customer already has another open conversation. Continue there instead.",
+    "NOT_RETRYABLE": "Only replies that failed to send can be retried."
   },
   "connections": {
     "title": "WhatsApp connections",
@@ -243,5 +246,88 @@
     "connectDescription": "Messages sent to your business number will be saved here automatically.",
     "connectCta": "Connect WhatsApp",
     "inboxSoon": "The full inbox, with replies from the dashboard, comes in M6."
+  },
+  "inbox": {
+    "searchPlaceholder": "Search name, number or message",
+    "tabs": {
+      "open": "Open",
+      "pending": "Pending",
+      "resolved": "Resolved",
+      "all": "All"
+    },
+    "unreadOnly": "Unread only",
+    "noResults": "No conversations match your search.",
+    "empty": {
+      "open": "No open conversations. New messages will appear here.",
+      "pending": "No pending conversations.",
+      "resolved": "No resolved conversations yet.",
+      "all": "No conversations yet. Messages sent to your WhatsApp number will appear here."
+    },
+    "unreadCount_one": "{{count}} unread message",
+    "unreadCount_other": "{{count}} unread messages",
+    "status": {
+      "open": "Open",
+      "pending": "Pending",
+      "resolved": "Resolved"
+    },
+    "statusAction": {
+      "open": "Mark as open",
+      "pending": "Mark as pending",
+      "resolved": "Mark as resolved"
+    },
+    "loadMore": "Load more",
+    "loadOlder": "Load older messages",
+    "today": "Today",
+    "yesterday": "Yesterday",
+    "unknownCustomer": "Unknown customer",
+    "hiddenNumber": "Number hidden by WhatsApp",
+    "customerSince": "customer since {{date}}",
+    "changeStatus": "Change status",
+    "back": "Back to conversations",
+    "notFound": "Conversation not found.",
+    "pickTitle": "Pick a conversation",
+    "pickDescription": "Choose a conversation on the left to read it and reply.",
+    "fromPhone": "From the phone",
+    "fromAutomation": "Automation",
+    "unsupported": "This kind of message can only be seen on the phone.",
+    "types": {
+      "text": "Message",
+      "image": "Photo",
+      "audio": "Voice message",
+      "video": "Video",
+      "document": "Document",
+      "sticker": "Sticker",
+      "location": "Location",
+      "contact": "Contact card",
+      "poll": "Poll",
+      "unsupported": "Message"
+    },
+    "ticks": {
+      "queued": "Waiting to send",
+      "sending": "Sending",
+      "sent": "Sent",
+      "delivered": "Delivered",
+      "read": "Read",
+      "played": "Played",
+      "failed": "Not sent"
+    },
+    "errors": {
+      "SEND_FAILED": "Not sent.",
+      "NOT_CONNECTED": "Not sent: WhatsApp was not connected.",
+      "TOO_LATE": "Not sent: it waited too long.",
+      "WHATSAPP_ERROR": "WhatsApp reported an error."
+    },
+    "retry": "Retry",
+    "openMap": "Open the location on a map",
+    "media": {
+      "tooLarge": "File too large to download ({{size}})",
+      "notDownloaded": "This file could not be downloaded.",
+      "gone": "This file is no longer available."
+    },
+    "replyPlaceholder": "Write a reply…",
+    "send": "Send",
+    "composerHint": "Enter to send, Shift+Enter for a new line.",
+    "notConnected": "WhatsApp is not connected, so replies can’t be sent right now.",
+    "goToConnections": "Go to WhatsApp connections"
   }
 }

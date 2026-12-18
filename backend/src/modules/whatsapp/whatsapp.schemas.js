@@ -19,4 +19,5 @@ export const simulateMessageBody = z.object({
   from: z.string().regex(/^\+?\d{6,15}$/).default('+21655123456'),
   body: z.string().trim().min(1).max(4096).default('Aslema, 9adeh soum terrain?'),
   profileName: z.string().trim().min(1).max(60).default('Test customer'),
+  type: z.enum(['chat', 'image']).default('chat'), // 'image' sends a small test picture
 }).strict();

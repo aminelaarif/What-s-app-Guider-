@@ -7,6 +7,8 @@
 //     renewing it. If this process dies, the lock expires and another can take over.
 //  3. Every status change is reported through `publish` (→ the wa-events queue).
 //  4. Every message is passed on through `publishMessage` (→ the wa-inbound queue, M5).
+//  5. Replies are sent one at a time per number (M6); results and ticks (acks)
+//     are reported through `publish`, like status changes.
 //
 // Lifecycle features (M4):
 //  - restore():   on start-up, reconnect every account the user wants connected
@@ -20,6 +22,7 @@ import { lockKey, qrKey } from '../lib/queues.js';
 import { deleteSession, hasSession } from './authStore.js';
 import { backoffDelay, DEFAULT_SCHEDULE_MS } from './backoff.js';
 import { createWatchdog } from './watchdog.js';
+import { createPacer, SendError } from './outbound.js';
 
 const LOCK_TTL_MS = 30_000;
 const LOCK_RENEW_MS = 10_000;
@@ -44,6 +47,7 @@ const DEFAULTS = {
   failedRetryMs: 15 * 60_000, // after giving up, try again this often
   alertAfterMs: 15 * 60_000, // log an ALERT when an account has been in trouble this long
   healthTimeoutMs: 15_000,
+  sendSpacingMs: 1_000, // minimum gap between two replies on the same number (M6)
 };
 
 export class SessionManager {
@@ -65,6 +69,7 @@ export class SessionManager {
     this.pendingRestarts = new Map(); // accountId → reason, for restarts we triggered
     this.intervals = [];
     this.shuttingDown = false;
+    this.pace = createPacer({ spacingMs: this.opts.sendSpacingMs });
 
     this.watchdog = createWatchdog({
       maxMemoryMb: this.opts.maxMemoryMb,
@@ -220,6 +225,7 @@ export class SessionManager {
       const client = this.provider.createClient(accountId, {
         onEvent: (e) => this.#onClientEvent(accountId, e),
         onMessage: (m) => this.#onClientMessage(accountId, m),
+        onAck: (a) => this.#onClientAck(accountId, a),
       });
       const renewTimer = setInterval(() => this.#renew(accountId), LOCK_RENEW_MS);
       renewTimer.unref?.();
@@ -263,7 +269,63 @@ export class SessionManager {
     return true;
   }
 
+  // ------------------------------------------------------------------ sending
+
+  // Sends one reply (called by the outbound worker). Throws if this gateway
+  // can't send for the account right now, so BullMQ retries the job.
+  async sendOutbound({ accountId, messageId, chatId, body }) {
+    const connectedClient = () => {
+      const entry = this.sessions.get(accountId);
+      if (!entry || entry.status !== STATUSES.CONNECTED || this.shuttingDown) {
+        throw new SendError('NOT_CONNECTED', 'WhatsApp is not connected');
+      }
+      return entry.client;
+    };
+    connectedClient();
+    return this.pace(accountId, async () => {
+      const result = await connectedClient().sendText(chatId, body);
+      await this.publish({
+        eventType: 'message.sent',
+        accountId,
+        workerId: this.workerId,
+        messageId,
+        providerMessageId: result.providerMessageId,
+        ack: result.ack ?? 1,
+        occurredAt: new Date().toISOString(),
+      });
+      return { status: 'sent', providerMessageId: result.providerMessageId };
+    });
+  }
+
+  async reportSendFailure({ accountId, messageId }, err) {
+    await this.publish({
+      eventType: 'message.failed',
+      accountId,
+      workerId: this.workerId,
+      messageId,
+      errorCode: err?.code ?? 'SEND_FAILED',
+      errorMessage: String(err?.message ?? 'Sending failed').slice(0, 300),
+      occurredAt: new Date().toISOString(),
+    });
+  }
+
   // -------------------------------------------------------------------- events
+
+  // WhatsApp reports progress on a message we sent: 1 server, 2 delivered, 3 read, 4 played, -1 error.
+  async #onClientAck(accountId, { providerMessageId, ack }) {
+    try {
+      await this.publish({
+        eventType: 'message.ack',
+        accountId,
+        workerId: this.workerId,
+        providerMessageId,
+        ack,
+        occurredAt: new Date().toISOString(),
+      });
+    } catch (err) {
+      this.log.error({ err, accountId }, 'failed to report message ack');
+    }
+  }
 
   // A message was received (or typed on the business phone). The gateway
   // doesn't store anything: it passes the normalized message to the API.

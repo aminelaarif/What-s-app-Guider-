@@ -16,6 +16,8 @@ import { createRedis, checkRedis } from './lib/redis.js';
 import { onShutdown } from './lib/shutdown.js';
 import { QUEUES, bullConnection, createQueue, queueInboundMessage } from './lib/queues.js';
 import { SessionManager } from './providers/SessionManager.js';
+import { startOutboundWorker } from './providers/outbound.js';
+import { deleteMediaOlderThan } from './providers/mediaStore.js';
 import { createWwebjsProvider } from './providers/wwebjs/WwebjsProvider.js';
 import { createFakeProvider } from './providers/fake/FakeProvider.js';
 import { gatewayStore } from './modules/whatsapp/accounts.repository.js';
@@ -26,9 +28,11 @@ const redis = createRedis(logger);
 
 const provider =
   env.WA_PROVIDER === 'fake'
-    ? createFakeProvider({ authDir: env.WA_AUTH_DIR, maxQrRefreshes: env.WA_QR_MAX_REFRESHES })
+    ? createFakeProvider({ authDir: env.WA_AUTH_DIR, mediaDir: env.MEDIA_DIR, maxQrRefreshes: env.WA_QR_MAX_REFRESHES })
     : createWwebjsProvider({
         authDir: env.WA_AUTH_DIR,
+        mediaDir: env.MEDIA_DIR,
+        maxMediaBytes: env.MEDIA_MAX_MB * 1024 * 1024,
         maxQrRefreshes: env.WA_QR_MAX_REFRESHES,
         executablePath: env.PUPPETEER_EXECUTABLE_PATH,
         logger,
@@ -63,6 +67,19 @@ const commandWorker = new Worker(QUEUES.commands, (job) => manager.handleCommand
 });
 commandWorker.on('failed', (job, err) => logger.error({ err, command: job?.data }, 'command failed'));
 
+// Replies to send (M6). SessionManager paces them per number.
+const outboundWorker = startOutboundWorker({ manager, logger });
+
+// Daily: delete downloaded media older than MEDIA_RETENTION_DAYS (the messages stay).
+async function cleanMedia() {
+  const cutoff = new Date(Date.now() - env.MEDIA_RETENTION_DAYS * 24 * 3600_000);
+  const deleted = await deleteMediaOlderThan(env.MEDIA_DIR, cutoff);
+  if (deleted) logger.info({ deleted, retentionDays: env.MEDIA_RETENTION_DAYS }, 'old media files deleted');
+}
+const mediaCleanup = setInterval(() => cleanMedia().catch((err) => logger.error({ err }, 'media cleanup failed')), 24 * 3600_000);
+mediaCleanup.unref();
+cleanMedia().catch((err) => logger.error({ err }, 'media cleanup failed'));
+
 const server = http.createServer(async (req, res) => {
   if (req.method === 'GET' && req.url === '/health') {
     const redisOk = await checkRedis(redis);
@@ -96,6 +113,8 @@ async function recordBoot() {
 // Registered before the restore so a stop during startup is still clean.
 onShutdown(logger, async () => {
   await commandWorker.close();
+  await outboundWorker.close();
+  clearInterval(mediaCleanup);
   await manager.shutdown();
   await new Promise((resolve) => server.close(resolve));
   await eventsQueue.close();

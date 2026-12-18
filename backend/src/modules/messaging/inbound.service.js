@@ -9,7 +9,7 @@ import * as customersRepo from './customers.repository.js';
 import * as conversationsRepo from './conversations.repository.js';
 import * as messagesRepo from './messages.repository.js';
 import { inboundMessage } from './inbound.schemas.js';
-import { toConversationSummaryDto, toMessageDto } from './messaging.serializers.js';
+import { publishConversation, publishMessage } from './realtime.js';
 
 // Thrown inside the transaction to roll it back: a duplicate leaves no trace.
 class Duplicate extends Error {}
@@ -89,12 +89,8 @@ export function createInboundService({ broker, logger }) {
       );
 
       // Live updates for open dashboards (after commit, so they can be read back).
-      await broker.publish({ businessId, event: 'message.created', data: toMessageDto(result.message) });
-      await broker.publish({
-        businessId,
-        event: 'conversation.updated',
-        data: toConversationSummaryDto(result.conversation, result.customer),
-      });
+      await publishMessage(broker, businessId, result.message.id);
+      await publishConversation(broker, businessId, result.conversation.id);
 
       return {
         status: 'stored',

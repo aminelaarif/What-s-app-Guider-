@@ -10,7 +10,7 @@ export const NAV_GROUPS = [
     items: [
       { key: 'overview', path: 'overview', icon: LayoutDashboard, milestone: 'M13' },
       { key: 'conversations', path: 'conversations', icon: MessagesSquare, milestone: 'M6' },
-      { key: 'customers', path: 'customers', icon: Users, milestone: 'M6' },
+      { key: 'customers', path: 'customers', icon: Users, milestone: 'M12' },
     ],
   },
   {

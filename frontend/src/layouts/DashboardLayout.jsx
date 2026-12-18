@@ -15,6 +15,7 @@ import { BusinessNotFound } from '../pages/NotFoundPage.jsx';
 import { cn } from '../components/ui/cn.js';
 import { rememberBusiness } from '../pages/RootRedirect.jsx';
 import { useBusinessStream } from '../features/realtime/useBusinessStream.js';
+import { useOverview } from '../features/overview/useOverview.js';
 
 export function DashboardLayout() {
   const { t } = useTranslation();
@@ -22,6 +23,7 @@ export function DashboardLayout() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const location = useLocation();
   useBusinessStream(business ? businessId : null);
+  useUnreadTitle(business ? businessId : null);
 
   useEffect(() => setDrawerOpen(false), [location.pathname]);
   useEffect(() => {
@@ -87,4 +89,15 @@ export function DashboardLayout() {
       </div>
     </div>
   );
+}
+
+// "(3) Guider" in the browser tab when messages are waiting.
+function useUnreadTitle(businessId) {
+  const { t } = useTranslation();
+  const { data } = useOverview(businessId, { enabled: Boolean(businessId) });
+  const unread = data?.unreadMessages ?? 0;
+  useEffect(() => {
+    const appName = t('app.name');
+    document.title = unread > 0 ? `(${unread}) ${appName}` : appName;
+  }, [unread, t]);
 }

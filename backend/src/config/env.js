@@ -37,6 +37,12 @@ const schema = z.object({
   WA_WATCHDOG_INTERVAL_MS: z.coerce.number().int().min(1_000).default(60_000),
   WA_MAX_CLIENT_MEMORY_MB: z.coerce.number().int().min(100).default(700),
   WA_RECONNECT_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(50).default(6),
+  // Media downloaded by the gateway (wa_media volume; the API mounts it read-only).
+  MEDIA_DIR: z.string().default('/data/media'),
+  MEDIA_MAX_MB: z.coerce.number().int().min(1).max(100).default(16),
+  MEDIA_RETENTION_DAYS: z.coerce.number().int().min(1).max(3650).default(90),
+  // Wait before the first retry of a failed reply (then doubles). Tests shorten it.
+  OUTBOUND_RETRY_DELAY_MS: z.coerce.number().int().min(10).default(5_000),
   // Identifies this gateway process in locks and logs (defaults to the container hostname).
   WORKER_ID: z.string().default(process.env.HOSTNAME || 'gw-local'),
 });

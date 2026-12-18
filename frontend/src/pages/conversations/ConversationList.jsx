@@ -1,0 +1,137 @@
+// Left pane: filters, search and the list of conversations.
+import { useEffect, useState } from 'react';
+import { NavLink } from 'react-router';
+import { useTranslation } from 'react-i18next';
+import { Search, Inbox } from 'lucide-react';
+import { useConversationList } from '../../features/conversations/useConversations.js';
+import { Button } from '../../components/ui/Button.jsx';
+import { Spinner } from '../../components/ui/Spinner.jsx';
+import { cn } from '../../components/ui/cn.js';
+import { errorMessage } from '../../lib/errors.js';
+import { useNow } from '../../lib/relativeTime.js';
+import { customerName, initials, previewText, shortTime } from './format.js';
+
+const TABS = ['open', 'pending', 'resolved', 'all'];
+
+function useDebounced(value, ms) {
+  const [debounced, setDebounced] = useState(value);
+  useEffect(() => {
+    const id = setTimeout(() => setDebounced(value), ms);
+    return () => clearTimeout(id);
+  }, [value, ms]);
+  return debounced;
+}
+
+export function Avatar({ name, className }) {
+  return (
+    <div className={cn('flex size-10 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-sm font-semibold text-emerald-800', className)} aria-hidden>
+      {initials(name)}
+    </div>
+  );
+}
+
+export function ConversationList({ businessId, selectedId }) {
+  const { t, i18n } = useTranslation();
+  useNow(60_000); // keeps "14:05" / "Mon" labels fresh
+  const [status, setStatus] = useState('open');
+  const [unread, setUnread] = useState(false);
+  const [search, setSearch] = useState('');
+  const q = useDebounced(search.trim(), 300);
+  const list = useConversationList(businessId, { status, unread, q });
+  const items = list.data?.pages.flatMap((p) => p.items) ?? [];
+
+  return (
+    <div className="flex h-full flex-col">
+      <div className="space-y-3 border-b border-slate-200 p-3">
+        <div className="relative">
+          <Search className="pointer-events-none absolute inset-y-0 start-3 my-auto size-4 text-slate-400" aria-hidden />
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder={t('inbox.searchPlaceholder')}
+            aria-label={t('inbox.searchPlaceholder')}
+            className="w-full rounded-md border border-slate-300 bg-white py-2 ps-9 pe-3 text-sm placeholder:text-slate-400 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 focus:outline-none"
+          />
+        </div>
+        <div className="flex items-center gap-1" role="tablist">
+          {TABS.map((tab) => (
+            <button
+              key={tab}
+              type="button"
+              role="tab"
+              aria-selected={status === tab}
+              onClick={() => setStatus(tab)}
+              className={cn(
+                'rounded-md px-2.5 py-1 text-sm',
+                status === tab ? 'bg-slate-900 font-medium text-white' : 'text-slate-600 hover:bg-slate-100',
+              )}
+            >
+              {t(`inbox.tabs.${tab}`)}
+            </button>
+          ))}
+        </div>
+        <label className="flex items-center gap-2 text-sm text-slate-600">
+          <input type="checkbox" checked={unread} onChange={(e) => setUnread(e.target.checked)} className="size-4 rounded border-slate-300 accent-emerald-600" />
+          {t('inbox.unreadOnly')}
+        </label>
+      </div>
+
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        {list.isPending && <div className="flex justify-center p-8"><Spinner /></div>}
+        {list.error && <p className="p-4 text-sm text-red-700">{errorMessage(t, list.error)}</p>}
+        {!list.isPending && !list.error && items.length === 0 && (
+          <div className="flex flex-col items-center gap-2 p-8 text-center text-sm text-slate-500">
+            <Inbox className="size-8 text-slate-300" aria-hidden />
+            {q ? t('inbox.noResults') : t(`inbox.empty.${status}`)}
+          </div>
+        )}
+        <ul>
+          {items.map((c) => {
+            const name = customerName(c.customer, t);
+            return (
+              <li key={c.id}>
+                <NavLink
+                  to={`/b/${businessId}/conversations/${c.id}`}
+                  className={cn(
+                    'flex gap-3 border-b border-slate-100 px-3 py-3 hover:bg-slate-50',
+                    c.id === selectedId && 'bg-emerald-50/60 hover:bg-emerald-50',
+                  )}
+                >
+                  <Avatar name={name} />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <p className={cn('truncate text-sm text-slate-900', c.unreadCount > 0 && 'font-semibold')} dir="auto">{name}</p>
+                      <span className={cn('shrink-0 text-xs', c.unreadCount > 0 ? 'font-medium text-emerald-700' : 'text-slate-400')}>
+                        {shortTime(c.lastMessageAt, i18n.language)}
+                      </span>
+                    </div>
+                    <div className="mt-0.5 flex items-center justify-between gap-2">
+                      <p className="truncate text-sm text-slate-500" dir="auto">{previewText(c.lastMessagePreview, t)}</p>
+                      {c.unreadCount > 0 && (
+                        <span className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-emerald-600 px-1.5 text-xs font-semibold text-white">
+                          <span className="sr-only">{t('inbox.unreadCount', { count: c.unreadCount })}</span>
+                          <span aria-hidden>{c.unreadCount}</span>
+                        </span>
+                      )}
+                    </div>
+                    {status === 'all' && c.status !== 'open' && (
+                      <p className="mt-1 text-xs text-slate-400">{t(`inbox.status.${c.status}`)}</p>
+                    )}
+                  </div>
+                </NavLink>
+              </li>
+            );
+          })}
+        </ul>
+        {list.hasNextPage && (
+          <div className="p-3">
+            <Button variant="secondary" size="sm" className="w-full" loading={list.isFetchingNextPage} onClick={() => list.fetchNextPage()}>
+              {t('inbox.loadMore')}
+            </Button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

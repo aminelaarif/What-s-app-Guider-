@@ -55,6 +55,29 @@ X-CSRF-Token: {{csrf}}
   "body": "Aslema, 9adeh soum terrain?"
 }
 
+### Inbox (M6): open conversations, newest first. Also: ?status=pending|resolved|all, ?unread=true, ?q=text, ?cursor=...
+GET {{base}}/businesses/{{businessId}}/conversations
+
+### Messages of one conversation, newest first
+GET {{base}}/businesses/{{businessId}}/conversations/paste-conversation-id-here/messages
+
+### Reply (M6). Send the same Idempotency-Key twice → one message, sent once.
+POST {{base}}/businesses/{{businessId}}/conversations/paste-conversation-id-here/messages
+Content-Type: application/json
+X-CSRF-Token: {{csrf}}
+Idempotency-Key: 2f6d1c0e-reply-0001
+
+{
+  "body": "Ahla bik! 40 DT el sa3a."
+}
+
+### Mark a conversation as read
+POST {{base}}/businesses/{{businessId}}/conversations/paste-conversation-id-here/read
+Content-Type: application/json
+X-CSRF-Token: {{csrf}}
+
+{}
+
 ### Update business settings (owner/admin, needs CSRF token)
 PATCH {{base}}/businesses/{{businessId}}
 Content-Type: application/json

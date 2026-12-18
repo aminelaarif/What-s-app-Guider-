@@ -1,6 +1,6 @@
 # M6: Conversations inbox (read, reply, ticks, media)
 
-**Status:** proposed, waiting for approval. No code has been written for it yet.
+**Status:** built. Tested with the fake provider (126 backend tests, a two-browser check with an owner and an agent, phone and Arabic layouts). A real-phone test (steps 2 to 10 below) is pending.
 
 ## Goal
 
@@ -76,8 +76,8 @@ All members (owners, admins and agents) can read, reply, mark as read and change
 | `src/providers/wwebjs/WwebjsProvider.js` | `sendText()`, `message_ack` listener, media download, recognises its own sends |
 | `src/providers/fake/FakeProvider.js` | Fake sending with acks (sent → delivered → read), `simulateSendFailure`, fake images for incoming media |
 | `src/providers/SessionManager.js`, `src/gateway.js` | Runs the outbound worker for the accounts this gateway owns |
-| `src/jobs/cleanup.js` | Deletes media files older than `MEDIA_RETENTION_DAYS` |
-| `docker-compose.yml`, `.env.example`, `src/config/env.js` | `wa_media` volume (gateway read-write, API read-only), `MEDIA_DIR`, `MEDIA_MAX_MB=16`, `MEDIA_RETENTION_DAYS=90` |
+| `src/gateway.js` (daily timer) | Deletes media files older than `MEDIA_RETENTION_DAYS`. It runs in the gateway, because only the gateway can write to `wa_media` |
+| `docker-compose.yml`, `.env.example`, `src/config/env.js`, `Dockerfile` | `wa_media` volume (gateway read-write, API read-only), `MEDIA_DIR`, `MEDIA_MAX_MB=16`, `MEDIA_RETENTION_DAYS=90`, `OUTBOUND_RETRY_DELAY_MS` (first retry wait, shortened in tests) |
 | `tests/unit/mediaStore.test.js` | Size limit, random names, no path tricks |
 | `tests/integration/inbox.test.js` | List, filters, search, cursor pagination without gaps or repeats; thread pagination; mark read; status changes; agent can reply; tenant isolation (another business's conversation, message or media → 404) |
 | `tests/integration/outbound.test.js` | With the fake provider: reply → queued → sent → delivered → read; same Idempotency-Key twice → one message; not connected → 409; failure → failed → retry → sent; order kept for 10 quick replies; own sends not stored twice; ack never moves backwards |
@@ -114,3 +114,11 @@ What I can test here: everything with the fake provider (simulated acks, images 
 ## Not in M6
 
 Sending files, emoji reactions, editing or deleting sent messages (later, if needed); assignment, handoff and "resume automation" (M12); customer profile editing (name, tags, notes) and the Customers page (with M12, where agents need it); sending to a number that never wrote first (not planned: reply-only keeps the number safe from WhatsApp bans); n8n (M7).
+
+## Notes from building it
+
+- **Where results travel:** send results and ticks (`message.sent`, `message.failed`, `message.ack`) go on the existing `wa-events` queue, so they stay in order with each other. The handler is `src/modules/messaging/messageEvents.js`.
+- **Own sends:** the gateway skips WhatsApp's echo of a message it is sending. If an echo still slips through (for example when WhatsApp reports the chat under a hidden `@lid` id), the API removes the duplicate "phone" copy when the send result arrives, and tells open dashboards to drop it.
+- **Live updates:** the stream now also carries `message.created`, `message.updated` and `message.removed`; `conversation.updated` carries the same shape as the inbox list. The browser tab shows the unread total.
+- **Test mode:** `POST …/dev/simulate-message` accepts `"type": "image"` to send a small test picture.
+- **Customers page:** moved to M12 with the other customer-profile work, as agreed in the plan.

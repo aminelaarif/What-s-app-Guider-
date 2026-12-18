@@ -16,6 +16,9 @@ x-backend-env: &backend-env
   N8N_INTERNAL_API_KEY: ${N8N_INTERNAL_API_KEY}
   CONTEXT_TOKEN_SECRET: ${CONTEXT_TOKEN_SECRET}
   N8N_BASE_URL: http://n8n:5678
+  MEDIA_DIR: /data/media
+  MEDIA_MAX_MB: ${MEDIA_MAX_MB:-16}
+  MEDIA_RETENTION_DAYS: ${MEDIA_RETENTION_DAYS:-90}
 
 services:
   postgres:
@@ -96,6 +99,8 @@ services:
       - ./backend/src:/app/src
       - ./backend/migrations:/app/migrations
       - ./backend/tests:/app/tests
+      # Photos, voice notes and documents downloaded by the gateway. Read-only here.
+      - wa_media:/data/media:ro
     ports:
       - "${API_PORT:-3000}:${API_PORT:-3000}"
       # INTERNAL_PORT is deliberately NOT published. Only n8n (same network) can reach it.
@@ -136,6 +141,8 @@ services:
       - ./backend/src:/app/src
       # WhatsApp session files (LocalAuth) will live here from M3. Only this service mounts it.
       - wa_auth:/data/wwebjs-auth
+      # Media downloaded when messages arrive (WhatsApp's own links expire).
+      - wa_media:/data/media
     depends_on:
       postgres:
         condition: service_healthy
@@ -168,3 +175,4 @@ volumes:
   redis_data:
   n8n_data:
   wa_auth:
+  wa_media:

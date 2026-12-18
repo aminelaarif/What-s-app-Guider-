@@ -33,11 +33,12 @@ if (!isProduction) {
 
 const broker = await createBroker({ redis, logger });
 const commandsQueue = createQueue(QUEUES.commands);
+const outboundQueue = createQueue(QUEUES.outbound);
 const eventsConsumer = startEventsConsumer({ broker, commandsQueue, logger });
 const inboundConsumer = startInboundConsumer({ broker, logger });
 const stopCleanup = startCleanupJob(logger);
 
-const { publicApp, internalApp } = createApps({ redis, logger, broker, commandsQueue });
+const { publicApp, internalApp } = createApps({ redis, logger, broker, commandsQueue, outboundQueue });
 
 const publicServer = publicApp.listen(env.API_PORT, () =>
   logger.info({ port: env.API_PORT }, 'public API listening'),
@@ -56,5 +57,6 @@ onShutdown(logger, async () => {
   await eventsConsumer.close();
   await inboundConsumer.close();
   await commandsQueue.close();
+  await outboundQueue.close();
   await Promise.allSettled([db.destroy(), redis.quit()]);
 });

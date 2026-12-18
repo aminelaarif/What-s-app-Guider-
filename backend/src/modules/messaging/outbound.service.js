@@ -1,0 +1,92 @@
+// Sending a text reply: save it as "queued", then hand it to the gateway
+// through the wa-outbound queue. Used by the dashboard now, and by n8n from M7.
+//
+// Idempotency: the caller sends a unique key per message. If the same key
+// comes again (double click, network retry), the first message is returned
+// and nothing is sent twice.
+import { db } from '../../lib/db.js';
+import { errors } from '../../lib/errors.js';
+import { queueOutboundMessage } from '../../lib/queues.js';
+import * as accountsRepo from '../whatsapp/accounts.repository.js';
+import * as conversationsRepo from './conversations.repository.js';
+import * as messagesRepo from './messages.repository.js';
+import { publishConversation, publishMessage } from './realtime.js';
+
+export function createOutboundService({ outboundQueue, broker }) {
+  async function connectedAccount(businessId, accountId) {
+    const account = await accountsRepo.findForBusiness(businessId, accountId);
+    if (!account || account.status !== 'CONNECTED') {
+      throw errors.conflict('WHATSAPP_NOT_CONNECTED', 'WhatsApp is not connected. Reconnect it on the WhatsApp connections page, then try again.');
+    }
+    return account;
+  }
+
+  return {
+    // Returns { message, created }. created = false when the idempotency key was already used.
+    async sendText(businessId, conversationId, { body, senderType, senderMemberId = null, automationSource = null, idempotencyKey = null }) {
+      if (idempotencyKey) {
+        const existing = await messagesRepo.findByIdempotencyKey(businessId, idempotencyKey);
+        if (existing) {
+          if (existing.conversation_id !== conversationId) throw errors.conflict('IDEMPOTENCY_KEY_REUSED', 'This Idempotency-Key was already used for another conversation.');
+          return { message: await messagesRepo.findById(businessId, existing.id), created: false };
+        }
+      }
+      const conversation = await conversationsRepo.findWithCustomer(businessId, conversationId);
+      if (!conversation) throw errors.notFound('Conversation');
+      await connectedAccount(businessId, conversation.whatsapp_account_id);
+
+      const message = await db.transaction(async (trx) => {
+        const inserted = await messagesRepo.insertOutbound(
+          businessId,
+          { conversationId, accountId: conversation.whatsapp_account_id, senderType, senderMemberId, automationSource, body, idempotencyKey },
+          { trx },
+        );
+        if (!inserted) return null; // the same key won a race a moment ago
+        await conversationsRepo.recordMessage(
+          businessId,
+          conversationId,
+          { direction: 'outbound', at: inserted.provider_timestamp, preview: conversationsRepo.previewFor({ body, type: 'text' }) },
+          { trx },
+        );
+        return inserted;
+      });
+      if (!message) {
+        const winner = await messagesRepo.findByIdempotencyKey(businessId, idempotencyKey);
+        return { message: await messagesRepo.findById(businessId, winner.id), created: false };
+      }
+
+      await queueOutboundMessage(outboundQueue, {
+        accountId: conversation.whatsapp_account_id,
+        messageId: message.id,
+        chatId: conversation.customer_wa_id,
+        body,
+      });
+      await publishMessage(broker, businessId, message.id);
+      await publishConversation(broker, businessId, conversationId);
+      return { message: await messagesRepo.findById(businessId, message.id), created: true };
+    },
+
+    // Puts a failed reply back in the queue.
+    async retry(businessId, conversationId, messageId) {
+      const conversation = await conversationsRepo.findWithCustomer(businessId, conversationId);
+      if (!conversation) throw errors.notFound('Conversation');
+      const original = await messagesRepo.findInConversation(businessId, conversationId, messageId);
+      if (!original) throw errors.notFound('Message');
+      if (original.status !== 'failed' || original.direction !== 'outbound' || original.provider_message_id) {
+        throw errors.conflict('NOT_RETRYABLE', 'Only replies that failed to send can be retried.');
+      }
+      await connectedAccount(businessId, conversation.whatsapp_account_id);
+      const message = await messagesRepo.resetForRetry(businessId, messageId);
+      if (!message) throw errors.conflict('NOT_RETRYABLE', 'Only replies that failed to send can be retried.');
+      await queueOutboundMessage(outboundQueue, {
+        accountId: conversation.whatsapp_account_id,
+        messageId,
+        chatId: conversation.customer_wa_id,
+        body: message.body,
+        retry: Date.now(),
+      });
+      await publishMessage(broker, businessId, messageId, 'message.updated');
+      return messagesRepo.findById(businessId, messageId);
+    },
+  };
+}

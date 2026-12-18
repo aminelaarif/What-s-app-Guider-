@@ -1,5 +1,16 @@
-// What the dashboard receives. Internal columns (worker ids, raw provider
-// data) never leave the API.
+// What the dashboard receives. Internal columns (storage keys, worker ids,
+// idempotency keys) never leave the API.
+
+function toMediaDto(media) {
+  if (!media) return null;
+  return {
+    mimetype: media.mimetype ?? null,
+    filename: media.filename ?? null,
+    size: media.size ?? null,
+    // stored: the file can be loaded from the media endpoint; too_large / failed: details only.
+    downloadStatus: media.downloadStatus ?? (media.storageKey ? 'stored' : 'failed'),
+  };
+}
 
 export function toMessageDto(m) {
   return {
@@ -8,10 +19,13 @@ export function toMessageDto(m) {
     whatsappAccountId: m.whatsapp_account_id,
     direction: m.direction,
     senderType: m.sender_type,
+    senderName: m.sender_name ?? null,
+    automationSource: m.automation_source ?? null,
     type: m.type,
     body: m.body,
-    media: m.media ?? null,
+    media: toMediaDto(m.media),
     status: m.status,
+    error: m.error_code ? { code: m.error_code, message: m.error_message } : null,
     quotedProviderMessageId: m.quoted_provider_message_id,
     timestamp: m.provider_timestamp,
     createdAt: m.created_at,
@@ -38,5 +52,28 @@ export function toConversationSummaryDto(conv, customer) {
     lastMessageAt: conv.last_message_at,
     lastMessagePreview: conv.last_message_preview,
     customer: customer ? toCustomerSummaryDto(customer) : undefined,
+  };
+}
+
+// A row from conversations.repository withCustomer().
+export function toConversationDto(row) {
+  return {
+    id: row.id,
+    whatsappAccountId: row.whatsapp_account_id,
+    status: row.status,
+    handlingMode: row.handling_mode,
+    assignedMemberId: row.assigned_member_id,
+    unreadCount: row.unread_count,
+    lastMessageAt: row.last_message_at,
+    lastMessagePreview: row.last_message_preview,
+    resolvedAt: row.resolved_at,
+    createdAt: row.created_at,
+    customer: {
+      id: row.customer_id,
+      name: row.customer_display_name || row.customer_profile_name || null,
+      phoneNumber: row.customer_phone_number,
+      isBlocked: row.customer_is_blocked,
+      firstContactAt: row.customer_first_contact_at,
+    },
   };
 }

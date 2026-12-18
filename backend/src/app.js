@@ -11,12 +11,16 @@ import { createRateLimiters } from './middleware/rateLimit.js';
 import { authRouter } from './modules/auth/auth.routes.js';
 import { businessesRouter } from './modules/businesses/businesses.routes.js';
 import { createWhatsAppService } from './modules/whatsapp/whatsapp.service.js';
+import { createConversationsService } from './modules/messaging/conversations.service.js';
+import { createOutboundService } from './modules/messaging/outbound.service.js';
 
 // broker: live updates (modules/realtime/broker.js)
-// commandsQueue: BullMQ queue to the WhatsApp gateway
-export function createApps({ redis, logger, broker, commandsQueue }) {
+// commandsQueue / outboundQueue: BullMQ queues to the WhatsApp gateway
+export function createApps({ redis, logger, broker, commandsQueue, outboundQueue }) {
   const limiters = createRateLimiters(redis);
   const whatsapp = createWhatsAppService({ commandsQueue, redis });
+  const conversations = createConversationsService({ broker });
+  const outbound = createOutboundService({ outboundQueue, broker });
 
   async function healthReport() {
     const [dbOk, redisOk] = await Promise.all([checkDb(), checkRedis(redis)]);
@@ -52,7 +56,7 @@ export function createApps({ redis, logger, broker, commandsQueue }) {
   apiV1.use(requireJson);
   apiV1.get('/health', health);
   apiV1.use('/auth', authRouter({ limiters }));
-  apiV1.use('/businesses', businessesRouter({ limiters, whatsapp, broker }));
+  apiV1.use('/businesses', businessesRouter({ limiters, whatsapp, broker, conversations, outbound }));
   publicApp.use('/api/v1', apiV1);
 
   publicApp.use(notFoundHandler);

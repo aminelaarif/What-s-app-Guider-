@@ -159,5 +159,36 @@
     "connectDescription": "الميساجات اللي توصل لنومرو الخدمة متاعك تتسجل هوني وحدها.",
     "connectCta": "اربط واتساب",
     "inboxSoon": "صندوق الميساجات الكامل، مع الرد من الداشبورد، يجي في M6."
+  },
+  "inbox": {
+    "searchPlaceholder": "لوّج بالاسم ولا النومرو ولا الميساج",
+    "tabs": {
+      "open": "محلولين",
+      "pending": "يستناو",
+      "resolved": "تكملو",
+      "all": "الكل"
+    },
+    "unreadOnly": "اللي ما تقراوش برك",
+    "status": {
+      "open": "محلولة",
+      "pending": "تستنى",
+      "resolved": "تكمّلت"
+    },
+    "statusAction": {
+      "open": "رجّعها محلولة",
+      "pending": "خليها تستنى",
+      "resolved": "كمّلت"
+    },
+    "fromPhone": "من التليفون",
+    "replyPlaceholder": "اكتب ردّ…",
+    "send": "ابعث",
+    "pickTitle": "اختار محادثة",
+    "pickDescription": "اختار محادثة من الليستة باش تقراها وتردّ عليها.",
+    "notConnected": "واتساب موش مربوط، ما تنجمش تبعث ردود توّا.",
+    "goToConnections": "روح للربط بالواتساب",
+    "loadMore": "زيد",
+    "loadOlder": "الميساجات القدم",
+    "today": "اليوم",
+    "yesterday": "البارح"
   }
 }

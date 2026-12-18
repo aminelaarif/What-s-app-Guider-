@@ -5,8 +5,9 @@ import { api } from '../../lib/apiClient.js';
 
 export const overviewKey = (businessId) => ['overview', businessId];
 
-export function useOverview(businessId) {
+export function useOverview(businessId, { enabled = true } = {}) {
   return useQuery({
+    enabled: Boolean(businessId) && enabled,
     queryKey: overviewKey(businessId),
     queryFn: () => api(`/businesses/${businessId}/overview`),
     refetchInterval: 120_000, // safety net if the live stream was interrupted

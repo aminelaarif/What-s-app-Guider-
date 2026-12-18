@@ -8,6 +8,7 @@ import { QUEUES, bullConnection } from '../../lib/queues.js';
 import * as accountsRepo from './accounts.repository.js';
 import { qrToDataUrl } from './whatsapp.service.js';
 import { toAccountDto } from './whatsapp.serializers.js';
+import { createMessageEventHandler } from '../messaging/messageEvents.js';
 
 const QR_MAX_AGE_MS = 60_000;
 // After these, the gateway has stopped the client; don't restart it automatically later.
@@ -15,7 +16,10 @@ const STOPPED_BY_WHATSAPP = new Set(['QR_EXPIRED', 'AUTH_FAILED', 'LOGGED_OUT'])
 const ERROR_STATUSES = new Set(['FAILED', 'AUTH_FAILED']);
 
 export function createEventHandler({ broker, commandsQueue, logger }) {
+  const handleMessageEvent = createMessageEventHandler({ broker, logger });
   return async function handleEvent(event) {
+    // Sending results and ticks (M6) share this queue so they stay in order with each other.
+    if (event.eventType?.startsWith('message.')) return handleMessageEvent(event);
     if (event.eventType !== 'connection.updated' && event.eventType !== 'heartbeat') return;
     const account = await accountsRepo.findByIdForGateway(event.accountId);
     if (!account) {

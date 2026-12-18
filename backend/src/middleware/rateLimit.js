@@ -36,6 +36,14 @@ export function createRateLimiters(redis) {
     }),
     // 5 new accounts per hour from one IP address.
     register: rateLimit({ ...base, windowMs: 60 * 60_000, limit: 5, keyGenerator: byIp, store: store('register') }),
+    // Replies from the dashboard: 30 a minute per user (on top of the gateway's per-number pacing).
+    sendMessage: rateLimit({
+      ...base,
+      windowMs: 60_000,
+      limit: 30,
+      keyGenerator: (req) => `user:${req.user.id}`,
+      store: store('send-message'),
+    }),
     // General ceiling for logged-in API use.
     api: rateLimit({
       ...base,

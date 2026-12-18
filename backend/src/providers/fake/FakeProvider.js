@@ -6,14 +6,24 @@ import fs from 'node:fs/promises';
 import { STATUSES } from '../WhatsAppProvider.js';
 import { deleteSession, sessionDir } from '../authStore.js';
 import { normalizeMessage } from '../messageNormalizer.js';
+import { saveMedia } from '../mediaStore.js';
+import { SendError } from '../outbound.js';
+import { makeTestPng } from './testImage.js';
 
-export function createFakeProvider({ authDir, maxQrRefreshes = 5, qrIntervalMs = 20_000 }) {
+export function createFakeProvider({ authDir, mediaDir = null, maxQrRefreshes = 5, qrIntervalMs = 20_000 }) {
   const clients = new Map();
   // Messages "sent while the gateway was offline", delivered on the next connect
   // (like the catch-up of the real provider).
   const offline = new Map(); // accountId → [input]
   // Switches tests can flip to simulate trouble.
-  const behaviour = { failStarts: false, rejectSavedSession: false };
+  const behaviour = {
+    failStarts: false,
+    rejectSavedSession: false,
+    failSends: false, // every send throws (M6)
+    echoOwnSends: false, // also report our own sends as "from the phone", like whatsapp-web.js can
+    ackDelaysMs: { delivered: 300, read: 900 }, // null = never acked
+  };
+  const sent = []; // every message the fake sent: { accountId, chatId, body, at }
 
   const withClient = (accountId, fn) => {
     const client = clients.get(accountId);
@@ -24,8 +34,11 @@ export function createFakeProvider({ authDir, maxQrRefreshes = 5, qrIntervalMs =
     name: 'fake',
     clients,
     behaviour,
-    createClient(accountId, { onEvent, onMessage }) {
-      const client = new FakeClient({ accountId, authDir, maxQrRefreshes, qrIntervalMs, onEvent, onMessage, behaviour, offline });
+    sent,
+    createClient(accountId, { onEvent, onMessage, onAck }) {
+      const client = new FakeClient({
+        accountId, authDir, mediaDir, maxQrRefreshes, qrIntervalMs, onEvent, onMessage, onAck, behaviour, offline, sent,
+      });
       clients.set(accountId, client);
       return client;
     },
@@ -53,7 +66,7 @@ export function createFakeProvider({ authDir, maxQrRefreshes = 5, qrIntervalMs =
 }
 
 class FakeClient {
-  constructor({ accountId, authDir, maxQrRefreshes, qrIntervalMs, onEvent, onMessage, behaviour, offline }) {
+  constructor({ accountId, authDir, mediaDir, maxQrRefreshes, qrIntervalMs, onEvent, onMessage, onAck, behaviour, offline, sent }) {
     this.accountId = accountId;
     this.authDir = authDir;
     this.maxQrRefreshes = maxQrRefreshes;
@@ -61,7 +74,10 @@ class FakeClient {
     this.onEvent = onEvent;
     this.behaviour = behaviour;
     this.onMessage = onMessage;
+    this.onAck = onAck;
+    this.mediaDir = mediaDir;
     this.offline = offline;
+    this.sent = sent;
     this.status = STATUSES.DISCONNECTED;
     this.timer = null;
     this.qrCount = 0;
@@ -179,8 +195,40 @@ class FakeClient {
     };
     const { message, skip } = normalizeMessage(raw);
     if (skip) return false;
-    Promise.resolve(this.onMessage(message)).catch(() => {});
+    (async () => {
+      // Incoming "photos" get a real small PNG, saved like a downloaded file.
+      if (type === 'image' && this.mediaDir) {
+        const png = makeTestPng({ rgb: [16, 185, 129] });
+        message.media = { mimetype: 'image/png', filename: null, size: png.length };
+        try {
+          const storageKey = await saveMedia(this.mediaDir, this.accountId, png, { maxBytes: 16 * 1024 * 1024 });
+          Object.assign(message.media, { storageKey, downloadStatus: 'stored' });
+        } catch {
+          message.media.downloadStatus = 'failed'; // like the real provider: keep the message, note the file is missing
+        }
+      }
+      await this.onMessage(message);
+    })().catch(() => {});
     return { providerMessageId: message.providerMessageId };
+  }
+
+  async sendText(chatId, body) {
+    if (this.status !== STATUSES.CONNECTED) throw new SendError('NOT_CONNECTED', 'WhatsApp is not connected');
+    if (this.behaviour.failSends) throw new SendError('SEND_FAILED', 'Simulated send failure');
+    const shortId = `FAKEOUT${Date.now().toString(16)}${Math.random().toString(16).slice(2, 8)}`.toUpperCase();
+    const providerMessageId = `true_${chatId}_${shortId}`;
+    this.sent.push({ accountId: this.accountId, chatId, body, at: Date.now() });
+    if (this.behaviour.echoOwnSends) {
+      this.receive({ fromMe: true, to: chatId.replace(/@c\.us$/, ''), body, id: shortId });
+    }
+    const { delivered, read } = this.behaviour.ackDelaysMs ?? {};
+    const ackLater = (ack, ms) => {
+      if (ms == null || !this.onAck) return;
+      setTimeout(() => this.onAck({ providerMessageId, ack }), ms).unref?.();
+    };
+    ackLater(2, delivered);
+    ackLater(3, read);
+    return { providerMessageId, ack: 1 };
   }
 
   async healthCheck() {
