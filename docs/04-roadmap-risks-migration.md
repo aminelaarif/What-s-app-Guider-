@@ -55,7 +55,9 @@ Later modules: booking (Google Calendar), Google Sheets export, OpenAI-assisted 
 
 ## 13. Risks and decisions to resolve before implementation
 
-### 13.1 Decisions I need from you (my recommendation in **bold**)
+### 13.1 Decisions (my recommendation in **bold**)
+
+> **Status: all recommendations approved by Amine on 2026-12-18.** The bold option is the decision for D1–D13.
 
 | # | Decision | Options | Recommendation |
 |---|---|---|---|
@@ -144,4 +146,4 @@ Emits (normalized):
 
 ## Next step
 
-**Please review and approve (or change) decisions D1–D13.** Once approved, I'll present **M0 (Repo & infrastructure skeleton)**: the exact files, what each does, and how to test it, before writing any code.
+Decisions D1–D13 are approved. The plan for **M0** is in [milestones/M0-infrastructure-skeleton.md](milestones/M0-infrastructure-skeleton.md) and waits for approval before any code is written.
