@@ -87,7 +87,8 @@ services:
     build:
       context: ./backend
       target: api
-    command: ["npm", "run", "dev:api"]
+    # node runs directly (not through npm) so it receives SIGTERM and shuts down cleanly.
+    command: ["node", "--watch", "src/api.js"]
     restart: unless-stopped
     environment: *backend-env
     volumes:
@@ -114,12 +115,19 @@ services:
     build:
       context: ./backend
       target: gateway
-    command: ["npm", "run", "dev:gateway"]
+    # node runs directly (not through npm) so it receives SIGTERM and shuts down cleanly.
+    command: ["node", "--watch", "src/gateway.js"]
     restart: unless-stopped
     environment:
       <<: *backend-env
       WA_PROVIDER: ${WA_PROVIDER:-wwebjs}
       WA_QR_MAX_REFRESHES: ${WA_QR_MAX_REFRESHES:-5}
+      WA_RESTORE_STAGGER_MS: ${WA_RESTORE_STAGGER_MS:-5000}
+      WA_WATCHDOG_INTERVAL_MS: ${WA_WATCHDOG_INTERVAL_MS:-60000}
+      WA_MAX_CLIENT_MEMORY_MB: ${WA_MAX_CLIENT_MEMORY_MB:-700}
+      WA_RECONNECT_MAX_ATTEMPTS: ${WA_RECONNECT_MAX_ATTEMPTS:-6}
+    # Gives Chromium time to close cleanly so sessions are saved before the container stops.
+    stop_grace_period: 30s
     # Chromium needs more shared memory than Docker's 64 MB default, or tabs crash.
     shm_size: 1gb
     # Each connected WhatsApp number runs one Chromium (~150-400 MB).
@@ -129,6 +137,8 @@ services:
       # WhatsApp session files (LocalAuth) will live here from M3. Only this service mounts it.
       - wa_auth:/data/wwebjs-auth
     depends_on:
+      postgres:
+        condition: service_healthy
       redis:
         condition: service_healthy
     healthcheck:

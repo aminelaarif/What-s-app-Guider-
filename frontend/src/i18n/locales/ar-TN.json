@@ -134,6 +134,17 @@
     "expiredTitle": "الـQR وفى",
     "expiredDescription": "حد ما سكانا في الوقت، وقفنا الربط باش ما نضيّعوش. اعمل كود جديد كي يكون التليفون حاضر.",
     "disconnectTitle": "تقص كونكسيون الواتساب؟",
-    "riskTitle": "استعمل نومرو خاص بالبيزنس"
+    "riskTitle": "استعمل نومرو خاص بالبيزنس",
+    "lastActive": "آخر نشاط",
+    "historyTitle": "تاريخ الكونكسيون",
+    "historyEmpty": "حتى شي ما صار مازال.",
+    "loadMore": "زيد ورّي",
+    "reasons": {
+      "CONNECTION_LOST": "الكونكسيون قصّت",
+      "GATEWAY_RESTARTING": "السيرفور قاعد يعاود يخدم، الكونكسيون ترجع وحدها",
+      "UNLINKED_FROM_PHONE": "الجهاز تنحّى من التليفون",
+      "LOGGED_OUT_BY_USER": "تقصّت من لوحة التحكم"
+    },
+    "attempt": "المحاولة {{attempt}}"
   }
 }

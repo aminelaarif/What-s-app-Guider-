@@ -7,6 +7,7 @@
 //
 //   wa-commands queue  →  SessionManager  →  wa-events queue
 import http from 'node:http';
+import { once } from 'node:events';
 import { Worker } from 'bullmq';
 import { env } from './config/env.js';
 import { createLogger } from './lib/logger.js';
@@ -16,6 +17,8 @@ import { QUEUES, bullConnection, createQueue } from './lib/queues.js';
 import { SessionManager } from './providers/SessionManager.js';
 import { createWwebjsProvider } from './providers/wwebjs/WwebjsProvider.js';
 import { createFakeProvider } from './providers/fake/FakeProvider.js';
+import { gatewayStore } from './modules/whatsapp/accounts.repository.js';
+import { db } from './lib/db.js';
 
 const logger = createLogger('wa-gateway');
 const redis = createRedis(logger);
@@ -38,7 +41,15 @@ const manager = new SessionManager({
   workerId: env.WORKER_ID,
   authDir: env.WA_AUTH_DIR,
   logger,
+  store: gatewayStore,
   publish: (event) => eventsQueue.add(event.eventType, event),
+  options: {
+    restoreStaggerMs: env.WA_RESTORE_STAGGER_MS,
+    reconcileIntervalMs: env.WA_RECONCILE_INTERVAL_MS,
+    watchdogIntervalMs: env.WA_WATCHDOG_INTERVAL_MS,
+    maxMemoryMb: env.WA_MAX_CLIENT_MEMORY_MB,
+    reconnectMaxAttempts: env.WA_RECONNECT_MAX_ATTEMPTS,
+  },
 });
 
 // Commands from the API. Concurrency > 1 so one slow Chromium start doesn't
@@ -57,7 +68,7 @@ const server = http.createServer(async (req, res) => {
       status: redisOk ? 'ok' : 'degraded',
       redis: redisOk ? 'ok' : 'down',
       provider: provider.name,
-      clients: manager.size,
+      ...manager.summary(),
     }));
     return;
   }
@@ -69,10 +80,27 @@ server.listen(env.GATEWAY_PORT, () => {
   logger.info({ port: env.GATEWAY_PORT, provider: provider.name, workerId: env.WORKER_ID }, 'gateway ready');
 });
 
+// Platform alert: the gateway restarting over and over usually means a crash loop.
+async function recordBoot() {
+  const key = 'wa:gateway:boots';
+  const now = Date.now();
+  await redis.zadd(key, now, `${env.WORKER_ID}:${now}`);
+  await redis.zremrangebyscore(key, 0, now - 60 * 60_000);
+  const boots = await redis.zcard(key);
+  if (boots > 3) logger.error({ alert: true, bootsLastHour: boots }, 'ALERT: WhatsApp gateway restarted many times in the last hour');
+}
+
+// Registered before the restore so a stop during startup is still clean.
 onShutdown(logger, async () => {
   await commandWorker.close();
   await manager.shutdown();
   await new Promise((resolve) => server.close(resolve));
   await eventsQueue.close();
+  await db.destroy();
   await redis.quit().catch(() => {});
 });
+
+// Restore saved sessions, then keep reconciling and watching them.
+if (redis.status !== 'ready') await once(redis, 'ready');
+await recordBoot();
+await manager.startBackground();

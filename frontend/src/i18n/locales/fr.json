@@ -200,6 +200,32 @@
     "errors": {
       "PHONE_IN_USE": "Ce numéro WhatsApp est déjà connecté à une autre entreprise sur la plateforme.",
       "START_FAILED": "WhatsApp n'a pas pu démarrer. Réessayez dans un instant."
-    }
+    },
+    "lastActive": "Dernière activité",
+    "reconnectAttempt": "Tentative {{attempt}} sur {{max}}",
+    "historyTitle": "Historique de connexion",
+    "historyDescription": "Chaque changement de la connexion WhatsApp, du plus récent au plus ancien.",
+    "historyEmpty": "Rien ne s'est encore passé.",
+    "loadMore": "Voir plus",
+    "qrShown": "QR code affiché (code {{count}})",
+    "qrShownPlain": "QR code affiché",
+    "neverActive": "—",
+    "reasons": {
+      "CONNECTION_LOST": "Connexion perdue",
+      "WATCHDOG_NOT_RESPONDING": "Redémarré automatiquement : WhatsApp ne répondait plus",
+      "MEMORY_LIMIT": "Redémarré automatiquement : mémoire trop utilisée",
+      "STUCK_STARTING": "Redémarré automatiquement : bloqué au démarrage",
+      "GATEWAY_RESTARTING": "Redémarrage du serveur, la connexion reprendra toute seule",
+      "RECONNECT_FAILED": "Reconnexion impossible. Nouvel essai toutes les 15 minutes",
+      "UNLINKED_FROM_PHONE": "Appareil retiré des Appareils connectés du téléphone",
+      "LOGGED_OUT_BY_USER": "Déconnecté depuis le tableau de bord",
+      "STOPPED": "Arrêté",
+      "QR_NOT_SCANNED": "QR code non scanné à temps",
+      "NO_SAVED_SESSION": "Aucune connexion enregistrée à restaurer. Scannez un nouveau QR code",
+      "SESSION_REJECTED": "WhatsApp a refusé la connexion enregistrée. Scannez un nouveau QR code",
+      "START_FAILED": "WhatsApp n'a pas pu démarrer",
+      "PHONE_IN_USE": "Numéro déjà utilisé par une autre entreprise"
+    },
+    "attempt": "Tentative {{attempt}}"
   }
 }

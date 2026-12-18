@@ -2,6 +2,7 @@
 import pkg from 'whatsapp-web.js';
 import { STATUSES } from '../WhatsAppProvider.js';
 import { deleteSession, sessionDir } from '../authStore.js';
+import { processTreeRssMb } from '../processMemory.js';
 
 const { Client, LocalAuth } = pkg;
 const WWEBJS_VERSION = '1.34.8';
@@ -129,7 +130,19 @@ class WwebjsClient {
     }
   }
 
-  // Close the browser but keep the saved session (used on shutdown and QR expiry).
+  // True if WhatsApp Web answers and reports it is connected. The watchdog
+  // wraps this in a timeout, so a frozen page counts as unhealthy.
+  async healthCheck() {
+    if (this.status !== STATUSES.CONNECTED) return false;
+    return (await this.client.getState()) === 'CONNECTED';
+  }
+
+  // Memory of this client's whole Chromium process tree, in MB.
+  async memoryUsageMb() {
+    return processTreeRssMb(this.client.pupBrowser?.process()?.pid);
+  }
+
+  // Close the browser but keep the saved session (used on shutdown, restarts and QR expiry).
   async stop() {
     await this.#close();
     this.#emit(STATUSES.DISCONNECTED, { reason: 'STOPPED' });

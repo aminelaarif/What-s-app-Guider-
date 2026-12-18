@@ -16,13 +16,23 @@ const ERROR_STATUSES = new Set(['FAILED', 'AUTH_FAILED']);
 
 export function createEventHandler({ broker, commandsQueue, logger }) {
   return async function handleEvent(event) {
-    if (event.eventType !== 'connection.updated') return;
+    if (event.eventType !== 'connection.updated' && event.eventType !== 'heartbeat') return;
     const account = await accountsRepo.findByIdForGateway(event.accountId);
     if (!account) {
       logger.warn({ accountId: event.accountId }, 'event for unknown or deleted account, ignored');
       return;
     }
     const businessId = account.business_id;
+
+    // Watchdog heartbeat: only "last active" changes. No history row, so the
+    // history isn't flooded with one entry per minute.
+    if (event.eventType === 'heartbeat') {
+      if (account.status !== 'CONNECTED') return;
+      await accountsRepo.updateSession(businessId, account.id, { last_seen_at: new Date(event.occurredAt) });
+      const updated = await accountsRepo.findForBusiness(businessId, account.id);
+      await broker.publish({ businessId, event: 'whatsapp.status', data: toAccountDto(updated) });
+      return;
+    }
     const now = new Date();
     let { status } = event;
     let reason = event.reason;
@@ -31,6 +41,13 @@ export function createEventHandler({ broker, commandsQueue, logger }) {
     const session = { status, worker_id: event.workerId };
     if (status === 'QR_PENDING') session.last_qr_at = now;
     if (status === 'AUTHENTICATING') session.last_authenticated_at = now;
+    if (status === 'RECONNECTING') {
+      session.reconnect_attempts = event.details?.attempt ?? account.reconnect_attempts ?? 0;
+      if (account.status === 'CONNECTED') session.last_disconnected_at = now;
+    }
+    if (status === 'FAILED' && reason === 'RECONNECT_FAILED') {
+      errorMessage = `Could not reconnect after ${event.details?.attempts ?? 'several'} attempts. Retrying every 15 minutes.`;
+    }
 
     if (status === 'CONNECTED') {
       const d = event.details ?? {};

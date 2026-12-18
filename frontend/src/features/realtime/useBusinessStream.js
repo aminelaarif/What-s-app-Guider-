@@ -2,7 +2,7 @@
 // updates straight into the TanStack Query cache, so every page re-renders by itself.
 import { useEffect } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { qrKey, upsertAccount } from '../whatsapp/useWhatsApp.js';
+import { historyKey, qrKey, upsertAccount } from '../whatsapp/useWhatsApp.js';
 
 export function useBusinessStream(businessId) {
   const queryClient = useQueryClient();
@@ -22,7 +22,10 @@ export function useBusinessStream(businessId) {
       });
 
     on('whatsapp.status', (account) => {
+      const previous = queryClient.getQueryData(['wa-accounts', businessId])?.find((a) => a.id === account.id);
       upsertAccount(queryClient, businessId, account);
+      // A real status change adds a history entry (heartbeats don't).
+      if (previous?.status !== account.status) queryClient.invalidateQueries({ queryKey: historyKey(account.id) });
       if (account.status !== 'QR_PENDING') queryClient.setQueryData(qrKey(account.id), null);
     });
     on('whatsapp.qr', (qr) => queryClient.setQueryData(qrKey(qr.accountId), qr));

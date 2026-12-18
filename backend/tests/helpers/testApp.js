@@ -16,6 +16,7 @@ import { createBroker } from '../../src/modules/realtime/broker.js';
 import { startEventsConsumer } from '../../src/modules/whatsapp/events.consumer.js';
 import { SessionManager } from '../../src/providers/SessionManager.js';
 import { createFakeProvider } from '../../src/providers/fake/FakeProvider.js';
+import { gatewayStore } from '../../src/modules/whatsapp/accounts.repository.js';
 
 const TABLES = [
   'whatsapp_connection_events', 'whatsapp_sessions', 'whatsapp_accounts',
@@ -53,25 +54,41 @@ export async function setupTestApp() {
     redis,
     broker,
     // Starts a WhatsApp gateway inside the test process, using the fake provider.
-    async startFakeGateway({ maxQrRefreshes = 5, qrIntervalMs = 60_000 } = {}) {
-      const authDir = await fs.mkdtemp(path.join(os.tmpdir(), 'wa-auth-'));
+    // Pass `authDir` to share session files between two gateways (restart tests),
+    // and `options` to shorten timers (backoff, watchdog...).
+    async startFakeGateway({ maxQrRefreshes = 5, qrIntervalMs = 60_000, authDir: sharedDir, workerId = 'test-gateway', options = {} } = {}) {
+      const authDir = sharedDir ?? (await fs.mkdtemp(path.join(os.tmpdir(), 'wa-auth-')));
       const provider = createFakeProvider({ authDir, maxQrRefreshes, qrIntervalMs });
       const eventsQueue = createQueue(QUEUES.events);
       const manager = new SessionManager({
-        provider, redis, authDir, logger, workerId: 'test-gateway',
+        provider, redis, authDir, logger, workerId, store: gatewayStore,
         publish: (event) => eventsQueue.add(event.eventType, event),
+        options: { restoreStaggerMs: 10, healthTimeoutMs: 100, ...options },
       });
       const commandWorker = new Worker(QUEUES.commands, (job) => manager.handleCommand(job.data), {
         connection: bullConnection(), concurrency: 5,
       });
-      const consumer = startEventsConsumer({ broker, commandsQueue, logger });
-      const gw = { provider, manager, authDir };
+      // Only one events consumer per test app (like one API process).
+      const consumer = this._consumer ?? (this._consumer = startEventsConsumer({ broker, commandsQueue, logger }));
+      let stopped = false;
+      const gw = {
+        provider, manager, authDir,
+        // Simulates the gateway process stopping (sessions are kept on disk).
+        async stop() {
+          if (stopped) return;
+          stopped = true;
+          await commandWorker.close();
+          await manager.shutdown();
+          await eventsQueue.close();
+        },
+      };
       closers.push(async () => {
-        await commandWorker.close();
-        await consumer.close();
-        await manager.shutdown();
-        await eventsQueue.close();
-        await fs.rm(authDir, { recursive: true, force: true });
+        await gw.stop();
+        if (this._consumer === consumer) {
+          await consumer.close();
+          this._consumer = null;
+        }
+        if (!sharedDir) await fs.rm(authDir, { recursive: true, force: true });
       });
       return gw;
     },

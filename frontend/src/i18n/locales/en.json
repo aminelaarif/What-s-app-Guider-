@@ -200,6 +200,32 @@
     "errors": {
       "PHONE_IN_USE": "This WhatsApp number is already connected to another business on the platform.",
       "START_FAILED": "WhatsApp couldn't start. Try again in a moment."
-    }
+    },
+    "lastActive": "Last active",
+    "reconnectAttempt": "Attempt {{attempt}} of {{max}}",
+    "historyTitle": "Connection history",
+    "historyDescription": "Every change in the WhatsApp connection, newest first.",
+    "historyEmpty": "Nothing has happened yet.",
+    "loadMore": "Load more",
+    "qrShown": "QR code shown (code {{count}})",
+    "qrShownPlain": "QR code shown",
+    "neverActive": "—",
+    "reasons": {
+      "CONNECTION_LOST": "Connection lost",
+      "WATCHDOG_NOT_RESPONDING": "Restarted automatically: WhatsApp stopped responding",
+      "MEMORY_LIMIT": "Restarted automatically: using too much memory",
+      "STUCK_STARTING": "Restarted automatically: stuck while starting",
+      "GATEWAY_RESTARTING": "Server restarting, the connection will resume by itself",
+      "RECONNECT_FAILED": "Could not reconnect. Retrying every 15 minutes",
+      "UNLINKED_FROM_PHONE": "Device removed from the phone's Linked devices",
+      "LOGGED_OUT_BY_USER": "Disconnected from the dashboard",
+      "STOPPED": "Stopped",
+      "QR_NOT_SCANNED": "QR code not scanned in time",
+      "NO_SAVED_SESSION": "No saved login to restore. Scan a new QR code",
+      "SESSION_REJECTED": "WhatsApp refused the saved login. Scan a new QR code",
+      "START_FAILED": "WhatsApp couldn't start",
+      "PHONE_IN_USE": "Number already used by another business"
+    },
+    "attempt": "Attempt {{attempt}}"
   }
 }

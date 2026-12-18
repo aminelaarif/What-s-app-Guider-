@@ -14,6 +14,7 @@ import { createApps } from './app.js';
 import { createBroker } from './modules/realtime/broker.js';
 import { startEventsConsumer } from './modules/whatsapp/events.consumer.js';
 import { QUEUES, createQueue } from './lib/queues.js';
+import { startCleanupJob } from './jobs/cleanup.js';
 
 const logger = createLogger('api');
 const redis = createRedis(logger);
@@ -32,6 +33,7 @@ if (!isProduction) {
 const broker = await createBroker({ redis, logger });
 const commandsQueue = createQueue(QUEUES.commands);
 const eventsConsumer = startEventsConsumer({ broker, commandsQueue, logger });
+const stopCleanup = startCleanupJob(logger);
 
 const { publicApp, internalApp } = createApps({ redis, logger, broker, commandsQueue });
 
@@ -43,6 +45,7 @@ const internalServer = internalApp.listen(env.INTERNAL_PORT, () =>
 );
 
 onShutdown(logger, async () => {
+  stopCleanup();
   await broker.close(); // ends open SSE streams so the servers can close
   await Promise.all([
     new Promise((resolve) => publicServer.close(resolve)),

@@ -16,6 +16,8 @@ import {
 import { errorMessage } from '../../lib/errors.js';
 import { ConnectionStatusBadge } from './ConnectionStatusBadge.jsx';
 import { QrPanel } from './QrPanel.jsx';
+import { ConnectionHistory } from './ConnectionHistory.jsx';
+import { formatDateTime, formatRelative, useNow } from '../../lib/relativeTime.js';
 
 export function ConnectionsPage() {
   const { t } = useTranslation();
@@ -33,7 +35,12 @@ export function ConnectionsPage() {
         {isPending ? (
           <div className="flex justify-center py-16"><Spinner /></div>
         ) : accounts?.length ? (
-          accounts.map((a) => <AccountCard key={a.id} account={a} businessId={businessId} canManage={canManage} />)
+          accounts.map((a) => (
+            <div key={a.id} className="space-y-6">
+              <AccountCard account={a} businessId={businessId} canManage={canManage} />
+              <ConnectionHistory businessId={businessId} accountId={a.id} />
+            </div>
+          ))
         ) : (
           <EmptyState icon={Smartphone} title={t('connections.emptyTitle')} description={t('connections.emptyDescription')}>
             {canManage && (
@@ -54,10 +61,6 @@ export function ConnectionsPage() {
   );
 }
 
-function formatDate(value, lng) {
-  if (!value) return null;
-  return new Intl.DateTimeFormat(lng, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value));
-}
 
 function AccountCard({ account, businessId, canManage }) {
   const { t, i18n } = useTranslation();
@@ -65,6 +68,7 @@ function AccountCard({ account, businessId, canManage }) {
   const refreshQr = useRefreshQr(businessId);
   const logout = useLogoutWhatsApp(businessId);
   const [confirming, setConfirming] = useState(false);
+  useNow(30_000); // keeps "last active" fresh
   const { status } = account;
   const actionError = connect.error || refreshQr.error || logout.error;
 
@@ -113,6 +117,13 @@ function AccountCard({ account, businessId, canManage }) {
         {errorText && ['FAILED', 'AUTH_FAILED'].includes(status) && <Alert tone="error">{errorText}</Alert>}
         {status === 'LOGGED_OUT' && <Alert tone="info">{t('connections.loggedOutHint')}</Alert>}
 
+        {status === 'RECONNECTING' && (
+          <Progress
+            text={`${t('connections.status.RECONNECTING')}${
+              account.reconnectAttempts ? ` · ${t('connections.attempt', { attempt: account.reconnectAttempts })}` : ''
+            }`}
+          />
+        )}
         {status === 'INITIALIZING' && <Progress text={t('connections.starting')} />}
         {status === 'AUTHENTICATING' && <Progress text={t('connections.authenticating')} />}
         {status === 'QR_PENDING' && canManage && <QrPanel businessId={businessId} account={account} />}
@@ -123,10 +134,14 @@ function AccountCard({ account, businessId, canManage }) {
           </div>
         )}
 
-        <dl className="grid gap-4 text-sm sm:grid-cols-3">
+        <dl className="grid gap-4 text-sm sm:grid-cols-4">
           <Detail label={t('connections.whatsappName')} value={account.displayName} />
-          <Detail label={t('connections.connectedSince')} value={status === 'CONNECTED' ? formatDate(account.lastConnectedAt, i18n.language) : null} />
-          <Detail label={t('connections.lastActivity')} value={formatDate(account.lastDisconnectedAt ?? account.lastConnectedAt, i18n.language)} />
+          <Detail
+            label={t('connections.lastActive')}
+            value={status === 'CONNECTED' ? formatRelative(account.lastSeenAt ?? account.lastConnectedAt, i18n.language) : null}
+          />
+          <Detail label={t('connections.connectedSince')} value={status === 'CONNECTED' ? formatDateTime(account.lastConnectedAt, i18n.language) : null} />
+          <Detail label={t('connections.lastActivity')} value={formatDateTime(account.lastDisconnectedAt ?? account.lastConnectedAt, i18n.language)} />
         </dl>
       </CardBody>
 

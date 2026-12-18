@@ -57,6 +57,11 @@ export function createWhatsAppService({ commandsQueue, redis }) {
       return { qrDataUrl: await qrToDataUrl(qr) };
     },
 
+    async history(businessId, accountId, { cursor, limit }) {
+      await getAccount(businessId, accountId);
+      return accountsRepo.listConnectionEvents(businessId, accountId, { cursor, limit });
+    },
+
     // Development only: pretend the QR was scanned (works with WA_PROVIDER=fake).
     async simulateScan(businessId, accountId) {
       await getAccount(businessId, accountId);

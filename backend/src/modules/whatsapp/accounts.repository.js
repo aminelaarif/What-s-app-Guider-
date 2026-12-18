@@ -12,6 +12,7 @@ const WITH_SESSION = [
   's.last_seen_at',
   's.last_error_code',
   's.last_error_message',
+  's.reconnect_attempts',
 ];
 
 function baseQuery() {
@@ -66,4 +67,42 @@ export async function insertConnectionEvent(businessId, accountId, row, { trx } 
     ...row,
     meta: row.meta ? JSON.stringify(row.meta) : null,
   });
+}
+
+// ---- Used by the gateway (it knows account ids, never business ids) ----
+
+// Accounts the user wants connected, oldest first (restored in that order).
+export async function listDesiredConnected() {
+  const rows = await db('whatsapp_accounts')
+    .where({ desired_state: 'connected', provider: 'wwebjs' })
+    .whereNull('deleted_at')
+    .orderBy('created_at', 'asc')
+    .select('id');
+  return rows.map((r) => r.id);
+}
+
+export async function getDesiredState(accountId) {
+  const row = await db('whatsapp_accounts').where({ id: accountId }).whereNull('deleted_at').first('desired_state');
+  return row?.desired_state ?? 'disconnected';
+}
+
+export const gatewayStore = { listDesiredConnected, getDesiredState };
+
+// ---- Connection history ----
+
+// Newest first, cursor = id of the last item already shown.
+export async function listConnectionEvents(businessId, accountId, { cursor, limit }) {
+  const q = db('whatsapp_connection_events')
+    .where({ business_id: businessId, whatsapp_account_id: accountId })
+    .orderBy('id', 'desc')
+    .limit(limit + 1);
+  if (cursor) q.where('id', '<', cursor);
+  const rows = await q;
+  const hasMore = rows.length > limit;
+  const items = hasMore ? rows.slice(0, limit) : rows;
+  return { items, nextCursor: hasMore ? String(items[items.length - 1].id) : null };
+}
+
+export async function deleteConnectionEventsBefore(date) {
+  return db('whatsapp_connection_events').where('created_at', '<', date).del();
 }

@@ -5,8 +5,8 @@ import { requireRole } from '../../middleware/requireRole.js';
 import { validate } from '../../middleware/validate.js';
 import { errors } from '../../lib/errors.js';
 import { isProduction } from '../../config/env.js';
-import { toAccountDto } from './whatsapp.serializers.js';
-import { accountParams, createAccountBody } from './whatsapp.schemas.js';
+import { toAccountDto, toConnectionEventDto } from './whatsapp.serializers.js';
+import { accountParams, createAccountBody, eventsQuery } from './whatsapp.schemas.js';
 
 const managers = requireRole('owner', 'admin');
 
@@ -43,6 +43,12 @@ export function whatsappRouter({ whatsapp }) {
   router.post('/accounts/:accountId/logout', managers, params, async (req, res) => {
     const account = await whatsapp.logout(req.business.id, req.params.accountId, req);
     res.status(202).json({ account: toAccountDto(account) });
+  });
+
+  // Connection history (all members can read it).
+  router.get('/accounts/:accountId/events', validate({ params: accountParams, query: eventsQuery }), async (req, res) => {
+    const page = await whatsapp.history(req.business.id, req.params.accountId, req.validatedQuery);
+    res.json({ items: page.items.map(toConnectionEventDto), nextCursor: page.nextCursor });
   });
 
   // Development helper for WA_PROVIDER=fake: pretend the QR was scanned.

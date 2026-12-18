@@ -1,6 +1,6 @@
 # M4: WhatsApp session lifecycle (restore, reconnect, watchdog, history)
 
-**Status:** proposed, waiting for approval. No code has been written for it yet.
+**Status:** built. Tested with the fake provider (67 backend tests, browser check of the gateway restart). A real-phone test (restart the gateway with a linked phone and watch it reconnect without a new QR) is pending.
 
 ## Goal
 
@@ -90,3 +90,8 @@ What I can test here: everything with the fake provider (steps 2, 3, 5, 6 and 8 
 ## Not in M4
 
 Receiving and storing messages (M5), multiple gateway processes or servers (later; the lock and reconcile loop already make it safe), and alert notifications by email or Telegram (later).
+
+## Fixes found while testing
+
+- **First boot race:** on a fresh database the gateway could start before the API finished migrations and crash. The gateway now retries the restore (2 s, 4 s, … up to 15 s) until the tables exist.
+- **Clean shutdown in Docker:** containers ran `npm → sh → node`, and the shell never passed SIGTERM on, so the gateway was killed without recording *Server restarting* and without releasing its lock. Both the Dockerfile and docker-compose now start `node` directly, and the shutdown handler is registered before the restore begins.

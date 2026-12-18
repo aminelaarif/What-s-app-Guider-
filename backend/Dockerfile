@@ -18,7 +18,8 @@ FROM base AS api
 RUN chown -R node:node /app
 USER node
 EXPOSE 3000 3001
-CMD ["npm", "run", "start:api"]
+# node runs directly (not through npm) so SIGTERM reaches it for a clean shutdown.
+CMD ["node", "src/api.js"]
 
 # ------------------------------------------------------------- gateway
 FROM base AS gateway
@@ -33,4 +34,4 @@ USER node
 EXPOSE 3002
 # dumb-init forwards stop signals and cleans up Chromium child processes.
 ENTRYPOINT ["dumb-init", "--"]
-CMD ["npm", "run", "start:gateway"]
+CMD ["node", "src/gateway.js"]

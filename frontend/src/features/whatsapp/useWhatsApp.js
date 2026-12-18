@@ -1,9 +1,10 @@
 // Data hooks for the WhatsApp Connections page.
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/apiClient.js';
 
 export const accountsKey = (businessId) => ['wa-accounts', businessId];
 export const qrKey = (accountId) => ['wa-qr', accountId];
+export const historyKey = (accountId) => ['wa-history', accountId];
 
 const base = (businessId) => `/businesses/${businessId}/whatsapp/accounts`;
 
@@ -65,5 +66,16 @@ export function useCreateAndConnect(businessId) {
       return api(`${base(businessId)}/${account.id}/connect`, { method: 'POST', body: {} });
     },
     onSuccess: (data) => upsertAccount(queryClient, businessId, data.account),
+  });
+}
+
+// Connection history, newest first, loaded page by page.
+export function useConnectionHistory(businessId, accountId) {
+  return useInfiniteQuery({
+    queryKey: historyKey(accountId),
+    queryFn: ({ pageParam }) =>
+      api(`${base(businessId)}/${accountId}/events?limit=15${pageParam ? `&cursor=${pageParam}` : ''}`),
+    initialPageParam: null,
+    getNextPageParam: (last) => last.nextCursor,
   });
 }
