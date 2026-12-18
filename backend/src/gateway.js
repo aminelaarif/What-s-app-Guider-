@@ -5,7 +5,8 @@
 // from the API so a browser crash can't take the dashboard down, and an API
 // redeploy doesn't disconnect WhatsApp.
 //
-//   wa-commands queue  →  SessionManager  →  wa-events queue
+//   wa-commands queue  →  SessionManager  →  wa-events queue (connection status)
+//                                         →  wa-inbound queue (messages)
 import http from 'node:http';
 import { once } from 'node:events';
 import { Worker } from 'bullmq';
@@ -13,7 +14,7 @@ import { env } from './config/env.js';
 import { createLogger } from './lib/logger.js';
 import { createRedis, checkRedis } from './lib/redis.js';
 import { onShutdown } from './lib/shutdown.js';
-import { QUEUES, bullConnection, createQueue } from './lib/queues.js';
+import { QUEUES, bullConnection, createQueue, queueInboundMessage } from './lib/queues.js';
 import { SessionManager } from './providers/SessionManager.js';
 import { createWwebjsProvider } from './providers/wwebjs/WwebjsProvider.js';
 import { createFakeProvider } from './providers/fake/FakeProvider.js';
@@ -35,6 +36,7 @@ const provider =
 if (env.WA_PROVIDER === 'fake') logger.warn('WA_PROVIDER=fake: no real WhatsApp connection (test/demo mode)');
 
 const eventsQueue = createQueue(QUEUES.events);
+const inboundQueue = createQueue(QUEUES.inbound);
 const manager = new SessionManager({
   provider,
   redis,
@@ -43,6 +45,7 @@ const manager = new SessionManager({
   logger,
   store: gatewayStore,
   publish: (event) => eventsQueue.add(event.eventType, event),
+  publishMessage: (message) => queueInboundMessage(inboundQueue, message),
   options: {
     restoreStaggerMs: env.WA_RESTORE_STAGGER_MS,
     reconcileIntervalMs: env.WA_RECONCILE_INTERVAL_MS,
@@ -96,6 +99,7 @@ onShutdown(logger, async () => {
   await manager.shutdown();
   await new Promise((resolve) => server.close(resolve));
   await eventsQueue.close();
+  await inboundQueue.close();
   await db.destroy();
   await redis.quit().catch(() => {});
 });

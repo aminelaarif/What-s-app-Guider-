@@ -6,6 +6,7 @@
 //  2. Before starting a client, take the Redis lock wa:lock:<accountId> and keep
 //     renewing it. If this process dies, the lock expires and another can take over.
 //  3. Every status change is reported through `publish` (→ the wa-events queue).
+//  4. Every message is passed on through `publishMessage` (→ the wa-inbound queue, M5).
 //
 // Lifecycle features (M4):
 //  - restore():   on start-up, reconnect every account the user wants connected
@@ -46,10 +47,11 @@ const DEFAULTS = {
 };
 
 export class SessionManager {
-  constructor({ provider, redis, publish, workerId, authDir, logger, store, options = {} }) {
+  constructor({ provider, redis, publish, publishMessage, workerId, authDir, logger, store, options = {} }) {
     this.provider = provider;
     this.redis = redis;
     this.publish = publish;
+    this.publishMessage = publishMessage;
     this.workerId = workerId;
     this.authDir = authDir;
     this.log = logger;
@@ -182,7 +184,7 @@ export class SessionManager {
 
   // ------------------------------------------------------------------- commands
 
-  async handleCommand({ type, accountId, phone }) {
+  async handleCommand({ type, accountId, phone, message }) {
     switch (type) {
       case 'start':
         return this.start(accountId);
@@ -193,6 +195,8 @@ export class SessionManager {
       case 'simulate_scan':
         // Only the fake provider supports this (test/demo mode).
         return this.provider.simulateScan?.(accountId, phone) ?? false;
+      case 'simulate_message':
+        return this.provider.simulateIncoming?.(accountId, message) ?? false;
       default:
         this.log.warn({ type }, 'unknown command');
         return false;
@@ -213,7 +217,10 @@ export class SessionManager {
         this.log.info({ accountId }, 'another gateway owns this account, not starting');
         return false;
       }
-      const client = this.provider.createClient(accountId, { onEvent: (e) => this.#onClientEvent(accountId, e) });
+      const client = this.provider.createClient(accountId, {
+        onEvent: (e) => this.#onClientEvent(accountId, e),
+        onMessage: (m) => this.#onClientMessage(accountId, m),
+      });
       const renewTimer = setInterval(() => this.#renew(accountId), LOCK_RENEW_MS);
       renewTimer.unref?.();
       this.sessions.set(accountId, { client, renewTimer, status: STATUSES.INITIALIZING, statusSince: Date.now() });
@@ -257,6 +264,17 @@ export class SessionManager {
   }
 
   // -------------------------------------------------------------------- events
+
+  // A message was received (or typed on the business phone). The gateway
+  // doesn't store anything: it passes the normalized message to the API.
+  async #onClientMessage(accountId, message) {
+    if (!this.publishMessage || !this.sessions.has(accountId)) return;
+    try {
+      await this.publishMessage({ accountId, workerId: this.workerId, ...message });
+    } catch (err) {
+      this.log.error({ err, accountId, providerMessageId: message.providerMessageId }, 'failed to queue message');
+    }
+  }
 
   // Events can fire in quick succession (e.g. INITIALIZING then QR_PENDING).
   // Chaining them per account guarantees they're handled and published in order.

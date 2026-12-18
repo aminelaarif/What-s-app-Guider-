@@ -13,6 +13,8 @@ export function toAccountDto(a) {
     lastSeenAt: a.last_seen_at,
     reconnectAttempts: a.reconnect_attempts ?? 0,
     lastError: a.last_error_code ? { code: a.last_error_code, message: a.last_error_message } : null,
+    // Connected through the fake provider (WA_PROVIDER=fake): the dashboard shows test helpers.
+    isTestMode: a.wwebjs_version === 'fake',
     createdAt: a.created_at,
   };
 }

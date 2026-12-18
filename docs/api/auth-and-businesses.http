@@ -40,6 +40,21 @@ GET {{base}}/businesses
 ### One business
 GET {{base}}/businesses/{{businessId}}
 
+### Overview numbers (M5): customers, open conversations, unread messages
+GET {{base}}/businesses/{{businessId}}/overview
+
+### Test mode only (WA_PROVIDER=fake, M5): pretend a customer wrote to the connected number.
+# Get the account id from GET {{base}}/businesses/{{businessId}}/whatsapp/accounts
+POST {{base}}/businesses/{{businessId}}/whatsapp/accounts/paste-account-id-here/dev/simulate-message
+Content-Type: application/json
+X-CSRF-Token: {{csrf}}
+
+{
+  "from": "+21655123456",
+  "profileName": "Sami",
+  "body": "Aslema, 9adeh soum terrain?"
+}
+
 ### Update business settings (owner/admin, needs CSRF token)
 PATCH {{base}}/businesses/{{businessId}}
 Content-Type: application/json

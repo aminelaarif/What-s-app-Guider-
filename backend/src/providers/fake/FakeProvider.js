@@ -5,9 +5,13 @@
 import fs from 'node:fs/promises';
 import { STATUSES } from '../WhatsAppProvider.js';
 import { deleteSession, sessionDir } from '../authStore.js';
+import { normalizeMessage } from '../messageNormalizer.js';
 
 export function createFakeProvider({ authDir, maxQrRefreshes = 5, qrIntervalMs = 20_000 }) {
   const clients = new Map();
+  // Messages "sent while the gateway was offline", delivered on the next connect
+  // (like the catch-up of the real provider).
+  const offline = new Map(); // accountId → [input]
   // Switches tests can flip to simulate trouble.
   const behaviour = { failStarts: false, rejectSavedSession: false };
 
@@ -20,8 +24,8 @@ export function createFakeProvider({ authDir, maxQrRefreshes = 5, qrIntervalMs =
     name: 'fake',
     clients,
     behaviour,
-    createClient(accountId, { onEvent }) {
-      const client = new FakeClient({ accountId, authDir, maxQrRefreshes, qrIntervalMs, onEvent, behaviour });
+    createClient(accountId, { onEvent, onMessage }) {
+      const client = new FakeClient({ accountId, authDir, maxQrRefreshes, qrIntervalMs, onEvent, onMessage, behaviour, offline });
       clients.set(accountId, client);
       return client;
     },
@@ -33,19 +37,31 @@ export function createFakeProvider({ authDir, maxQrRefreshes = 5, qrIntervalMs =
     simulateUnlink: (accountId) => withClient(accountId, (c) => c.simulateUnlink()),
     // Pretend WhatsApp Web froze (process alive, page not answering).
     simulateHang: (accountId) => withClient(accountId, (c) => { c.hung = true; return true; }),
+    // Pretend a customer wrote to the business: { from, body, type, profileName, id, timestamp }.
+    simulateIncoming: (accountId, input = {}) => withClient(accountId, (c) => c.receive({ ...input, fromMe: false })),
+    // Pretend someone at the business replied from the phone itself: { to, body }.
+    simulatePhoneReply: (accountId, input = {}) => withClient(accountId, (c) => c.receive({ ...input, fromMe: true })),
+    // Pretend a customer wrote while the gateway was down: delivered on the next connect.
+    queueOfflineMessage: (accountId, input = {}) => {
+      if (!offline.has(accountId)) offline.set(accountId, []);
+      offline.get(accountId).push({ ...input, fromMe: false });
+      return true;
+    },
     // Pretend Chromium is using a lot of memory.
     simulateMemory: (accountId, mb) => withClient(accountId, (c) => { c.memoryMb = mb; return true; }),
   };
 }
 
 class FakeClient {
-  constructor({ accountId, authDir, maxQrRefreshes, qrIntervalMs, onEvent, behaviour }) {
+  constructor({ accountId, authDir, maxQrRefreshes, qrIntervalMs, onEvent, onMessage, behaviour, offline }) {
     this.accountId = accountId;
     this.authDir = authDir;
     this.maxQrRefreshes = maxQrRefreshes;
     this.qrIntervalMs = qrIntervalMs;
     this.onEvent = onEvent;
     this.behaviour = behaviour;
+    this.onMessage = onMessage;
+    this.offline = offline;
     this.status = STATUSES.DISCONNECTED;
     this.timer = null;
     this.qrCount = 0;
@@ -134,6 +150,37 @@ class FakeClient {
         waWebVersion: null,
       },
     });
+    this.phone = phone;
+    const missed = this.offline.get(this.accountId) ?? [];
+    this.offline.delete(this.accountId);
+    for (const input of missed) this.receive(input);
+  }
+
+  // Builds a message shaped like whatsapp-web.js's, so it goes through the
+  // same normalizer as real messages.
+  receive({ fromMe, from = '21655123456', to = from, body = 'Hello', type = 'chat', profileName = 'Test customer', id, timestamp }) {
+    if (this.status !== STATUSES.CONNECTED || !this.onMessage) return false;
+    const customer = `${String(fromMe ? to : from).replace(/^\+/, '')}@c.us`;
+    const own = `${this.phone ?? '21698000000'}@c.us`;
+    const shortId = id ?? `FAKE${Date.now().toString(16)}${Math.random().toString(16).slice(2, 10)}`.toUpperCase();
+    const raw = {
+      id: { fromMe, remote: customer, id: shortId, _serialized: `${fromMe}_${customer}_${shortId}` },
+      fromMe,
+      from: fromMe ? own : customer,
+      to: fromMe ? customer : own,
+      type,
+      body,
+      timestamp: timestamp ?? Math.floor(Date.now() / 1000),
+      hasMedia: ['image', 'video', 'audio', 'ptt', 'document', 'sticker'].includes(type),
+      _data: {
+        notifyName: profileName,
+        ...(type === 'image' ? { mimetype: 'image/jpeg', size: 48213 } : {}),
+      },
+    };
+    const { message, skip } = normalizeMessage(raw);
+    if (skip) return false;
+    Promise.resolve(this.onMessage(message)).catch(() => {});
+    return { providerMessageId: message.providerMessageId };
   }
 
   async healthCheck() {

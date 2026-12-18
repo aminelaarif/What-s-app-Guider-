@@ -226,6 +226,22 @@
       "START_FAILED": "WhatsApp n'a pas pu démarrer",
       "PHONE_IN_USE": "Numéro déjà utilisé par une autre entreprise"
     },
-    "attempt": "Tentative {{attempt}}"
+    "attempt": "Tentative {{attempt}}",
+    "simulateMessage": "Simuler un message entrant",
+    "testModeConnected": "Mode test : ce numéro est simulé. Vous pouvez vous envoyer de faux messages de clients.",
+    "messageSimulated": "Message envoyé. Consultez la page Vue d'ensemble."
+  },
+  "overview": {
+    "subtitle": "Votre activité WhatsApp en un coup d'œil. Ces chiffres se mettent à jour en direct.",
+    "customers": "Clients",
+    "customersHint": "Personnes qui vous ont écrit",
+    "openConversations": "Conversations ouvertes",
+    "openConversationsHint": "Pas encore résolues",
+    "unreadMessages": "Messages non lus",
+    "unreadMessagesHint": "En attente de lecture",
+    "connectTitle": "Connectez WhatsApp pour recevoir des messages",
+    "connectDescription": "Les messages envoyés au numéro de votre entreprise seront enregistrés ici automatiquement.",
+    "connectCta": "Connecter WhatsApp",
+    "inboxSoon": "La boîte de réception complète, avec les réponses depuis le tableau de bord, arrive en M6."
   }
 }

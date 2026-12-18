@@ -13,6 +13,7 @@ const WITH_SESSION = [
   's.last_error_code',
   's.last_error_message',
   's.reconnect_attempts',
+  's.wwebjs_version',
 ];
 
 function baseQuery() {

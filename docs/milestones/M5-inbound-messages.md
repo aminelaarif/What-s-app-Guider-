@@ -1,6 +1,6 @@
 # M5: Receiving and storing incoming messages
 
-**Status:** proposed, waiting for approval. No code has been written for it yet.
+**Status:** built. Tested with the fake provider (101 backend tests, browser check of the live Overview numbers). A real-phone test (steps 2 to 7 below) is pending.
 
 ## Goal
 
@@ -18,9 +18,9 @@ There is no inbox screen yet (that's M6). To let you see it working, the **Overv
 ## Features
 
 ### 1. The gateway listens for messages
-For each connected account the gateway listens to two whatsapp-web.js events:
-- `message`: a customer wrote to the business → **inbound**, sender `customer`.
-- `message_create` with `fromMe`: someone typed a reply **on the business phone itself** → **outbound**, sender `phone`. The conversation history then stays complete even when staff answer from the phone.
+For each connected account the gateway listens to whatsapp-web.js's `message_create` event, which covers both kinds of message below (the separate `message` event only covers the first kind, so listening to both would store customer messages twice):
+- A customer wrote to the business → **inbound**, sender `customer`.
+- A message with `fromMe`: someone typed a reply **on the business phone itself** → **outbound**, sender `phone`. The conversation history then stays complete even when staff answer from the phone.
 
 Ignored for now: groups (`@g.us`), status updates (`status@broadcast`), channels/newsletters, calls, system notices, and the business messaging itself. Each one is skipped with a `debug` log line, never an error.
 
@@ -36,7 +36,7 @@ The gateway converts each message into a small object and puts it on a **new que
 
 - Types are mapped to ours: `chat`→text, `image`, `ptt`/`audio`→audio, `video`, `document`, `sticker`, `location`, `vcard`→contact, `poll_creation`→poll, anything else → `unsupported` (stored, so nothing silently disappears).
 - **Media:** only the metadata is stored in M5 (type, mimetype, file name, size, caption). Downloading files comes with the inbox in M6, where it's actually displayed.
-- **Hidden numbers (`@lid`):** WhatsApp sometimes identifies a sender by a private ID instead of their number. The gateway then asks WhatsApp for the contact's real number. If it can't get one, the customer is stored with the private ID and no phone number, rather than dropping the message. I'll verify the exact calls against whatsapp-web.js 1.34.8 while building.
+- **Hidden numbers (`@lid`):** WhatsApp sometimes identifies a sender by a private ID instead of their number. The gateway then asks WhatsApp for the contact's real number (`client.getContactLidAndPhone`, available in whatsapp-web.js 1.34.8). If it can't get one, the customer is stored with the private ID and no phone number, rather than dropping the message.
 - A separate queue (rather than reusing `wa-events`) means a burst of messages can never delay connection-status updates, and messages get their own retry policy (5 tries with backoff, kept 7 days if they still fail).
 
 ### 3. The API stores it (one database transaction per message)
@@ -54,7 +54,7 @@ Message text is never written to logs, only ids and types.
 whatsapp-web.js doesn't reliably fire events for messages that arrived while the gateway was offline. When an account becomes *Connected*, the gateway checks chats with unread messages and sends their recent messages (at most 50 chats × 20 messages, only from the last 24 hours) through the same queue. Duplicates are skipped by step 4, so this is safe to run as often as needed.
 
 ### 5. Text normalizer
-A small tested module, `normalize()`, implementing the rules in [02 §6.4](../02-database-schema.md): lowercase, strip Arabic diacritics and tatweel, unify `أ إ آ → ا`, `ة → ه`, `ى → ي`, remove punctuation and emoji, and keep Arabizi digits (`3`, `7`, `9`, `5`) inside words. It's built and tested now, and used by n8n payloads (M7) and keyword matching (M10).
+A small tested module, `normalize()`, implementing the rules in [02 §6.4](../02-database-schema.md): lowercase, strip Arabic diacritics and tatweel, unify `أ إ آ → ا`, `ة → ه`, `ى → ي`, remove punctuation and emoji, and keep Arabizi digits (`3`, `7`, `9`, `5`) inside words. While building I added two small extras: French accents are removed (`réservé` = `reserve`) and Arabic-Indic digits become `0-9` (`٣` = `3`). It's built and tested now, and used by n8n payloads (M7) and keyword matching (M10).
 
 ### 6. Overview page: three live numbers
 **Customers**, **Open conversations** and **Unread messages** for the business, updating live when a message arrives. It's a small endpoint (`GET /businesses/:businessId/overview`) that gives you a visible proof without opening `psql`. The full inbox comes in M6.
@@ -66,7 +66,7 @@ A small tested module, `normalize()`, implementing the rules in [02 §6.4](../02
 |---|---|
 | `migrations/…0006_customers_conversations_messages.js` | New. `customers`, `conversations`, `messages` as in [02 §6.3](../02-database-schema.md), with composite tenant foreign keys, the dedupe unique index, the one-open-conversation rule and the inbox indexes |
 | `src/providers/messageNormalizer.js` | New. whatsapp-web.js message → our shape; type mapping; which chats to ignore. Pure function, unit tested with recorded sample messages |
-| `src/providers/wwebjs/WwebjsProvider.js` | Listens to `message` / `message_create`, resolves `@lid` numbers, runs the catch-up on ready |
+| `src/providers/wwebjs/WwebjsProvider.js` | Listens to `message_create`, resolves `@lid` numbers, runs the catch-up on ready |
 | `src/providers/fake/FakeProvider.js` | `simulateIncoming()` and `simulatePhoneReply()` test hooks |
 | `src/providers/SessionManager.js` | Passes normalized messages to the `wa-inbound` queue (job id = account + message id, a first dedupe layer) |
 | `src/lib/queues.js` | `wa-inbound` queue name |
@@ -86,7 +86,7 @@ A small tested module, `normalize()`, implementing the rules in [02 §6.4](../02
 | `src/pages/overview/OverviewPage.jsx` | New. Three number cards, live via the existing stream |
 | `src/features/overview/useOverview.js` | New. Query + invalidation on `conversation.updated` |
 | `src/features/realtime/useBusinessStream.js` | Handles `message.created` / `conversation.updated` |
-| `src/pages/connections/ConnectionsPage.jsx` (fake mode only) | A "Simulate an incoming message" button on a connected account, for demos |
+| `src/pages/connections/ConnectionsPage.jsx` (fake mode only) | A "Simulate an incoming message" button on a connected account, for demos (accounts now report `isTestMode`) |
 | `src/i18n/locales/*.json` | Overview texts in all four languages |
 
 ## How you'll test it

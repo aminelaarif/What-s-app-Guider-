@@ -11,14 +11,16 @@ import os from 'node:os';
 import path from 'node:path';
 import fs from 'node:fs/promises';
 import { Worker } from 'bullmq';
-import { QUEUES, bullConnection, createQueue } from '../../src/lib/queues.js';
+import { QUEUES, bullConnection, createQueue, queueInboundMessage } from '../../src/lib/queues.js';
 import { createBroker } from '../../src/modules/realtime/broker.js';
 import { startEventsConsumer } from '../../src/modules/whatsapp/events.consumer.js';
+import { startInboundConsumer } from '../../src/modules/messaging/inbound.consumer.js';
 import { SessionManager } from '../../src/providers/SessionManager.js';
 import { createFakeProvider } from '../../src/providers/fake/FakeProvider.js';
 import { gatewayStore } from '../../src/modules/whatsapp/accounts.repository.js';
 
 const TABLES = [
+  'messages', 'conversations', 'customers',
   'whatsapp_connection_events', 'whatsapp_sessions', 'whatsapp_accounts',
   'audit_logs', 'user_sessions', 'business_members', 'businesses', 'users',
 ];
@@ -60,9 +62,11 @@ export async function setupTestApp() {
       const authDir = sharedDir ?? (await fs.mkdtemp(path.join(os.tmpdir(), 'wa-auth-')));
       const provider = createFakeProvider({ authDir, maxQrRefreshes, qrIntervalMs });
       const eventsQueue = createQueue(QUEUES.events);
+      const inboundQueue = createQueue(QUEUES.inbound);
       const manager = new SessionManager({
         provider, redis, authDir, logger, workerId, store: gatewayStore,
         publish: (event) => eventsQueue.add(event.eventType, event),
+        publishMessage: (message) => queueInboundMessage(inboundQueue, message),
         options: { restoreStaggerMs: 10, healthTimeoutMs: 100, ...options },
       });
       const commandWorker = new Worker(QUEUES.commands, (job) => manager.handleCommand(job.data), {
@@ -70,9 +74,10 @@ export async function setupTestApp() {
       });
       // Only one events consumer per test app (like one API process).
       const consumer = this._consumer ?? (this._consumer = startEventsConsumer({ broker, commandsQueue, logger }));
+      const inboundConsumer = this._inbound ?? (this._inbound = startInboundConsumer({ broker, logger }));
       let stopped = false;
       const gw = {
-        provider, manager, authDir,
+        provider, manager, authDir, inboundQueue,
         // Simulates the gateway process stopping (sessions are kept on disk).
         async stop() {
           if (stopped) return;
@@ -80,6 +85,7 @@ export async function setupTestApp() {
           await commandWorker.close();
           await manager.shutdown();
           await eventsQueue.close();
+          await inboundQueue.close();
         },
       };
       closers.push(async () => {
@@ -87,6 +93,10 @@ export async function setupTestApp() {
         if (this._consumer === consumer) {
           await consumer.close();
           this._consumer = null;
+        }
+        if (this._inbound === inboundConsumer) {
+          await inboundConsumer.close();
+          this._inbound = null;
         }
         if (!sharedDir) await fs.rm(authDir, { recursive: true, force: true });
       });

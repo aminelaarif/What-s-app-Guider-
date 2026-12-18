@@ -57,6 +57,22 @@ export const useRefreshQr = (businessId) => useAccountAction(businessId, 'qr/ref
 export const useLogoutWhatsApp = (businessId) => useAccountAction(businessId, 'logout');
 export const useSimulateScan = (businessId) => useAccountAction(businessId, 'dev/simulate-scan');
 
+// Test mode only: a pretend customer message, picked from a few samples.
+const SAMPLE_MESSAGES = [
+  { from: '+21655123456', profileName: 'Sami', body: 'Aslema, 9adeh soum terrain?' },
+  { from: '+21622987654', profileName: 'Lina', body: 'Bonjour, vous êtes ouverts demain ?' },
+  { from: '+21698111222', profileName: 'Youssef', body: 'السلام عليكم، نحب نحجز ملعب' },
+];
+export function useSimulateMessage(businessId) {
+  return useMutation({
+    mutationFn: ({ accountId, index }) =>
+      api(`${base(businessId)}/${accountId}/dev/simulate-message`, {
+        method: 'POST',
+        body: SAMPLE_MESSAGES[index % SAMPLE_MESSAGES.length],
+      }),
+  });
+}
+
 // First-time setup: create the account, then connect it.
 export function useCreateAndConnect(businessId) {
   const queryClient = useQueryClient();

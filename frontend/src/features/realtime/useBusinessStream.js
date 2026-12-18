@@ -3,6 +3,7 @@
 import { useEffect } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { historyKey, qrKey, upsertAccount } from '../whatsapp/useWhatsApp.js';
+import { overviewKey } from '../overview/useOverview.js';
 
 export function useBusinessStream(businessId) {
   const queryClient = useQueryClient();
@@ -29,6 +30,9 @@ export function useBusinessStream(businessId) {
       if (account.status !== 'QR_PENDING') queryClient.setQueryData(qrKey(account.id), null);
     });
     on('whatsapp.qr', (qr) => queryClient.setQueryData(qrKey(qr.accountId), qr));
+    // A message arrived (or was typed on the business phone): counters changed.
+    // The inbox (M6) will also use message.created to show the message itself.
+    on('conversation.updated', () => queryClient.invalidateQueries({ queryKey: overviewKey(businessId) }));
 
     return () => source.close();
   }, [businessId, queryClient]);

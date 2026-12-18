@@ -6,7 +6,7 @@ import { validate } from '../../middleware/validate.js';
 import { errors } from '../../lib/errors.js';
 import { isProduction } from '../../config/env.js';
 import { toAccountDto, toConnectionEventDto } from './whatsapp.serializers.js';
-import { accountParams, createAccountBody, eventsQuery } from './whatsapp.schemas.js';
+import { accountParams, createAccountBody, eventsQuery, simulateMessageBody } from './whatsapp.schemas.js';
 
 const managers = requireRole('owner', 'admin');
 
@@ -57,6 +57,18 @@ export function whatsappRouter({ whatsapp }) {
     await whatsapp.simulateScan(req.business.id, req.params.accountId);
     res.status(202).json({ ok: true });
   });
+
+  // Development helper for WA_PROVIDER=fake: pretend a customer sent a message.
+  router.post(
+    '/accounts/:accountId/dev/simulate-message',
+    managers,
+    validate({ params: accountParams, body: simulateMessageBody }),
+    async (req, res) => {
+      if (isProduction) throw errors.notFound('Route');
+      await whatsapp.simulateMessage(req.business.id, req.params.accountId, req.body);
+      res.status(202).json({ ok: true });
+    },
+  );
 
   return router;
 }

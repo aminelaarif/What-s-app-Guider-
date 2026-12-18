@@ -13,3 +13,10 @@ export const eventsQuery = z.object({
   cursor: z.string().regex(/^\d+$/).optional(),
   limit: z.coerce.number().int().min(1).max(100).default(20),
 });
+
+// Development helper (WA_PROVIDER=fake): a pretend customer message.
+export const simulateMessageBody = z.object({
+  from: z.string().regex(/^\+?\d{6,15}$/).default('+21655123456'),
+  body: z.string().trim().min(1).max(4096).default('Aslema, 9adeh soum terrain?'),
+  profileName: z.string().trim().min(1).max(60).default('Test customer'),
+}).strict();

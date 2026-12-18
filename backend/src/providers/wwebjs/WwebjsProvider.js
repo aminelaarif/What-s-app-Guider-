@@ -3,9 +3,15 @@ import pkg from 'whatsapp-web.js';
 import { STATUSES } from '../WhatsAppProvider.js';
 import { deleteSession, sessionDir } from '../authStore.js';
 import { processTreeRssMb } from '../processMemory.js';
+import { normalizeMessage } from '../messageNormalizer.js';
 
 const { Client, LocalAuth } = pkg;
 const WWEBJS_VERSION = '1.34.8';
+
+// After a (re)connect, fetch messages that arrived while we were offline:
+// whatsapp-web.js doesn't reliably fire events for them. Bounded so a busy
+// number can't make the gateway fetch thousands of messages.
+const CATCH_UP = { maxChats: 50, messagesPerChat: 20, maxAgeMs: 24 * 3600_000 };
 
 const CHROMIUM_ARGS = [
   '--no-sandbox', // required when running as a container user without kernel sandbox support
@@ -20,18 +26,19 @@ const CHROMIUM_ARGS = [
 export function createWwebjsProvider({ authDir, maxQrRefreshes, executablePath, logger }) {
   return {
     name: 'wwebjs',
-    createClient: (accountId, { onEvent }) =>
-      new WwebjsClient({ accountId, authDir, maxQrRefreshes, executablePath, logger, onEvent }),
+    createClient: (accountId, { onEvent, onMessage }) =>
+      new WwebjsClient({ accountId, authDir, maxQrRefreshes, executablePath, logger, onEvent, onMessage }),
   };
 }
 
 class WwebjsClient {
-  constructor({ accountId, authDir, maxQrRefreshes, executablePath, logger, onEvent }) {
+  constructor({ accountId, authDir, maxQrRefreshes, executablePath, logger, onEvent, onMessage }) {
     this.accountId = accountId;
     this.authDir = authDir;
     this.maxQrRefreshes = maxQrRefreshes;
     this.log = logger.child({ accountId });
     this.onEvent = onEvent;
+    this.onMessage = onMessage;
     this.status = STATUSES.DISCONNECTED;
     this.qrCount = 0;
     this.closing = false;
@@ -97,6 +104,14 @@ class WwebjsClient {
           waWebVersion,
         },
       });
+      this.#catchUp().catch((err) => this.log.warn({ err: err.message }, 'catch-up of missed messages failed'));
+    });
+
+    // message_create fires for every new message: the customer's, and the ones
+    // typed on the business phone (fromMe). The 'message' event only covers the
+    // first kind, so listening to both would store customer messages twice.
+    c.on('message_create', (msg) => {
+      this.#forwardMessage(msg).catch((err) => this.log.error({ err: err.message }, 'failed to forward message'));
     });
 
     c.on('change_state', (state) => this.log.debug({ state }, 'WhatsApp state changed'));
@@ -114,6 +129,46 @@ class WwebjsClient {
         this.#emit(STATUSES.DISCONNECTED, { reason: String(reason || 'UNKNOWN') });
       }
     });
+  }
+
+  async #forwardMessage(msg) {
+    if (!this.onMessage || this.closing) return;
+    const chatId = msg.fromMe ? msg.to : msg.from;
+    // WhatsApp sometimes hides the number behind a private id (@lid). Ask for
+    // the real number so the same customer always gets the same record.
+    let resolvedWaId = null;
+    if (typeof chatId === 'string' && chatId.endsWith('@lid')) {
+      try {
+        const [found] = await this.client.getContactLidAndPhone([chatId]);
+        resolvedWaId = found?.pn || null;
+      } catch (err) {
+        this.log.debug({ err: err.message }, 'could not resolve a private WhatsApp id');
+      }
+    }
+    const { message, skip } = normalizeMessage(msg, { resolvedWaId });
+    if (skip) {
+      this.log.debug({ skip, type: msg.type }, 'message ignored');
+      return;
+    }
+    await this.onMessage(message);
+  }
+
+  async #catchUp() {
+    const since = (Date.now() - CATCH_UP.maxAgeMs) / 1000;
+    const chats = (await this.client.getChats())
+      .filter((chat) => !chat.isGroup && chat.unreadCount > 0)
+      .slice(0, CATCH_UP.maxChats);
+    let count = 0;
+    for (const chat of chats) {
+      if (this.closing) return;
+      const messages = await chat.fetchMessages({ limit: CATCH_UP.messagesPerChat });
+      for (const msg of messages) {
+        if (msg.timestamp < since) continue;
+        await this.#forwardMessage(msg);
+        count += 1;
+      }
+    }
+    if (count) this.log.info({ chats: chats.length, messages: count }, 'caught up on messages received while offline');
   }
 
   async start() {

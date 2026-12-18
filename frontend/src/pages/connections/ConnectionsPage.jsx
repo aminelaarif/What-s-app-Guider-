@@ -1,7 +1,7 @@
 // WhatsApp Connections: connect a number by QR code, see its live status, disconnect.
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Plug, ShieldAlert, Smartphone } from 'lucide-react';
+import { FlaskConical, Plug, ShieldAlert, Smartphone } from 'lucide-react';
 import { PageHeader } from '../../components/ui/PageHeader.jsx';
 import { Card, CardBody } from '../../components/ui/Card.jsx';
 import { Button } from '../../components/ui/Button.jsx';
@@ -11,7 +11,7 @@ import { Spinner } from '../../components/ui/Spinner.jsx';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog.jsx';
 import { useCurrentBusiness } from '../../features/businesses/useBusinesses.js';
 import {
-  useConnect, useCreateAndConnect, useLogoutWhatsApp, useRefreshQr, useWhatsAppAccounts,
+  useConnect, useCreateAndConnect, useLogoutWhatsApp, useRefreshQr, useSimulateMessage, useWhatsAppAccounts,
 } from '../../features/whatsapp/useWhatsApp.js';
 import { errorMessage } from '../../lib/errors.js';
 import { ConnectionStatusBadge } from './ConnectionStatusBadge.jsx';
@@ -143,6 +143,9 @@ function AccountCard({ account, businessId, canManage }) {
           <Detail label={t('connections.connectedSince')} value={status === 'CONNECTED' ? formatDateTime(account.lastConnectedAt, i18n.language) : null} />
           <Detail label={t('connections.lastActivity')} value={formatDateTime(account.lastDisconnectedAt ?? account.lastConnectedAt, i18n.language)} />
         </dl>
+        {status === 'CONNECTED' && account.isTestMode && canManage && (
+          <TestMessages businessId={businessId} accountId={account.id} />
+        )}
       </CardBody>
 
       <ConfirmDialog
@@ -185,6 +188,29 @@ function RiskNotice() {
         <p className="font-medium text-amber-900">{t('connections.riskTitle')}</p>
         <p className="mt-0.5 text-amber-800">{t('connections.riskText')}</p>
       </div>
+    </div>
+  );
+}
+
+// Test mode (WA_PROVIDER=fake): send yourself pretend customer messages.
+function TestMessages({ businessId, accountId }) {
+  const { t } = useTranslation();
+  const simulate = useSimulateMessage(businessId);
+  const [count, setCount] = useState(0);
+  return (
+    <div className="flex flex-col gap-3 rounded-md border border-amber-200 bg-amber-50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+      <p className="flex items-center gap-1.5 text-sm text-amber-800">
+        <FlaskConical className="size-4 shrink-0" aria-hidden />
+        {simulate.isSuccess ? t('connections.messageSimulated') : t('connections.testModeConnected')}
+      </p>
+      <Button
+        size="sm"
+        variant="secondary"
+        loading={simulate.isPending}
+        onClick={() => simulate.mutate({ accountId, index: count }, { onSuccess: () => setCount((n) => n + 1) })}
+      >
+        {t('connections.simulateMessage')}
+      </Button>
     </div>
   );
 }

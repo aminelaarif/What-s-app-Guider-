@@ -226,6 +226,22 @@
       "START_FAILED": "تعذّر تشغيل واتساب",
       "PHONE_IN_USE": "الرقم مستخدم من نشاط تجاري آخر"
     },
-    "attempt": "المحاولة {{attempt}}"
+    "attempt": "المحاولة {{attempt}}",
+    "simulateMessage": "محاكاة رسالة واردة",
+    "testModeConnected": "وضع الاختبار: هذا الرقم وهمي. يمكنك إرسال رسائل عملاء تجريبية لنفسك.",
+    "messageSimulated": "تم إرسال الرسالة. راجع صفحة النظرة العامة."
+  },
+  "overview": {
+    "subtitle": "نشاطك على واتساب في لمحة. تتحدث هذه الأرقام مباشرة.",
+    "customers": "العملاء",
+    "customersHint": "الأشخاص الذين راسلوك",
+    "openConversations": "المحادثات المفتوحة",
+    "openConversationsHint": "لم تُحل بعد",
+    "unreadMessages": "الرسائل غير المقروءة",
+    "unreadMessagesHint": "بانتظار من يقرؤها",
+    "connectTitle": "اربط واتساب لتبدأ في استقبال الرسائل",
+    "connectDescription": "ستُحفظ الرسائل المرسلة إلى رقم نشاطك التجاري هنا تلقائيًا.",
+    "connectCta": "ربط واتساب",
+    "inboxSoon": "صندوق الوارد الكامل، مع الرد من لوحة التحكم، يأتي في M6."
   }
 }

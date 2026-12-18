@@ -13,6 +13,7 @@ import { onShutdown } from './lib/shutdown.js';
 import { createApps } from './app.js';
 import { createBroker } from './modules/realtime/broker.js';
 import { startEventsConsumer } from './modules/whatsapp/events.consumer.js';
+import { startInboundConsumer } from './modules/messaging/inbound.consumer.js';
 import { QUEUES, createQueue } from './lib/queues.js';
 import { startCleanupJob } from './jobs/cleanup.js';
 
@@ -33,6 +34,7 @@ if (!isProduction) {
 const broker = await createBroker({ redis, logger });
 const commandsQueue = createQueue(QUEUES.commands);
 const eventsConsumer = startEventsConsumer({ broker, commandsQueue, logger });
+const inboundConsumer = startInboundConsumer({ broker, logger });
 const stopCleanup = startCleanupJob(logger);
 
 const { publicApp, internalApp } = createApps({ redis, logger, broker, commandsQueue });
@@ -52,6 +54,7 @@ onShutdown(logger, async () => {
     new Promise((resolve) => internalServer.close(resolve)),
   ]);
   await eventsConsumer.close();
+  await inboundConsumer.close();
   await commandsQueue.close();
   await Promise.allSettled([db.destroy(), redis.quit()]);
 });

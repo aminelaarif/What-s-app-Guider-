@@ -12,6 +12,7 @@ import * as controller from './businesses.controller.js';
 import { createBusinessBody, updateBusinessBody } from './businesses.schemas.js';
 import { whatsappRouter } from '../whatsapp/whatsapp.routes.js';
 import { streamHandler } from '../realtime/stream.controller.js';
+import { getOverview } from './overview.controller.js';
 
 export function businessesRouter({ limiters, whatsapp, broker }) {
   const router = Router();
@@ -29,6 +30,7 @@ export function businessesRouter({ limiters, whatsapp, broker }) {
     controller.update,
   );
 
+  router.get('/:businessId/overview', requireMembership, getOverview);
   router.get('/:businessId/stream', requireMembership, streamHandler(broker));
   router.use('/:businessId/whatsapp', requireMembership, whatsappRouter({ whatsapp }));
 

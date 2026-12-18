@@ -146,5 +146,18 @@
       "LOGGED_OUT_BY_USER": "تقصّت من لوحة التحكم"
     },
     "attempt": "المحاولة {{attempt}}"
+  },
+  "overview": {
+    "subtitle": "النشاط متاعك في واتساب بلمحة. الأرقام هاذي تتبدل وحدها.",
+    "customers": "الكليونات",
+    "customersHint": "الناس اللي بعثولك",
+    "openConversations": "المحادثات المفتوحة",
+    "openConversationsHint": "مازالت ما تكملتش",
+    "unreadMessages": "الميساجات اللي ما تقراوش",
+    "unreadMessagesHint": "تستنى شكون يقراها",
+    "connectTitle": "اربط واتساب باش تبدا تستقبل الميساجات",
+    "connectDescription": "الميساجات اللي توصل لنومرو الخدمة متاعك تتسجل هوني وحدها.",
+    "connectCta": "اربط واتساب",
+    "inboxSoon": "صندوق الميساجات الكامل، مع الرد من الداشبورد، يجي في M6."
   }
 }

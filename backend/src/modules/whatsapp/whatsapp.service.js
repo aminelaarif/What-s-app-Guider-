@@ -67,6 +67,11 @@ export function createWhatsAppService({ commandsQueue, redis }) {
       await getAccount(businessId, accountId);
       await send('simulate_scan', accountId);
     },
+
+    async simulateMessage(businessId, accountId, { from, body, profileName }) {
+      await getAccount(businessId, accountId);
+      await send('simulate_message', accountId, { message: { from: from.replace(/^\+/, ''), body, profileName } });
+    },
   };
 }
 

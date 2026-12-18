@@ -2,14 +2,16 @@
 //
 //   wa-commands  (BullMQ queue, API → gateway)  start / logout / refresh QR ...
 //   wa-events    (BullMQ queue, gateway → API)  connection status changes, QR codes
+//   wa-inbound   (BullMQ queue, gateway → API)  messages received or typed on the phone (M5)
 //   rt:events    (Redis pub/sub, API → every API process) live updates for open dashboards
 //
 // Queues are durable (a job waits if nobody is listening); pub/sub is fire-and-forget,
 // which is right for live UI updates.
+import { createHash } from 'node:crypto';
 import { Queue } from 'bullmq';
 import { env } from '../config/env.js';
 
-export const QUEUES = { commands: 'wa-commands', events: 'wa-events' };
+export const QUEUES = { commands: 'wa-commands', events: 'wa-events', inbound: 'wa-inbound' };
 export const CHANNELS = { realtime: 'rt:events' };
 export const qrKey = (accountId) => `wa:qr:${accountId}`;
 export const lockKey = (accountId) => `wa:lock:${accountId}`;
@@ -35,4 +37,22 @@ export const defaultJobOptions = {
 
 export function createQueue(name) {
   return new Queue(name, { connection: bullConnection(), defaultJobOptions });
+}
+
+// Messages get their own queue, so a burst of messages never delays connection
+// updates, and their own retry policy: 5 tries with growing delays, and failed
+// jobs are kept for a week so they can be inspected and retried.
+const inboundJobOptions = {
+  attempts: 5,
+  backoff: { type: 'exponential', delay: 2000 },
+  removeOnComplete: { age: 3600, count: 5000 },
+  removeOnFail: { age: 7 * 24 * 3600 },
+};
+
+// The job id is derived from the message id: if the same message is queued
+// twice while the first job is still known, BullMQ keeps only one. (The real
+// guarantee is the unique index in the database; this just saves work.)
+export function queueInboundMessage(queue, message) {
+  const jobId = createHash('sha256').update(`${message.accountId}|${message.providerMessageId}`).digest('hex');
+  return queue.add('message', message, { ...inboundJobOptions, jobId });
 }
