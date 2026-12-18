@@ -1,0 +1,42 @@
+// Validates environment variables once, at startup.
+// If anything is missing or invalid the process exits immediately with a clear
+// message, instead of failing later in a confusing way (e.g. on the first request).
+import { z } from 'zod';
+
+const secret = (name) =>
+  z
+    .string({ error: `${name} is required` })
+    .min(32, `${name} must be at least 32 characters (generate one with: openssl rand -hex 32)`)
+    .refine((v) => !v.startsWith('change-me'), `${name} still has the placeholder value from .env.example`);
+
+const schema = z.object({
+  NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
+  LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
+
+  DATABASE_URL: z.url({ error: 'DATABASE_URL must be a valid postgres:// URL' }),
+  REDIS_URL: z.url({ error: 'REDIS_URL must be a valid redis:// URL' }),
+
+  API_PORT: z.coerce.number().int().positive().default(3000),
+  INTERNAL_PORT: z.coerce.number().int().positive().default(3001),
+  GATEWAY_PORT: z.coerce.number().int().positive().default(3002),
+
+  N8N_BASE_URL: z.url().default('http://n8n:5678'),
+  N8N_WEBHOOK_SECRET: secret('N8N_WEBHOOK_SECRET'),
+  N8N_INTERNAL_API_KEY: secret('N8N_INTERNAL_API_KEY'),
+  CONTEXT_TOKEN_SECRET: secret('CONTEXT_TOKEN_SECRET'),
+});
+
+const parsed = schema.safeParse(process.env);
+
+if (!parsed.success) {
+  // The logger isn't created yet (it depends on this config), so use console here.
+  console.error('\n❌ Invalid environment configuration:\n');
+  for (const issue of parsed.error.issues) {
+    console.error(`   • ${issue.path.join('.') || '(root)'}: ${issue.message}`);
+  }
+  console.error('\nCheck your .env file (see .env.example).\n');
+  process.exit(1);
+}
+
+export const env = Object.freeze(parsed.data);
+export const isProduction = env.NODE_ENV === 'production';

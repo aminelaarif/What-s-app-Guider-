@@ -1,0 +1,9 @@
+# Optional: copy to docker-compose.override.yml to reach PostgreSQL and Redis
+# from tools on your machine (psql, TablePlus, RedisInsight). Never use this in production.
+services:
+  postgres:
+    ports:
+      - "127.0.0.1:5432:5432"
+  redis:
+    ports:
+      - "127.0.0.1:6379:6379"

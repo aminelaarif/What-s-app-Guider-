@@ -1,0 +1,19 @@
+# Dependencies and builds
+node_modules/
+dist/
+build/
+
+# Secrets: never commit real environment files
+.env
+.env.*
+!.env.example
+
+# WhatsApp session data (must never be committed)
+.wwebjs_auth/
+.wwebjs_cache/
+wa_auth/
+
+# Logs and OS files
+*.log
+.DS_Store
+docker-compose.override.yml

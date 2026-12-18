@@ -1,0 +1,148 @@
+# WhatsApp Business Automation Platform: local development stack.
+# Start everything:   docker compose up --build
+# See docs/milestones/M0-infrastructure-skeleton.md for the test steps.
+
+name: wa-platform
+
+x-backend-env: &backend-env
+  NODE_ENV: ${NODE_ENV:-development}
+  LOG_LEVEL: ${LOG_LEVEL:-debug}
+  DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+  REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
+  API_PORT: ${API_PORT:-3000}
+  INTERNAL_PORT: ${INTERNAL_PORT:-3001}
+  GATEWAY_PORT: ${GATEWAY_PORT:-3002}
+  N8N_WEBHOOK_SECRET: ${N8N_WEBHOOK_SECRET}
+  N8N_INTERNAL_API_KEY: ${N8N_INTERNAL_API_KEY}
+  CONTEXT_TOKEN_SECRET: ${CONTEXT_TOKEN_SECRET}
+  N8N_BASE_URL: http://n8n:5678
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    # No ports published: only containers on this network can reach the database.
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD}", "--appendonly", "yes"]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$${REDIS_PASSWORD}\" --no-auth-warning ping | grep PONG"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+
+  n8n:
+    image: n8nio/n8n:latest
+    restart: unless-stopped
+    environment:
+      N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY}
+      GENERIC_TIMEZONE: ${GENERIC_TIMEZONE:-Africa/Tunis}
+      TZ: ${GENERIC_TIMEZONE:-Africa/Tunis}
+      N8N_HOST: localhost
+      N8N_PORT: 5678
+      # Listen on IPv4. The default (::) fails on machines/Docker setups without IPv6.
+      N8N_LISTEN_ADDRESS: 0.0.0.0
+      N8N_PROTOCOL: http
+      # Plain http on localhost in development. Set to true behind HTTPS in production.
+      N8N_SECURE_COOKIE: "false"
+      N8N_DIAGNOSTICS_ENABLED: "false"
+      # Workflows read the backend URL and shared secret from $env (used from M7).
+      N8N_BLOCK_ENV_ACCESS_IN_NODE: "false"
+      BACKEND_INTERNAL_URL: http://api:${INTERNAL_PORT:-3001}
+      N8N_WEBHOOK_SECRET: ${N8N_WEBHOOK_SECRET}
+      N8N_INTERNAL_API_KEY: ${N8N_INTERNAL_API_KEY}
+      # Executions contain customer messages: don't keep them forever.
+      EXECUTIONS_DATA_PRUNE: "true"
+      EXECUTIONS_DATA_MAX_AGE: 168
+    volumes:
+      - n8n_data:/home/node/.n8n
+    ports:
+      # Bound to 127.0.0.1 so the editor is only reachable from this machine.
+      - "127.0.0.1:5678:5678"
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"fetch('http://127.0.0.1:5678/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+  api:
+    build: ./backend
+    command: ["npm", "run", "dev:api"]
+    restart: unless-stopped
+    environment: *backend-env
+    volumes:
+      # Live reload in development: your edits in ./backend/src restart the process.
+      - ./backend/src:/app/src
+      - ./backend/migrations:/app/migrations
+    ports:
+      - "${API_PORT:-3000}:${API_PORT:-3000}"
+      # INTERNAL_PORT is deliberately NOT published. Only n8n (same network) can reach it.
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"fetch('http://127.0.0.1:' + process.env.API_PORT + '/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
+
+  wa-gateway:
+    build: ./backend
+    command: ["npm", "run", "dev:gateway"]
+    restart: unless-stopped
+    environment: *backend-env
+    volumes:
+      - ./backend/src:/app/src
+      # WhatsApp session files (LocalAuth) will live here from M3. Only this service mounts it.
+      - wa_auth:/data/wwebjs-auth
+    depends_on:
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"fetch('http://127.0.0.1:' + process.env.GATEWAY_PORT + '/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
+
+  frontend:
+    build: ./frontend
+    command: ["npm", "run", "dev"]
+    restart: unless-stopped
+    environment:
+      # Vite forwards /api/* to the backend, so the browser talks to one origin only.
+      VITE_API_PROXY_TARGET: http://api:${API_PORT:-3000}
+    volumes:
+      - ./frontend/src:/app/src
+      - ./frontend/index.html:/app/index.html
+    ports:
+      - "5173:5173"
+    depends_on:
+      - api
+
+volumes:
+  pg_data:
+  redis_data:
+  n8n_data:
+  wa_auth:

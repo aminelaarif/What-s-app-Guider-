@@ -1,6 +1,6 @@
 # M0: Repo & infrastructure skeleton
 
-**Status:** proposed, waiting for approval. No code has been written for it yet.
+**Status:** done (approved 2026-12-18). All test steps below were run against the full Docker stack.
 
 ## Goal
 
@@ -62,7 +62,7 @@ One command, `docker compose up`, starts every service the platform needs: Postg
 
 ## How you'll test it
 
-1. `cp .env.example .env` and fill in the values (I'll include a one-line command that generates random secrets).
+1. `cp .env.example .env` and fill in the values. The README's Quick start has a command that generates random secrets.
 2. `docker compose up --build`
 3. `docker compose ps` shows every service as `healthy`.
 4. `curl http://localhost:3000/health` returns `{"status":"ok","db":"ok","redis":"ok"}`.

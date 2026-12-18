@@ -2,7 +2,7 @@
 
 A multi-tenant SaaS that lets service businesses (padel clubs, restaurants, gyms, salons, hotels, real-estate agencies…) automate WhatsApp customer communication: welcome messages, menus, FAQs, keyword replies, working hours, away messages and human handoff, all managed from a web dashboard.
 
-> **Status: architecture phase.** No implementation code yet. The documents below describe the proposed design and are waiting for approval before Milestone M0 starts.
+> **Status: M0 (infrastructure skeleton) done.** Architecture approved. Next milestone: M1 (database, authentication, businesses).
 
 ## Stack
 
@@ -15,6 +15,30 @@ A multi-tenant SaaS that lets service businesses (padel clubs, restaurants, gyms
 | WhatsApp | `whatsapp-web.js` (QR auth, LocalAuth), behind a provider layer so it can be swapped for the official Cloud API |
 | Automation | n8n (webhooks + HTTP to backend) |
 | Infra | Docker + Docker Compose |
+
+## Quick start (development)
+
+Requirements: Docker Desktop (or Docker Engine + Compose v2).
+
+```bash
+cp .env.example .env
+# Replace every "change-me" value. This fills the secrets with random values:
+for k in N8N_WEBHOOK_SECRET N8N_INTERNAL_API_KEY CONTEXT_TOKEN_SECRET N8N_ENCRYPTION_KEY; do
+  sed -i.bak "s|^$k=.*|$k=$(openssl rand -hex 32)|" .env
+done
+sed -i.bak "s|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=$(openssl rand -hex 16)|; s|^REDIS_PASSWORD=.*|REDIS_PASSWORD=$(openssl rand -hex 16)|" .env
+rm .env.bak
+
+docker compose up --build
+```
+
+| What | Where |
+|---|---|
+| Status page (React) | http://localhost:5173 |
+| API health | http://localhost:3000/health |
+| n8n editor | http://localhost:5678 |
+
+The full test steps for the current milestone are in [docs/milestones](docs/milestones/).
 
 ## Architecture documents
 
