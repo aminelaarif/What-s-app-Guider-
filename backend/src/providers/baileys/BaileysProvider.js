@@ -259,9 +259,11 @@ class BaileysClient {
       }
     }
 
-    const { message, skip } = normalizeBaileysMessage(msg, { resolvedWaId });
+    const { message, skip, kind } = normalizeBaileysMessage(msg, { resolvedWaId });
     if (skip) {
-      this.log.debug({ skip }, 'message ignored');
+      // kind says what it was (e.g. protocolMessage:5, reactionMessage, stub:2),
+      // so a real message wrongly ignored can be spotted in the logs.
+      this.log.debug({ skip, kind, fromMe: Boolean(msg?.key?.fromMe), upsert: type, id }, 'message ignored');
       return;
     }
     if (message.media) message.media = await this.#downloadMedia(msg, message.media);

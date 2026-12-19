@@ -152,9 +152,12 @@ export function normalizeBaileysMessage(msg, { resolvedWaId = null } = {}) {
   // No content at all: a system notice (someone changed number, a message we
   // couldn't decrypt...).
   const content = unwrap(msg.message);
-  if (!content) return { skip: 'system' };
+  if (!content) return { skip: 'system', kind: msg.messageStubType != null ? `stub:${msg.messageStubType}` : 'empty' };
   const field = contentField(content);
-  if (!field || IGNORED_FIELDS.has(field)) return { skip: 'system' };
+  if (!field || IGNORED_FIELDS.has(field)) {
+    const protocolType = content.protocolMessage?.type;
+    return { skip: 'system', kind: protocolType != null ? `protocolMessage:${protocolType}` : (field ?? 'empty') };
+  }
 
   const type = TYPE_MAP[field] ?? 'unsupported';
   const inner = content[field] ?? {};
