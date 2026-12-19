@@ -16,6 +16,7 @@ export function useConversationList(businessId, filters) {
     queryKey: listKey(businessId, filters),
     queryFn: ({ pageParam }) => {
       const params = new URLSearchParams({ status: filters.status, limit: '30' });
+      if (filters.accountId) params.set('accountId', filters.accountId);
       if (filters.unread) params.set('unread', 'true');
       if (filters.q) params.set('q', filters.q);
       if (pageParam) params.set('cursor', pageParam);

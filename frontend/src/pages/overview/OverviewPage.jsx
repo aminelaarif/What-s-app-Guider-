@@ -10,6 +10,7 @@ import { Button } from '../../components/ui/Button.jsx';
 import { Spinner } from '../../components/ui/Spinner.jsx';
 import { useOverview } from '../../features/overview/useOverview.js';
 import { useWhatsAppAccounts } from '../../features/whatsapp/useWhatsApp.js';
+import { useSelectedNumber } from '../../features/whatsapp/useSelectedNumber.js';
 import { errorMessage } from '../../lib/errors.js';
 
 function Stat({ icon: Icon, label, hint, value, highlight }) {
@@ -36,14 +37,20 @@ export function OverviewPage() {
   const { t } = useTranslation();
   const { businessId } = useParams();
   const navigate = useNavigate();
-  const overview = useOverview(businessId);
+  const [accountId] = useSelectedNumber(businessId);
+  const overview = useOverview(businessId, { accountId });
   const accounts = useWhatsAppAccounts(businessId);
   const data = overview.data;
-  const connected = accounts.data?.some((a) => a.status === 'CONNECTED');
+  const number = accounts.data?.find((a) => a.id === accountId);
+  const connected = number ? number.status === 'CONNECTED' : accounts.data?.some((a) => a.status === 'CONNECTED');
+  const several = (accounts.data?.length ?? 0) > 1;
 
   return (
     <>
-      <PageHeader title={t('nav.overview')} description={t('overview.subtitle')} />
+      <PageHeader
+        title={t('nav.overview')}
+        description={several ? (number ? t('overview.forNumber', { label: number.label }) : t('overview.allNumbers')) : t('overview.subtitle')}
+      />
       {overview.error && <Alert tone="error">{errorMessage(t, overview.error)}</Alert>}
 
       {accounts.data && !connected && (

@@ -44,6 +44,7 @@ export function createInboundService({ broker, logger, deliveryQueue = null }) {
         result = await transaction(async (trx) => {
           const customer = await customersRepo.upsertFromMessage(
             businessId,
+            account.id,
             { ...m.customer, at: m.timestamp, inbound },
             { trx },
           );

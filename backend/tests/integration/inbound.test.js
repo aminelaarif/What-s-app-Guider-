@@ -270,3 +270,40 @@ describe('overview numbers', () => {
     assert.equal(msg.body, 'Bonjour');
   });
 });
+
+describe('several WhatsApp numbers', () => {
+  it('each number has its own customers, conversations and overview numbers', async () => {
+    const owner = await registerUser(t.app);
+    const create = async (label) =>
+      (await owner.agent.post(`${base(owner)}/accounts`).set('X-CSRF-Token', owner.csrf).send({ label })).body.account.id;
+    const main = await create('Main');
+    const shop = await create('Shop');
+
+    // The same person writes to both numbers, and someone else only to Shop.
+    assert.equal((await service.storeIncoming(gatewayMessage(main, { body: 'Hello main' }))).status, 'stored');
+    assert.equal((await service.storeIncoming(gatewayMessage(shop, { body: 'Hello shop' }))).status, 'stored');
+    await service.storeIncoming(gatewayMessage(shop, {
+      customer: { waId: '21622987654@c.us', phone: '+21622987654', profileName: 'Lina' },
+    }));
+
+    const customers = await t.prisma.customers.findMany({ where: { business_id: owner.businessId } });
+    assert.equal(customers.length, 3, 'Sami is a customer of each number');
+    const sami = customers.filter((c) => c.wa_id === '21655123456@c.us');
+    assert.deepEqual(sami.map((c) => c.whatsapp_account_id).sort(), [main, shop].sort());
+    const convs = await conversations(owner.businessId);
+    assert.ok(convs.every((c) => customers.find((cu) => cu.id === c.customer_id).whatsapp_account_id === c.whatsapp_account_id));
+
+    const inbox = (accountId) => owner.agent.get(`/api/v1/businesses/${owner.businessId}/conversations${accountId ? `?accountId=${accountId}` : ''}`);
+    assert.equal((await inbox()).body.items.length, 3);
+    const mainInbox = (await inbox(main)).body.items;
+    assert.deepEqual(mainInbox.map((c) => c.lastMessagePreview), ['Hello main']);
+    assert.equal((await inbox(shop)).body.items.length, 2);
+
+    const overview = async (accountId) =>
+      (await owner.agent.get(`/api/v1/businesses/${owner.businessId}/overview${accountId ? `?accountId=${accountId}` : ''}`)).body;
+    assert.deepEqual(await overview(), { customers: 3, openConversations: 3, unreadMessages: 3 });
+    assert.deepEqual(await overview(main), { customers: 1, openConversations: 1, unreadMessages: 1 });
+    assert.deepEqual(await overview(shop), { customers: 2, openConversations: 2, unreadMessages: 2 });
+    assert.equal((await owner.agent.get(`/api/v1/businesses/${owner.businessId}/overview?accountId=nope`)).status, 422);
+  });
+});

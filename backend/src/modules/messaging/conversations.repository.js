@@ -61,11 +61,13 @@ export async function recordMessage(businessId, conversationId, { direction, at,
   return rows[0];
 }
 
-export async function overviewCounts(businessId) {
+// For the whole business, or only one number (accountId).
+export async function overviewCounts(businessId, { accountId } = {}) {
+  const forNumber = accountId ? Prisma.sql`AND whatsapp_account_id = CAST(${accountId} AS uuid)` : Prisma.empty;
   const [row] = await prisma.$queryRaw`
     SELECT count(*)::int AS open, coalesce(sum(unread_count), 0)::int AS unread
     FROM conversations
-    WHERE business_id = CAST(${businessId} AS uuid) AND status <> 'resolved'`;
+    WHERE business_id = CAST(${businessId} AS uuid) AND status <> 'resolved' ${forNumber}`;
   return { openConversations: row.open, unreadMessages: row.unread };
 }
 
@@ -94,8 +96,9 @@ export async function findWithCustomer(businessId, conversationId, { trx } = {})
 const escapeLike = (text) => text.replace(/[\\%_]/g, (ch) => `\\${ch}`);
 
 // The inbox: newest activity first. `before` is a decoded cursor.
-export function listInbox(businessId, { status, unread, q, before, limit }) {
+export function listInbox(businessId, { accountId, status, unread, q, before, limit }) {
   const where = [Prisma.sql`c.business_id = CAST(${businessId} AS uuid)`, Prisma.sql`c.last_message_at IS NOT NULL`];
+  if (accountId) where.push(Prisma.sql`c.whatsapp_account_id = CAST(${accountId} AS uuid)`);
   if (status && status !== 'all') where.push(Prisma.sql`c.status = ${status}`);
   if (unread) where.push(Prisma.sql`c.unread_count > 0`);
   if (q) {

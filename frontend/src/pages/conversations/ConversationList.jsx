@@ -11,6 +11,7 @@ import { errorMessage } from '../../lib/errors.js';
 import { useNow } from '../../lib/relativeTime.js';
 import { customerName, initials, numberLabel, previewText, shortTime } from './format.js';
 import { useWhatsAppAccounts } from '../../features/whatsapp/useWhatsApp.js';
+import { useSelectedNumber } from '../../features/whatsapp/useSelectedNumber.js';
 
 const TABS = ['open', 'pending', 'resolved', 'all'];
 
@@ -38,7 +39,8 @@ export function ConversationList({ businessId, selectedId }) {
   const [unread, setUnread] = useState(false);
   const [search, setSearch] = useState('');
   const q = useDebounced(search.trim(), 300);
-  const list = useConversationList(businessId, { status, unread, q });
+  const [accountId] = useSelectedNumber(businessId);
+  const list = useConversationList(businessId, { accountId, status, unread, q });
   const items = list.data?.pages.flatMap((p) => p.items) ?? [];
   const { data: accounts } = useWhatsAppAccounts(businessId);
 
@@ -118,7 +120,7 @@ export function ConversationList({ businessId, selectedId }) {
                       )}
                     </div>
                     <ConversationTags
-                      number={numberLabel(accounts, c.whatsappAccountId, t)}
+                      number={accountId ? null : numberLabel(accounts, c.whatsappAccountId, t)}
                       status={status === 'all' && c.status !== 'open' ? t(`inbox.status.${c.status}`) : null}
                     />
                   </div>

@@ -12,6 +12,8 @@ export const messageParams = conversationParams.extend({
 const cursor = z.string().max(200).optional();
 
 export const listQuery = z.object({
+  // Only one WhatsApp number's conversations (left out: all numbers).
+  accountId: z.uuid({ error: 'Invalid account id' }).optional(),
   status: z.enum(['open', 'pending', 'resolved', 'all']).default('open'),
   unread: z.enum(['true', 'false']).optional().transform((v) => v === 'true'),
   q: z.string().trim().max(100).optional().transform((v) => v || undefined),
@@ -34,3 +36,7 @@ export const sendMessageBody = z.object({
 
 // Header: a unique value per message, chosen by the client (a UUID is ideal).
 export const idempotencyKey = z.string().regex(/^[A-Za-z0-9_-]{8,128}$/, 'Invalid Idempotency-Key header');
+
+export const overviewQuery = z.object({
+  accountId: z.uuid({ error: 'Invalid account id' }).optional(),
+});
