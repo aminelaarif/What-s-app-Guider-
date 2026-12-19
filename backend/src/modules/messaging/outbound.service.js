@@ -25,7 +25,9 @@ export function createOutboundService({ outboundQueue, broker }) {
     // Returns { message, created }. created = false when the idempotency key was already used.
     // senderType 'automation' (n8n, M7) also needs automationSource and webhookEventId,
     // and is refused once a person has taken over the conversation.
-    async sendText(businessId, conversationId, { body, senderType, senderMemberId = null, automationSource = null, webhookEventId = null, idempotencyKey = null }) {
+    // claimWelcome (M8): marks the customer as welcomed in the same transaction,
+    // and refuses with 409 ALREADY_WELCOMED if they already were.
+    async sendText(businessId, conversationId, { body, senderType, senderMemberId = null, automationSource = null, webhookEventId = null, idempotencyKey = null, claimWelcome = false }) {
       if (idempotencyKey) {
         const existing = await messagesRepo.findByIdempotencyKey(businessId, idempotencyKey);
         if (existing) {
@@ -40,7 +42,14 @@ export function createOutboundService({ outboundQueue, broker }) {
       }
       await connectedAccount(businessId, conversation.whatsapp_account_id);
 
-      const message = await transaction(async (trx) => {
+      const sendInTransaction = () => transaction(async (trx) => {
+        if (claimWelcome) {
+          const claimed = await trx.customers.updateMany({
+            where: { business_id: businessId, id: conversation.customer_id, welcomed_at: null },
+            data: { welcomed_at: new Date() },
+          });
+          if (!claimed.count) throw errors.conflict('ALREADY_WELCOMED', 'This customer has already received the welcome message.');
+        }
         const inserted = await messagesRepo.insertOutbound(
           businessId,
           { conversationId, accountId: conversation.whatsapp_account_id, senderType, senderMemberId, automationSource, webhookEventId, body, idempotencyKey },
@@ -55,6 +64,17 @@ export function createOutboundService({ outboundQueue, broker }) {
         );
         return inserted;
       });
+      let message;
+      try {
+        message = await sendInTransaction();
+      } catch (err) {
+        // The same key may have just won the welcome: then it's a duplicate, not a conflict.
+        const winner = err.code === 'ALREADY_WELCOMED' && idempotencyKey
+          ? await messagesRepo.findByIdempotencyKey(businessId, idempotencyKey)
+          : null;
+        if (!winner) throw err;
+        message = null;
+      }
       if (!message) {
         const winner = await messagesRepo.findByIdempotencyKey(businessId, idempotencyKey);
         return { message: await messagesRepo.findById(businessId, winner.id), created: false };

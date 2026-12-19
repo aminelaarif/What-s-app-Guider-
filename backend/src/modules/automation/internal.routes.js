@@ -4,9 +4,25 @@ import { Router } from 'express';
 import { AppError, errors } from '../../lib/errors.js';
 import { validate } from '../../middleware/validate.js';
 import { requireContextToken, requireInternalKey } from './internal.auth.js';
-import { ackBody, errorBody, internalIdempotencyKey, sendBody, workflowErrorBody } from './internal.schemas.js';
+import {
+  ackBody, customerLanguageBody, errorBody, internalIdempotencyKey, sendBody, welcomeQuery, workflowErrorBody,
+} from './internal.schemas.js';
 import { loadContext } from './events.service.js';
 import * as eventsRepo from './webhookEvents.repository.js';
+import { botText } from './botTexts.js';
+import { prisma } from '../../lib/db.js';
+import * as welcomeRepo from '../welcome/welcome.repository.js';
+import { fillPlaceholders, pickTemplate } from '../welcome/welcome.service.js';
+
+// The customer of the token's conversation (the token decides, never the body).
+async function tokenCustomer(ctx) {
+  const conversation = await prisma.conversations.findFirst({
+    where: { business_id: ctx.businessId, id: ctx.conversationId },
+    select: { customer_id: true },
+  });
+  if (!conversation) throw errors.notFound('Conversation');
+  return prisma.customers.findFirst({ where: { business_id: ctx.businessId, id: conversation.customer_id } });
+}
 
 export function internalRouter({ outbound, limiters, logger }) {
   const router = Router();
@@ -30,6 +46,48 @@ export function internalRouter({ outbound, limiters, logger }) {
     res.json({ event_id: req.ctx.eventId, ...context });
   });
 
+  // M8: the welcome text to send, in `language` if the business wrote one,
+  // otherwise in its default language (see welcome.service.js), placeholders filled.
+  router.get('/welcome', validate({ query: welcomeQuery }), async (req, res) => {
+    const business = req.ctx.business;
+    const [customer, templates] = await Promise.all([tokenCustomer(req.ctx), welcomeRepo.listForBusiness(business.id)]);
+    const template = pickTemplate(templates, {
+      language: req.validatedQuery.language ?? customer?.language ?? business.default_language,
+      defaultLanguage: business.default_language,
+    });
+    if (!template) throw new AppError(404, 'NO_WELCOME_MESSAGE', 'This business has no welcome message switched on.');
+    res.json({
+      language: template.language,
+      text: fillPlaceholders(template.body, {
+        customerName: customer?.display_name || customer?.profile_name,
+        businessName: business.name,
+      }),
+      already_welcomed: Boolean(customer?.welcomed_at),
+    });
+  });
+
+  // M8: saves the language automatic replies use for this customer.
+  // Answers with a short confirmation in that language, for when the customer
+  // asked for it ("français") and nothing else is being sent.
+  router.post('/customer/language', validate({ body: customerLanguageBody }), async (req, res) => {
+    const business = req.ctx.business;
+    const { language, only_if_empty: onlyIfEmpty } = req.body;
+    if (!business.enabled_languages.includes(language)) {
+      throw new AppError(422, 'LANGUAGE_NOT_ENABLED', `This business doesn't use ${language}. Enabled: ${business.enabled_languages.join(', ')}.`);
+    }
+    const customer = await tokenCustomer(req.ctx);
+    if (!customer) throw errors.notFound('Customer');
+    const { count } = await prisma.customers.updateMany({
+      where: { business_id: business.id, id: customer.id, ...(onlyIfEmpty ? { language: null } : {}) },
+      data: { language, updated_at: new Date() },
+    });
+    res.json({
+      language: count ? language : customer.language,
+      saved: count > 0,
+      confirmation_text: botText('languageSaved', language),
+    });
+  });
+
   router.post(
     '/messages/send',
     limiters.automationPerConversation,
@@ -46,6 +104,9 @@ export function internalRouter({ outbound, limiters, logger }) {
           senderType: 'automation',
           automationSource: req.body.automation_source,
           webhookEventId: req.ctx.eventId,
+          // A welcome is sent at most once per customer, even if two events ask
+          // for it at the same moment (two quick first messages): 409 ALREADY_WELCOMED.
+          claimWelcome: req.body.automation_source === 'welcome',
           // Namespaced, so an n8n key can never collide with a dashboard key.
           idempotencyKey: `n8n:${parsedKey.data}`,
         });

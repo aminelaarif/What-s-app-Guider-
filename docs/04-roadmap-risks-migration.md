@@ -35,7 +35,7 @@ Each milestone is small enough to finish and understand in a few sessions. Befor
 
 | # | Milestone | Done when (test) |
 |---|---|---|
-| **M8** | **Welcome messages** (multi-language, once per customer) + **Customer Identification** workflow (language selection). | First message → welcome; second message → no welcome; language honoured |
+| **M8** ✅ | **Welcome messages** (multi-language, once per customer) + **Customer Identification** workflow (language selection). | First message → welcome; second message → no welcome; language honoured |
 | **M9** | **Working hours, holidays, away messages** + `is_open_now` calculator (timezone, split shifts, overnight) + throttle. | Unit tests for calculator across DST-free `Africa/Tunis` and a DST zone; out-of-hours message sent once per 4 h |
 | **M10** | **FAQs + keyword rules** with normalizer, priority/conflict handling, `automation/match`, `test-match` tool in dashboard, workflows 40 and 50. | Test-match shows chosen rule and reason; Arabizi + Arabic keywords both match |
 | **M11** | **Chat menus** (numbered), menu state, invalid input, back to main, workflow 60. | Walk through a 2-level menu from a phone; garbage input 3× → handoff offered |

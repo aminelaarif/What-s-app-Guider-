@@ -104,27 +104,19 @@
       }
     },
     {
-      "id": "a0000000-0000-4000-8000-000000000006",
-      "name": "Decide",
+      "parameters": {
+        "jsCode": "// Guard checks (docs/03 section 8.3): should automation answer at all?\n// The backend already skips most of these, but checking again here is cheap\n// and keeps n8n safe if someone replays an old event.\nconst e = $input.first().json.event;\nlet reason = null;\nif (e.event_type !== 'message.received') reason = 'not_a_message';\nelse if (!e.business.automation_enabled) reason = 'automation_off';\nelse if (e.conversation.handling_mode !== 'bot') reason = 'human_mode';\nelse if (e.customer.is_blocked) reason = 'blocked';\n\nreturn [{ json: { proceed: !reason, reason, event: e, event_id: e.event_id, context_token: e.context_token } }];\n"
+      },
+      "id": "a0000000-0000-4000-8000-000000000011",
+      "name": "Guard",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
         880,
         200
-      ],
-      "parameters": {
-        "jsCode": "// Which branch handles this event? M7 has only one real automation:\n// \"#ping\" gets \"pong ✅\", to prove the whole loop works. Welcome (M8),\n// opening hours (M9), FAQs (M10) and menus (M11) plug in here later.\nconst e = $input.first().json.event;\nlet branch = 'ignored';\nif (e.event_type !== 'message.received') branch = 'ignored';\nelse if (!e.business.automation_enabled) branch = 'ignored';\nelse if (e.conversation.handling_mode !== 'bot') branch = 'ignored';\nelse if (e.customer.is_blocked) branch = 'ignored';\nelse if (String(e.message.text || '').trim().toLowerCase() === '#ping') branch = 'test';\n\nreturn [{\n  json: {\n    branch,\n    event_id: e.event_id,\n    context_token: e.context_token,\n    // What the \"Send Message\" workflow needs for a reply (only used by the test branch).\n    reply: { context_token: e.context_token, event_id: e.event_id, step: 'test', text: 'pong ✅', automation_source: 'test' },\n  },\n}];\n"
-      }
+      ]
     },
     {
-      "id": "a0000000-0000-4000-8000-000000000007",
-      "name": "Is #ping?",
-      "type": "n8n-nodes-base.if",
-      "typeVersion": 2.2,
-      "position": [
-        1100,
-        200
-      ],
       "parameters": {
         "conditions": {
           "options": {
@@ -135,8 +127,8 @@
           },
           "conditions": [
             {
-              "id": "c0000000-0000-4000-8000-000000000002",
-              "leftValue": "={{ $json.branch === 'test' }}",
+              "id": "a0000000-0000-4000-9000-000000000012",
+              "leftValue": "={{ $json.proceed === true }}",
               "rightValue": "",
               "operator": {
                 "type": "boolean",
@@ -148,30 +140,135 @@
           "combinator": "and"
         },
         "options": {}
-      }
+      },
+      "id": "a0000000-0000-4000-8000-000000000012",
+      "name": "Answer?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1100,
+        200
+      ]
     },
     {
-      "id": "a0000000-0000-4000-8000-000000000008",
-      "name": "Build pong reply",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "value": "waCustomerIdn010",
+          "mode": "id"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "a0000000-0000-4000-8000-000000000013",
+      "name": "Customer Identification (10)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
       "position": [
         1320,
         100
-      ],
-      "parameters": {
-        "jsCode": "// Hands the reply to workflow 80 (Send Message), the only place that sends.\nreturn [{ json: $input.first().json.reply }];\n"
-      }
+      ]
     },
     {
-      "id": "a0000000-0000-4000-8000-000000000009",
-      "name": "Send Message (80)",
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "value": "waWelcomeMsg0020",
+          "mode": "id"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "a0000000-0000-4000-8000-000000000014",
+      "name": "Welcome Message (20)",
       "type": "n8n-nodes-base.executeWorkflow",
       "typeVersion": 1.2,
       "position": [
         1540,
         100
-      ],
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Which branch handles this event, now that 10 (language) and 20 (welcome) ran?\n//   welcome   20 sent the welcome: nothing else this time\n//   language  the message was only a language choice: confirm it\n//   test      \"#ping\" gets \"pong ✅\" (M7's end-to-end check)\n//   ignored   nothing to say yet (FAQs M10, menus M11 come here later)\nconst d = $input.first().json;\nconst e = d.event;\nconst reply = (step, text, source) => ({ context_token: e.context_token, event_id: e.event_id, step, text, automation_source: source });\n\nlet branch = 'ignored';\nlet out = null;\nif (d.welcome_handled) branch = 'welcome';\nelse if (d.language_requested && d.confirmation_text) { branch = 'language'; out = reply('language', d.confirmation_text, 'language'); }\nelse if (String(e.message.text || '').trim().toLowerCase() === '#ping') { branch = 'test'; out = reply('test', 'pong ✅', 'test'); }\n\nreturn [{ json: { branch, language: d.language, event_id: e.event_id, context_token: e.context_token, reply: out } }];\n"
+      },
+      "id": "a0000000-0000-4000-8000-000000000006",
+      "name": "Decide",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1760,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "a0000000-0000-4000-9000-000000000007",
+              "leftValue": "={{ Boolean($json.reply) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "a0000000-0000-4000-8000-000000000007",
+      "name": "Reply?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1980,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Hands the reply to workflow 80 (Send Message), the only place that sends.\nreturn [{ json: $input.first().json.reply }];\n"
+      },
+      "id": "a0000000-0000-4000-8000-000000000008",
+      "name": "Build reply",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2200,
+        0
+      ]
+    },
+    {
       "parameters": {
         "source": "database",
         "workflowId": {
@@ -190,20 +287,41 @@
         "options": {
           "waitForSubWorkflow": true
         }
-      }
+      },
+      "id": "a0000000-0000-4000-8000-000000000009",
+      "name": "Send Message (80)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        2420,
+        0
+      ]
     },
     {
+      "parameters": {
+        "jsCode": "// Tells the backend this event is finished, and which branch handled it.\nconst d = $('Decide').first().json;\nawait this.helpers.httpRequest({\n  method: 'POST',\n  url: $env.BACKEND_INTERNAL_URL + '/internal/v1/automation/ack',\n  headers: { Authorization: 'Bearer ' + $env.N8N_INTERNAL_API_KEY, 'X-Context-Token': d.context_token },\n  body: { event_id: d.event_id, result: d.branch },\n  json: true,\n  timeout: 10000,\n});\nreturn [{ json: { event_id: d.event_id, result: d.branch } }];\n"
+      },
       "id": "a0000000-0000-4000-8000-000000000010",
       "name": "Ack",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1760,
-        220
-      ],
+        2640,
+        120
+      ]
+    },
+    {
       "parameters": {
-        "jsCode": "// Tells the backend this event is finished, and which branch handled it.\nconst d = $('Decide').first().json;\nawait this.helpers.httpRequest({\n  method: 'POST',\n  url: $env.BACKEND_INTERNAL_URL + '/internal/v1/automation/ack',\n  headers: { Authorization: 'Bearer ' + $env.N8N_INTERNAL_API_KEY, 'X-Context-Token': d.context_token },\n  body: { event_id: d.event_id, result: d.branch },\n  json: true,\n  timeout: 10000,\n});\nreturn [{ json: { event_id: d.event_id, result: d.branch } }];\n"
-      }
+        "jsCode": "// The guard said no: tell the backend, so the event isn't reported as \"not processed\".\nconst d = $('Guard').first().json;\nawait this.helpers.httpRequest({\n  method: 'POST',\n  url: $env.BACKEND_INTERNAL_URL + '/internal/v1/automation/ack',\n  headers: { Authorization: 'Bearer ' + $env.N8N_INTERNAL_API_KEY, 'X-Context-Token': d.context_token },\n  body: { event_id: d.event_id, result: 'ignored' },\n  json: true,\n  timeout: 10000,\n});\nreturn [{ json: { event_id: d.event_id, result: 'ignored', reason: d.reason } }];\n"
+      },
+      "id": "a0000000-0000-4000-8000-000000000015",
+      "name": "Ack ignored",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        320
+      ]
     }
   ],
   "connections": {
@@ -251,6 +369,57 @@
       "main": [
         [
           {
+            "node": "Guard",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Guard": {
+      "main": [
+        [
+          {
+            "node": "Answer?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Answer?": {
+      "main": [
+        [
+          {
+            "node": "Customer Identification (10)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Ack ignored",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Customer Identification (10)": {
+      "main": [
+        [
+          {
+            "node": "Welcome Message (20)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Welcome Message (20)": {
+      "main": [
+        [
+          {
             "node": "Decide",
             "type": "main",
             "index": 0
@@ -262,18 +431,18 @@
       "main": [
         [
           {
-            "node": "Is #ping?",
+            "node": "Reply?",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Is #ping?": {
+    "Reply?": {
       "main": [
         [
           {
-            "node": "Build pong reply",
+            "node": "Build reply",
             "type": "main",
             "index": 0
           }
@@ -287,7 +456,7 @@
         ]
       ]
     },
-    "Build pong reply": {
+    "Build reply": {
       "main": [
         [
           {

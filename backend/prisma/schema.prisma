@@ -96,6 +96,7 @@ model businesses {
   customers          customers[]
   messages           messages[]
   webhook_events     webhook_events[]
+  welcome_messages   welcome_messages[]
   whatsapp_accounts  whatsapp_accounts[]
 }
 
@@ -145,11 +146,13 @@ model customers {
   phone_number        String?
   profile_name        String?
   display_name        String?
+  /// Language for automatic replies (M8): chosen by the customer or detected from their messages.
   language            String?
   tags                String[]          @default([])
   notes               String            @default("")
   first_contact_at    DateTime          @default(now()) @db.Timestamptz(6)
   last_contact_at     DateTime          @default(now()) @db.Timestamptz(6)
+  /// Set when the welcome message is sent (or when the business wrote first): no second welcome.
   welcomed_at         DateTime?         @db.Timestamptz(6)
   is_blocked          Boolean           @default(false)
   created_at          DateTime          @default(now()) @db.Timestamptz(6)
@@ -264,6 +267,21 @@ model webhook_events {
   @@unique([business_id, idempotency_key], map: "webhook_events_business_id_idempotency_key_unique")
   @@index([business_id, created_at(sort: Desc)], map: "webhook_events_business_idx")
   @@index([next_attempt_at], map: "webhook_events_due_idx", where: raw("(status = ANY (ARRAY['pending'::text, 'failed'::text]))"))
+}
+
+/// One welcome text per business and language (M8).
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model welcome_messages {
+  id          String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  business_id String     @db.Uuid
+  language    String
+  body        String
+  is_enabled  Boolean    @default(true)
+  created_at  DateTime   @default(now()) @db.Timestamptz(6)
+  updated_at  DateTime   @default(now()) @db.Timestamptz(6)
+  businesses  businesses @relation(fields: [business_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "welcome_messages_business_id_foreign")
+
+  @@unique([business_id, language], map: "welcome_messages_business_language_unique")
 }
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.

@@ -16,7 +16,7 @@ export const NAV_GROUPS = [
   {
     key: 'automation',
     items: [
-      { key: 'automatedReplies', path: 'automated-replies', icon: Bot, milestone: 'M8' },
+      { key: 'automatedReplies', path: 'automated-replies', icon: Bot, milestone: 'M10' },
       { key: 'welcomeMessages', path: 'welcome-messages', icon: Hand, milestone: 'M8' },
       { key: 'faqs', path: 'faqs', icon: CircleHelp, milestone: 'M10' },
       { key: 'menus', path: 'menus', icon: ListOrdered, milestone: 'M11' },
