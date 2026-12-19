@@ -140,7 +140,10 @@ services:
         # Only needed for WA_PROVIDER=wwebjs (the old Chromium-based provider).
         INSTALL_CHROMIUM: ${WA_INSTALL_CHROMIUM:-false}
     # node runs directly (not through npm) so it receives SIGTERM and shuts down cleanly.
-    command: ["node", "--watch", "src/gateway.js"]
+    # No --watch here (unlike the api): every saved file would disconnect and
+    # reconnect every WhatsApp number. After editing gateway code run:
+    #   docker compose restart wa-gateway
+    command: ["node", "src/gateway.js"]
     restart: unless-stopped
     environment:
       <<: *backend-env
@@ -151,7 +154,7 @@ services:
       WA_MAX_CLIENT_MEMORY_MB: ${WA_MAX_CLIENT_MEMORY_MB:-700}
       WA_RECONNECT_MAX_ATTEMPTS: ${WA_RECONNECT_MAX_ATTEMPTS:-6}
       WA_RECONCILE_INTERVAL_MS: ${WA_RECONCILE_INTERVAL_MS:-60000}
-    # Gives Chromium time to close cleanly so sessions are saved before the container stops.
+    # Gives the gateway time to close every number cleanly so logins are saved (see gateway.js).
     stop_grace_period: 30s
     # Chromium needs more shared memory than Docker's 64 MB default, or tabs crash.
     shm_size: 1gb
