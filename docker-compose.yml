@@ -26,6 +26,7 @@ x-backend-env: &backend-env
   MEDIA_DIR: /data/media
   MEDIA_MAX_MB: ${MEDIA_MAX_MB:-16}
   MEDIA_RETENTION_DAYS: ${MEDIA_RETENTION_DAYS:-90}
+  WA_MAX_NUMBERS_PER_BUSINESS: ${WA_MAX_NUMBERS_PER_BUSINESS:-5}
 
 services:
   postgres:

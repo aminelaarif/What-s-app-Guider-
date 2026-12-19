@@ -1,7 +1,8 @@
-// WhatsApp Connections: connect a number by QR code, see its live status, disconnect.
+// WhatsApp Connections: connect one or more numbers by QR code, see their live
+// status, rename, disconnect or remove them.
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FlaskConical, Plug, ShieldAlert, Smartphone } from 'lucide-react';
+import { ChevronDown, EllipsisVertical, FlaskConical, Pencil, Plug, Plus, ShieldAlert, Smartphone, Trash2 } from 'lucide-react';
 import { PageHeader } from '../../components/ui/PageHeader.jsx';
 import { Card, CardBody } from '../../components/ui/Card.jsx';
 import { Button } from '../../components/ui/Button.jsx';
@@ -9,9 +10,14 @@ import { Alert } from '../../components/ui/Alert.jsx';
 import { EmptyState } from '../../components/ui/EmptyState.jsx';
 import { Spinner } from '../../components/ui/Spinner.jsx';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog.jsx';
+import { Modal } from '../../components/ui/Modal.jsx';
+import { Input } from '../../components/ui/Input.jsx';
+import { FormField } from '../../components/ui/FormField.jsx';
+import { Menu, MenuItem, MenuSeparator } from '../../components/ui/Menu.jsx';
 import { useCurrentBusiness } from '../../features/businesses/useBusinesses.js';
 import {
-  useConnect, useCreateAndConnect, useLogoutWhatsApp, useRefreshQr, useSimulateMessage, useWhatsAppAccounts,
+  useConnect, useCreateAndConnect, useLogoutWhatsApp, useRefreshQr, useRemoveAccount, useRenameAccount,
+  useSimulateMessage, useWhatsAppAccounts,
 } from '../../features/whatsapp/useWhatsApp.js';
 import { errorMessage } from '../../lib/errors.js';
 import { ConnectionStatusBadge } from './ConnectionStatusBadge.jsx';
@@ -24,10 +30,26 @@ export function ConnectionsPage() {
   const { businessId, canManage } = useCurrentBusiness();
   const { data: accounts, isPending, error } = useWhatsAppAccounts(businessId);
   const createAndConnect = useCreateAndConnect(businessId);
+  const [adding, setAdding] = useState(false);
+  const several = (accounts?.length ?? 0) > 1;
+
+  const openAdd = () => {
+    createAndConnect.reset();
+    setAdding(true);
+  };
 
   return (
     <>
-      <PageHeader title={t('connections.title')} description={t('connections.subtitle')} />
+      <PageHeader
+        title={t('connections.title')}
+        description={t('connections.subtitle')}
+        actions={canManage && accounts?.length > 0 && (
+          <Button onClick={openAdd}>
+            <Plus className="size-4" aria-hidden />
+            {t('connections.addNumber')}
+          </Button>
+        )}
+      />
       <div className="space-y-6">
         {!canManage && <Alert tone="info">{t('connections.agentHint')}</Alert>}
         {error && <Alert tone="error">{errorMessage(t, error)}</Alert>}
@@ -36,16 +58,13 @@ export function ConnectionsPage() {
           <div className="flex justify-center py-16"><Spinner /></div>
         ) : accounts?.length ? (
           accounts.map((a) => (
-            <div key={a.id} className="space-y-6">
-              <AccountCard account={a} businessId={businessId} canManage={canManage} />
-              <ConnectionHistory businessId={businessId} accountId={a.id} />
-            </div>
+            <AccountBlock key={a.id} account={a} businessId={businessId} canManage={canManage} collapsibleHistory={several} />
           ))
         ) : (
           <EmptyState icon={Smartphone} title={t('connections.emptyTitle')} description={t('connections.emptyDescription')}>
             {canManage && (
               <div className="flex flex-col items-center gap-3">
-                <Button onClick={() => createAndConnect.mutate()} loading={createAndConnect.isPending}>
+                <Button onClick={() => createAndConnect.mutate({})} loading={createAndConnect.isPending}>
                   <Plug className="size-4" aria-hidden />
                   {t('connections.connectWhatsapp')}
                 </Button>
@@ -57,20 +76,97 @@ export function ConnectionsPage() {
 
         <RiskNotice />
       </div>
+
+      <NameDialog
+        open={adding}
+        onClose={() => setAdding(false)}
+        title={t('connections.addTitle')}
+        description={t('connections.addDescription')}
+        initialValue={t('connections.defaultLabel', { number: (accounts?.length ?? 0) + 1 })}
+        submitLabel={t('connections.addAndConnect')}
+        loading={createAndConnect.isPending}
+        error={createAndConnect.error}
+        onSubmit={(label) => createAndConnect.mutate({ label }, { onSuccess: () => setAdding(false) })}
+      />
     </>
   );
 }
 
+// One number: its card, then its connection history. With several numbers the
+// history is folded away so the page stays short.
+function AccountBlock({ account, businessId, canManage, collapsibleHistory }) {
+  const { t } = useTranslation();
+  const [showHistory, setShowHistory] = useState(false);
+  return (
+    <section className="space-y-3">
+      <AccountCard account={account} businessId={businessId} canManage={canManage} />
+      {collapsibleHistory ? (
+        <>
+          <button
+            type="button"
+            onClick={() => setShowHistory((v) => !v)}
+            aria-expanded={showHistory}
+            className="flex items-center gap-1.5 px-1 text-sm font-medium text-slate-600 hover:text-slate-900"
+          >
+            <ChevronDown className={`size-4 transition-transform ${showHistory ? 'rotate-180' : ''}`} aria-hidden />
+            {showHistory ? t('connections.hideHistory') : t('connections.showHistory')}
+          </button>
+          {showHistory && <ConnectionHistory businessId={businessId} accountId={account.id} />}
+        </>
+      ) : (
+        <div className="pt-3"><ConnectionHistory businessId={businessId} accountId={account.id} /></div>
+      )}
+    </section>
+  );
+}
+
+// Small form in a dialog: a name for a number (used to add and to rename).
+function NameDialog({ open, onClose, title, description, initialValue, submitLabel, loading, error, onSubmit }) {
+  const { t } = useTranslation();
+  const [value, setValue] = useState(initialValue);
+  const [wasOpen, setWasOpen] = useState(open);
+  // Start from the suggested name each time the dialog opens.
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) setValue(initialValue);
+  }
+  const trimmed = value.trim();
+  return (
+    <Modal open={open} onClose={onClose} title={title}>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (trimmed) onSubmit(trimmed);
+        }}
+        className="space-y-4"
+      >
+        {description && <p className="text-sm text-slate-600">{description}</p>}
+        <FormField label={t('connections.labelField')} hint={t('connections.labelHint')}>
+          <Input value={value} onChange={(e) => setValue(e.target.value)} maxLength={60} autoFocus required />
+        </FormField>
+        {error && <Alert tone="error">{errorMessage(t, error)}</Alert>}
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
+          <Button type="submit" loading={loading} disabled={!trimmed}>{submitLabel}</Button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
 
 function AccountCard({ account, businessId, canManage }) {
   const { t, i18n } = useTranslation();
   const connect = useConnect(businessId);
   const refreshQr = useRefreshQr(businessId);
   const logout = useLogoutWhatsApp(businessId);
+  const rename = useRenameAccount(businessId);
+  const remove = useRemoveAccount(businessId);
   const [confirming, setConfirming] = useState(false);
+  const [renaming, setRenaming] = useState(false);
+  const [removing, setRemoving] = useState(false);
   useNow(30_000); // keeps "last active" fresh
   const { status } = account;
-  const actionError = connect.error || refreshQr.error || logout.error;
+  const actionError = connect.error || refreshQr.error || logout.error || remove.error;
 
   const isActive = ['INITIALIZING', 'QR_PENDING', 'AUTHENTICATING', 'CONNECTED', 'RECONNECTING'].includes(status);
   const errorText = account.lastError
@@ -108,6 +204,20 @@ function AccountCard({ account, businessId, canManage }) {
             {(isActive || status === 'QR_EXPIRED') && (
               <Button variant="secondary" onClick={() => setConfirming(true)}>{t('connections.disconnect')}</Button>
             )}
+            <Menu
+              trigger={({ toggle, open }) => (
+                <Button variant="secondary" size="icon" onClick={toggle} aria-expanded={open} aria-haspopup="menu">
+                  <EllipsisVertical className="size-4" aria-hidden />
+                  <span className="sr-only">{t('connections.moreActions', { label: account.label })}</span>
+                </Button>
+              )}
+            >
+              <MenuItem icon={Pencil} onClick={() => { rename.reset(); setRenaming(true); }}>{t('connections.rename')}</MenuItem>
+              <MenuSeparator />
+              <MenuItem icon={Trash2} className="text-red-700 hover:bg-red-50" onClick={() => { remove.reset(); setRemoving(true); }}>
+                {t('connections.remove')}
+              </MenuItem>
+            </Menu>
           </div>
         )}
       </div>
@@ -156,6 +266,25 @@ function AccountCard({ account, businessId, canManage }) {
         confirmLabel={logout.isPending ? t('connections.disconnecting') : t('connections.disconnect')}
         loading={logout.isPending}
         onConfirm={() => logout.mutate(account.id, { onSettled: () => setConfirming(false) })}
+      />
+      <ConfirmDialog
+        open={removing}
+        onClose={() => setRemoving(false)}
+        title={t('connections.removeTitle', { label: account.label })}
+        description={t('connections.removeDescription')}
+        confirmLabel={t('connections.remove')}
+        loading={remove.isPending}
+        onConfirm={() => remove.mutate(account.id, { onSettled: () => setRemoving(false) })}
+      />
+      <NameDialog
+        open={renaming}
+        onClose={() => setRenaming(false)}
+        title={t('connections.renameTitle')}
+        initialValue={account.label}
+        submitLabel={t('common.save')}
+        loading={rename.isPending}
+        error={rename.error}
+        onSubmit={(label) => rename.mutate({ accountId: account.id, label }, { onSuccess: () => setRenaming(false) })}
       />
     </Card>
   );

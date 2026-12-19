@@ -20,7 +20,7 @@ import { internalRouter } from './modules/automation/internal.routes.js';
 // automation: options for the Automation status page (tests replace the n8n check)
 export function createApps({ redis, logger, broker, commandsQueue, outboundQueue, automation = {} }) {
   const limiters = createRateLimiters(redis);
-  const whatsapp = createWhatsAppService({ commandsQueue, redis });
+  const whatsapp = createWhatsAppService({ commandsQueue, redis, broker });
   const conversations = createConversationsService({ broker });
   const outbound = createOutboundService({ outboundQueue, broker });
 

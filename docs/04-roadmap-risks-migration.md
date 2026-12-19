@@ -69,7 +69,7 @@ Later modules: booking (Google Calendar), Google Sheets export, OpenAI-assisted 
 | D6 | Matching logic location | n8n Code nodes / **backend `automation/match`, n8n orchestrates** | **Backend matching**: unit-testable, one normalizer, n8n stays readable |
 | D7 | Groups & status broadcasts | **Ignore in v1** / support | **Ignore** |
 | D8 | Media in v1 | Store metadata only / **download + store images & voice notes** | **Metadata + download small media (≤ 16 MB) to a local volume**; S3 later |
-| D9 | One or many numbers per business in v1 | **One** / many | **One** in UI (schema already supports many) |
+| D9 | One or many numbers per business in v1 | **One** / many | **Many** (up to `WA_MAX_NUMBERS_PER_BUSINESS`, default 5). Was one until Dec 2026 |
 | D10 | Resolved conversation + new message | **New conversation** / reopen old | **New conversation** (cleaner per-issue history) |
 | D11 | Hosting target | **One VPS (8 GB RAM, e.g. Hetzner/OVH/Contabo)** / managed PaaS | **VPS with Docker Compose.** PaaS platforms handle Chromium + persistent volumes poorly. |
 | D12 | n8n edition & license | Self-hosted Community Edition (Sustainable Use License) | Fine for automating *your own* product's internal workflows. **Don't** expose the n8n editor to customers or resell n8n itself; read the license before launch. |

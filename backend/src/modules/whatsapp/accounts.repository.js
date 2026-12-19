@@ -60,6 +60,15 @@ export async function create(businessId, { label, authStorageRef }, { trx } = {}
   return trx ? run(trx) : prisma.$transaction(run);
 }
 
+// "Remove" keeps the row (old conversations still point to it) but hides it
+// everywhere. The phone number becomes free to be connected again.
+export async function softDelete(businessId, accountId) {
+  await prisma.whatsapp_accounts.updateMany({
+    where: { business_id: businessId, id: accountId, deleted_at: null },
+    data: { deleted_at: new Date(), desired_state: 'disconnected' },
+  });
+}
+
 export async function updateAccount(businessId, accountId, patch, { trx } = {}) {
   await (trx ?? prisma).whatsapp_accounts.updateMany({ where: { business_id: businessId, id: accountId }, data: patch });
 }

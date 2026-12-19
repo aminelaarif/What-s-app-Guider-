@@ -73,12 +73,38 @@ export function useSimulateMessage(businessId) {
   });
 }
 
-// First-time setup: create the account, then connect it.
+// Take one account out of the cached list (after it was removed).
+export function removeAccountFromCache(queryClient, businessId, accountId) {
+  queryClient.setQueryData(accountsKey(businessId), (list = []) => list.filter((a) => a.id !== accountId));
+  queryClient.removeQueries({ queryKey: qrKey(accountId) });
+  queryClient.removeQueries({ queryKey: historyKey(accountId) });
+}
+
+// Give a number a new name, e.g. "Shop" or "Support".
+export function useRenameAccount(businessId) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ accountId, label }) => api(`${base(businessId)}/${accountId}`, { method: 'PATCH', body: { label } }),
+    onSuccess: (data) => upsertAccount(queryClient, businessId, data.account),
+  });
+}
+
+// Remove a number: unlinks the phone and hides it. Old conversations stay.
+export function useRemoveAccount(businessId) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (accountId) => api(`${base(businessId)}/${accountId}`, { method: 'DELETE' }),
+    onSuccess: (_data, accountId) => removeAccountFromCache(queryClient, businessId, accountId),
+  });
+}
+
+// Add a number: create the account (with an optional name), then connect it
+// so its QR code shows right away.
 export function useCreateAndConnect(businessId) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async () => {
-      const { account } = await api(base(businessId), { method: 'POST', body: {} });
+    mutationFn: async ({ label } = {}) => {
+      const { account } = await api(base(businessId), { method: 'POST', body: label ? { label } : {} });
       return api(`${base(businessId)}/${account.id}/connect`, { method: 'POST', body: {} });
     },
     onSuccess: (data) => upsertAccount(queryClient, businessId, data.account),

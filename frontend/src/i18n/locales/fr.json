@@ -152,11 +152,12 @@
     "VALIDATION_FAILED": "Veuillez vérifier les champs signalés.",
     "WHATSAPP_NOT_CONNECTED": "WhatsApp n’est pas connecté. Reconnectez-le dans Connexions WhatsApp, puis réessayez.",
     "ALREADY_OPEN": "Ce client a déjà une autre conversation ouverte. Continuez-la plutôt.",
-    "NOT_RETRYABLE": "Seules les réponses non envoyées peuvent être renvoyées."
+    "NOT_RETRYABLE": "Seules les réponses non envoyées peuvent être renvoyées.",
+    "ACCOUNT_LIMIT_REACHED": "Vous avez atteint le nombre maximum de numéros WhatsApp pour cette entreprise. Supprimez-en un pour en ajouter un autre."
   },
   "connections": {
     "title": "Connexions WhatsApp",
-    "subtitle": "Connectez le numéro WhatsApp de votre entreprise et surveillez la connexion.",
+    "subtitle": "Connectez les numéros WhatsApp de votre entreprise et surveillez chaque connexion.",
     "emptyTitle": "Aucun numéro WhatsApp connecté",
     "emptyDescription": "Connectez le numéro WhatsApp sur lequel vos clients vous écrivent. Vous scannerez un QR code avec votre téléphone, comme pour WhatsApp Web.",
     "connectWhatsapp": "Connecter WhatsApp",
@@ -201,7 +202,7 @@
     "riskTitle": "Utilisez un numéro dédié",
     "riskText": "Cette connexion fonctionne comme WhatsApp Web et n'est pas l'API officielle WhatsApp Business. WhatsApp peut restreindre les numéros qui envoient des messages en masse ou non sollicités. Utilisez un numéro dédié à votre entreprise et gardez le téléphone chargé et connecté de temps en temps.",
     "errors": {
-      "PHONE_IN_USE": "Ce numéro WhatsApp est déjà connecté à une autre entreprise sur la plateforme.",
+      "PHONE_IN_USE": "Ce numéro WhatsApp est déjà connecté sur la plateforme (sur cette page ou dans une autre entreprise).",
       "START_FAILED": "WhatsApp n'a pas pu démarrer. Réessayez dans un instant."
     },
     "lastActive": "Dernière activité",
@@ -227,12 +228,27 @@
       "NO_SAVED_SESSION": "Aucune connexion enregistrée à restaurer. Scannez un nouveau QR code",
       "SESSION_REJECTED": "WhatsApp a refusé la connexion enregistrée. Scannez un nouveau QR code",
       "START_FAILED": "WhatsApp n'a pas pu démarrer",
-      "PHONE_IN_USE": "Numéro déjà utilisé par une autre entreprise"
+      "PHONE_IN_USE": "Numéro déjà connecté ailleurs"
     },
     "attempt": "Tentative {{attempt}}",
     "simulateMessage": "Simuler un message entrant",
     "testModeConnected": "Mode test : ce numéro est simulé. Vous pouvez vous envoyer de faux messages de clients.",
-    "messageSimulated": "Message envoyé. Consultez la page Vue d'ensemble."
+    "messageSimulated": "Message envoyé. Consultez la page Vue d'ensemble.",
+    "addNumber": "Ajouter un numéro",
+    "addTitle": "Ajouter un numéro WhatsApp",
+    "addDescription": "Donnez-lui un nom pour que votre équipe sache à quel numéro le client a écrit. Un QR code apparaîtra ensuite, à scanner avec ce téléphone.",
+    "defaultLabel": "Numéro {{number}}",
+    "addAndConnect": "Ajouter et afficher le QR code",
+    "labelField": "Nom",
+    "labelHint": "Par exemple Boutique, Support ou Livraison. Seule votre équipe le voit.",
+    "showHistory": "Afficher l'historique de connexion",
+    "hideHistory": "Masquer l'historique de connexion",
+    "moreActions": "Plus d'actions pour {{label}}",
+    "rename": "Renommer",
+    "renameTitle": "Renommer ce numéro",
+    "remove": "Supprimer le numéro",
+    "removeTitle": "Supprimer {{label}} ?",
+    "removeDescription": "Le téléphone est délié et le numéro disparaît de cette page. Ses anciennes conversations restent dans la boîte de réception, mais vous ne pourrez plus y répondre. Vous pourrez rajouter le même numéro plus tard."
   },
   "overview": {
     "subtitle": "Votre activité WhatsApp en un coup d'œil. Ces chiffres se mettent à jour en direct.",
@@ -328,7 +344,9 @@
     "send": "Envoyer",
     "composerHint": "Entrée pour envoyer, Maj+Entrée pour aller à la ligne.",
     "notConnected": "WhatsApp n’est pas connecté : impossible d’envoyer des réponses pour le moment.",
-    "goToConnections": "Aller aux connexions WhatsApp"
+    "goToConnections": "Aller aux connexions WhatsApp",
+    "removedNumber": "Numéro supprimé",
+    "receivedOn": "sur {{label}}"
   },
   "automation": {
     "subtitle": "Le moteur d'automatisation fonctionne-t-il, et qu'a-t-il fait des messages de vos clients ?",

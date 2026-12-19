@@ -152,11 +152,12 @@
     "VALIDATION_FAILED": "Please check the highlighted fields.",
     "WHATSAPP_NOT_CONNECTED": "WhatsApp is not connected. Reconnect it on the WhatsApp connections page, then try again.",
     "ALREADY_OPEN": "This customer already has another open conversation. Continue there instead.",
-    "NOT_RETRYABLE": "Only replies that failed to send can be retried."
+    "NOT_RETRYABLE": "Only replies that failed to send can be retried.",
+    "ACCOUNT_LIMIT_REACHED": "You've reached the maximum number of WhatsApp numbers for this business. Remove one to add another."
   },
   "connections": {
     "title": "WhatsApp connections",
-    "subtitle": "Connect your business WhatsApp number and keep an eye on the connection.",
+    "subtitle": "Connect your business WhatsApp numbers and keep an eye on each connection.",
     "emptyTitle": "No WhatsApp number connected",
     "emptyDescription": "Connect the WhatsApp number your customers write to. You'll scan a QR code with your phone, like WhatsApp Web.",
     "connectWhatsapp": "Connect WhatsApp",
@@ -201,7 +202,7 @@
     "riskTitle": "Use a dedicated number",
     "riskText": "This connection works like WhatsApp Web and is not the official WhatsApp Business API. WhatsApp may restrict numbers that send bulk or unsolicited messages. Use a number dedicated to your business, and keep the phone charged and online from time to time.",
     "errors": {
-      "PHONE_IN_USE": "This WhatsApp number is already connected to another business on the platform.",
+      "PHONE_IN_USE": "This WhatsApp number is already connected on the platform (on this page or in another business).",
       "START_FAILED": "WhatsApp couldn't start. Try again in a moment."
     },
     "lastActive": "Last active",
@@ -227,12 +228,27 @@
       "NO_SAVED_SESSION": "No saved login to restore. Scan a new QR code",
       "SESSION_REJECTED": "WhatsApp refused the saved login. Scan a new QR code",
       "START_FAILED": "WhatsApp couldn't start",
-      "PHONE_IN_USE": "Number already used by another business"
+      "PHONE_IN_USE": "Number already connected elsewhere"
     },
     "attempt": "Attempt {{attempt}}",
     "simulateMessage": "Simulate an incoming message",
     "testModeConnected": "Test mode: this number is simulated. You can send yourself pretend customer messages.",
-    "messageSimulated": "Message sent. Check the Overview page."
+    "messageSimulated": "Message sent. Check the Overview page.",
+    "addNumber": "Add a number",
+    "addTitle": "Add a WhatsApp number",
+    "addDescription": "Give it a name so your team knows which number a customer wrote to. A QR code will appear next, to scan with that phone.",
+    "defaultLabel": "Number {{number}}",
+    "addAndConnect": "Add and show QR code",
+    "labelField": "Name",
+    "labelHint": "For example Shop, Support or Delivery. Only your team sees it.",
+    "showHistory": "Show connection history",
+    "hideHistory": "Hide connection history",
+    "moreActions": "More actions for {{label}}",
+    "rename": "Rename",
+    "renameTitle": "Rename this number",
+    "remove": "Remove number",
+    "removeTitle": "Remove {{label}}?",
+    "removeDescription": "The phone is unlinked and the number disappears from this page. Its past conversations stay in the inbox, but you can't reply to them any more. You can add the same number again later."
   },
   "overview": {
     "subtitle": "Your WhatsApp activity at a glance. These numbers update live.",
@@ -328,7 +344,9 @@
     "send": "Send",
     "composerHint": "Enter to send, Shift+Enter for a new line.",
     "notConnected": "WhatsApp is not connected, so replies can’t be sent right now.",
-    "goToConnections": "Go to WhatsApp connections"
+    "goToConnections": "Go to WhatsApp connections",
+    "removedNumber": "Removed number",
+    "receivedOn": "on {{label}}"
   },
   "automation": {
     "subtitle": "Is the automation engine working, and what did it do with your customers' messages?",

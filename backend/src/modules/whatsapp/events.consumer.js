@@ -77,11 +77,12 @@ export function createEventHandler({ broker, commandsQueue, logger }) {
         }
       } catch (err) {
         if (!isUniqueViolation(err)) throw err;
-        // This phone number is already connected to another business.
+        // This phone number is already connected on the platform (in another
+        // business, or as another number of this same business).
         await commandsQueue.add('logout', { type: 'logout', accountId: account.id });
         status = 'FAILED';
         reason = 'PHONE_IN_USE';
-        errorMessage = 'This WhatsApp number is already connected to another business on the platform.';
+        errorMessage = 'This WhatsApp number is already connected on the platform (in this business or another one).';
         Object.assign(session, { status });
       }
     }

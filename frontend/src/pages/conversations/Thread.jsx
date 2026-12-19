@@ -16,7 +16,7 @@ import { formatDateTime } from '../../lib/relativeTime.js';
 import { MessageBubble } from './MessageBubble.jsx';
 import { Composer } from './Composer.jsx';
 import { Avatar } from './ConversationList.jsx';
-import { customerName, dayLabel } from './format.js';
+import { customerName, dayLabel, numberLabel } from './format.js';
 
 const STATUS_TONES = { open: 'success', pending: 'warning', resolved: 'neutral' };
 
@@ -85,6 +85,9 @@ export function Thread({ businessId, conversationId }) {
             <span dir="ltr">{conv.customer.phoneNumber ?? t('inbox.hiddenNumber')}</span>
             {' · '}
             {t('inbox.customerSince', { date: formatDateTime(conv.customer.firstContactAt, i18n.language) })}
+            {numberLabel(accounts.data, conv.whatsappAccountId, t) && (
+              <>{' · '}{t('inbox.receivedOn', { label: numberLabel(accounts.data, conv.whatsappAccountId, t) })}</>
+            )}
           </p>
         </div>
         <Menu

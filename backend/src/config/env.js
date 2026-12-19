@@ -43,6 +43,8 @@ const schema = z.object({
   //   fake    = pretend provider for tests and demos
   WA_PROVIDER: z.enum(['baileys', 'wwebjs', 'fake']).default('baileys'),
   WA_AUTH_DIR: z.string().default('/data/wwebjs-auth'),
+  // How many WhatsApp numbers one business can add on the Connections page.
+  WA_MAX_NUMBERS_PER_BUSINESS: z.coerce.number().int().min(1).max(50).default(5),
   WA_QR_MAX_REFRESHES: z.coerce.number().int().min(1).max(20).default(5),
   PUPPETEER_EXECUTABLE_PATH: z.string().optional(),
   WA_RESTORE_STAGGER_MS: z.coerce.number().int().min(0).default(5_000),

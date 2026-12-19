@@ -6,7 +6,7 @@ import { validate } from '../../middleware/validate.js';
 import { errors } from '../../lib/errors.js';
 import { isProduction } from '../../config/env.js';
 import { toAccountDto, toConnectionEventDto } from './whatsapp.serializers.js';
-import { accountParams, createAccountBody, eventsQuery, simulateMessageBody } from './whatsapp.schemas.js';
+import { accountParams, createAccountBody, eventsQuery, simulateMessageBody, updateAccountBody } from './whatsapp.schemas.js';
 
 const managers = requireRole('owner', 'admin');
 
@@ -22,6 +22,18 @@ export function whatsappRouter({ whatsapp }) {
   router.post('/accounts', managers, validate({ body: createAccountBody }), async (req, res) => {
     const account = await whatsapp.create(req.business.id, req.body, req);
     res.status(201).json({ account: toAccountDto(account) });
+  });
+
+  // Rename a number (the label people see, e.g. "Shop" or "Support").
+  router.patch('/accounts/:accountId', managers, validate({ params: accountParams, body: updateAccountBody }), async (req, res) => {
+    const account = await whatsapp.rename(req.business.id, req.params.accountId, req.body, req);
+    res.json({ account: toAccountDto(account) });
+  });
+
+  // Remove a number: unlinks the phone and hides it. Old conversations stay.
+  router.delete('/accounts/:accountId', managers, params, async (req, res) => {
+    await whatsapp.remove(req.business.id, req.params.accountId, req);
+    res.status(204).end();
   });
 
   router.post('/accounts/:accountId/connect', managers, params, async (req, res) => {

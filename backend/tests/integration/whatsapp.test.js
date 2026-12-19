@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import { setupTestApp, registerUser, waitFor } from '../helpers/testApp.js';
 import { sessionDir } from '../../src/providers/authStore.js';
+import { env } from '../../src/config/env.js';
 
 let t;
 before(async () => { t = await setupTestApp(); });
@@ -68,14 +69,52 @@ async function openStream(user) {
 }
 
 describe('WhatsApp accounts', () => {
-  it('an owner can create one account; a second one is refused', async () => {
+  it('an owner can add several numbers, up to the limit', async () => {
+    const owner = await registerUser(t.app);
+    const first = await createAccount(owner);
+    assert.equal(first.status, 'DISCONNECTED');
+    assert.equal(first.label, 'Main number');
+    const shop = await owner.agent.post(`${base(owner.businessId)}/accounts`).set('X-CSRF-Token', owner.csrf).send({ label: 'Shop' });
+    assert.equal(shop.status, 201);
+    assert.equal(shop.body.account.label, 'Shop');
+    for (let i = 3; i <= env.WA_MAX_NUMBERS_PER_BUSINESS; i += 1) await createAccount(owner);
+    const tooMany = await owner.agent.post(`${base(owner.businessId)}/accounts`).set('X-CSRF-Token', owner.csrf).send({});
+    assert.equal(tooMany.status, 409);
+    assert.equal(tooMany.body.error.code, 'ACCOUNT_LIMIT_REACHED');
+    const list = await owner.agent.get(`${base(owner.businessId)}/accounts`);
+    assert.equal(list.body.items.length, env.WA_MAX_NUMBERS_PER_BUSINESS);
+    assert.deepEqual(list.body.items.slice(0, 2).map((a) => a.label), ['Main number', 'Shop'], 'oldest first');
+  });
+
+  it('an owner can rename a number; agents cannot', async () => {
     const owner = await registerUser(t.app);
     const account = await createAccount(owner);
-    assert.equal(account.status, 'DISCONNECTED');
-    assert.equal(account.label, 'Main number');
-    const second = await owner.agent.post(`${base(owner.businessId)}/accounts`).set('X-CSRF-Token', owner.csrf).send({});
-    assert.equal(second.status, 409);
-    assert.equal(second.body.error.code, 'ACCOUNT_LIMIT_REACHED');
+    const url = `${base(owner.businessId)}/accounts/${account.id}`;
+    const res = await owner.agent.patch(url).set('X-CSRF-Token', owner.csrf).send({ label: '  Support  ' });
+    assert.equal(res.status, 200);
+    assert.equal(res.body.account.label, 'Support');
+    assert.equal((await owner.agent.patch(url).set('X-CSRF-Token', owner.csrf).send({ label: '' })).status, 422);
+    const agent = await addMember(owner.businessId, 'agent');
+    assert.equal((await agent.agent.patch(url).set('X-CSRF-Token', agent.csrf).send({ label: 'Nope' })).status, 403);
+  });
+
+  it('removing a number hides it, frees a slot, and keeps it out of other businesses', async () => {
+    const owner = await registerUser(t.app);
+    const account = await createAccount(owner);
+    const other = await registerUser(t.app);
+    const url = (u) => `${base(u.businessId)}/accounts/${account.id}`;
+    assert.equal((await other.agent.delete(url(other)).set('X-CSRF-Token', other.csrf)).status, 404);
+    const agent = await addMember(owner.businessId, 'agent');
+    assert.equal((await agent.agent.delete(url(owner)).set('X-CSRF-Token', agent.csrf)).status, 403);
+
+    assert.equal((await owner.agent.delete(url(owner)).set('X-CSRF-Token', owner.csrf)).status, 204);
+    assert.equal((await owner.agent.get(`${base(owner.businessId)}/accounts`)).body.items.length, 0);
+    assert.equal((await owner.agent.post(`${url(owner)}/connect`).set('X-CSRF-Token', owner.csrf).send({})).status, 404);
+    const row = await t.prisma.whatsapp_accounts.findFirst({ where: { id: account.id } });
+    assert.ok(row.deleted_at, 'row kept, marked deleted');
+    assert.equal(row.desired_state, 'disconnected');
+    const actions = (await t.prisma.audit_logs.findMany({ where: { business_id: owner.businessId } })).map((r) => r.action);
+    assert.ok(actions.includes('whatsapp.account_delete'));
   });
 
   it('agents can see the status but cannot connect or see the QR', async () => {
@@ -146,6 +185,39 @@ describe('connect → QR → scan → connected → logout', () => {
     assert.ok(history.every((h) => !JSON.stringify(h.meta ?? {}).includes('FAKE-QR')), 'QR never stored in the database');
 
     stream.close();
+  });
+
+  it('connects two numbers of the same business at once, each with its own phone', async () => {
+    const gw = await t.startFakeGateway();
+    const owner = await registerUser(t.app);
+    const a = await createAccount(owner);
+    const b = await createAccount(owner);
+    for (const acc of [a, b]) {
+      const url = `${base(owner.businessId)}/accounts/${acc.id}`;
+      await owner.agent.post(`${url}/connect`).set('X-CSRF-Token', owner.csrf).send({});
+      await waitForStatus(acc.id, 'QR_PENDING');
+      await owner.agent.post(`${url}/dev/simulate-scan`).set('X-CSRF-Token', owner.csrf).send({});
+      await waitForStatus(acc.id, 'CONNECTED');
+    }
+    const list = (await owner.agent.get(`${base(owner.businessId)}/accounts`)).body.items;
+    assert.deepEqual(list.map((x) => x.phoneNumber), ['+21698000000', '+21698000001']);
+    assert.equal(gw.manager.size, 2);
+
+    // Removing a connected number unlinks it in the gateway; the other keeps running.
+    const stream = await openStream(owner);
+    assert.equal((await owner.agent.delete(`${base(owner.businessId)}/accounts/${a.id}`).set('X-CSRF-Token', owner.csrf)).status, 204);
+    await waitFor(() => gw.manager.size === 1, { message: 'removed client stopped' });
+    await assert.rejects(fs.access(sessionDir(gw.authDir, a.id)), 'session folder deleted');
+    await waitFor(() => stream.events.find((e) => e.event === 'whatsapp.removed' && e.data.id === a.id), { message: 'removed event' });
+    assert.equal(await sessionStatus(b.id), 'CONNECTED');
+    stream.close();
+
+    // The same phone can now be connected again as a new number.
+    const again = await createAccount(owner);
+    await owner.agent.post(`${base(owner.businessId)}/accounts/${again.id}/connect`).set('X-CSRF-Token', owner.csrf).send({});
+    await waitForStatus(again.id, 'QR_PENDING');
+    await owner.agent.post(`${base(owner.businessId)}/accounts/${again.id}/dev/simulate-scan`).set('X-CSRF-Token', owner.csrf).send({});
+    await waitForStatus(again.id, 'CONNECTED');
   });
 
   it('never starts two clients for the same account', async () => {
