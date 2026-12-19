@@ -93,7 +93,11 @@
     "newBusinessName": "Business name",
     "openMenu": "Open menu",
     "closeMenu": "Close menu",
-    "account": "Account"
+    "account": "Account",
+    "switchNumber": "Switch WhatsApp number",
+    "yourNumbers": "Your WhatsApp numbers",
+    "allNumbers": "All numbers",
+    "manageNumbers": "Manage numbers"
   },
   "settings": {
     "title": "Settings",
@@ -261,7 +265,9 @@
     "connectTitle": "Connect WhatsApp to start receiving messages",
     "connectDescription": "Messages sent to your business number will be saved here automatically.",
     "connectCta": "Connect WhatsApp",
-    "inboxSoon": "The full inbox, with replies from the dashboard, comes in M6."
+    "inboxSoon": "The full inbox, with replies from the dashboard, comes in M6.",
+    "allNumbers": "All your WhatsApp numbers together. These numbers update live.",
+    "forNumber": "Only the {{label}} number: its own customers and conversations."
   },
   "inbox": {
     "searchPlaceholder": "Search name, number or message",

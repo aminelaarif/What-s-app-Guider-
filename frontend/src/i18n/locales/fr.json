@@ -93,7 +93,11 @@
     "newBusinessName": "Nom de l'entreprise",
     "openMenu": "Ouvrir le menu",
     "closeMenu": "Fermer le menu",
-    "account": "Compte"
+    "account": "Compte",
+    "switchNumber": "Changer de numéro WhatsApp",
+    "yourNumbers": "Vos numéros WhatsApp",
+    "allNumbers": "Tous les numéros",
+    "manageNumbers": "Gérer les numéros"
   },
   "settings": {
     "title": "Paramètres",
@@ -261,7 +265,9 @@
     "connectTitle": "Connectez WhatsApp pour recevoir des messages",
     "connectDescription": "Les messages envoyés au numéro de votre entreprise seront enregistrés ici automatiquement.",
     "connectCta": "Connecter WhatsApp",
-    "inboxSoon": "La boîte de réception complète, avec les réponses depuis le tableau de bord, arrive en M6."
+    "inboxSoon": "La boîte de réception complète, avec les réponses depuis le tableau de bord, arrive en M6.",
+    "allNumbers": "Tous vos numéros WhatsApp ensemble. Ces chiffres se mettent à jour en direct.",
+    "forNumber": "Uniquement le numéro {{label}} : ses propres clients et conversations."
   },
   "inbox": {
     "searchPlaceholder": "Rechercher un nom, un numéro ou un message",

@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { Menu as MenuIcon, X } from 'lucide-react';
 import { Brand, SidebarNav } from '../components/layout/Sidebar.jsx';
 import { BusinessSwitcher } from '../components/layout/BusinessSwitcher.jsx';
+import { NumberSwitcher } from '../components/layout/NumberSwitcher.jsx';
 import { LanguageMenu } from '../components/layout/LanguageMenu.jsx';
 import { UserMenu } from '../components/layout/UserMenu.jsx';
 import { useCurrentBusiness } from '../features/businesses/useBusinesses.js';
@@ -78,6 +79,7 @@ export function DashboardLayout() {
             <span className="sr-only">{t('topbar.openMenu')}</span>
           </button>
           <BusinessSwitcher currentBusiness={business} />
+          <NumberSwitcher businessId={businessId} />
           <div className="ms-auto flex items-center gap-1">
             <LanguageMenu />
             <UserMenu businessId={businessId} role={role} />

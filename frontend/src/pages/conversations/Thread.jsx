@@ -7,6 +7,7 @@ import {
   useConversation, useMarkRead, useRetryMessage, useSetStatus, useThread,
 } from '../../features/conversations/useConversations.js';
 import { useWhatsAppAccounts } from '../../features/whatsapp/useWhatsApp.js';
+import { useSelectedNumber } from '../../features/whatsapp/useSelectedNumber.js';
 import { Menu, MenuItem } from '../../components/ui/Menu.jsx';
 import { Button } from '../../components/ui/Button.jsx';
 import { Spinner } from '../../components/ui/Spinner.jsx';
@@ -25,6 +26,7 @@ export function Thread({ businessId, conversationId }) {
   const conversation = useConversation(businessId, conversationId);
   const thread = useThread(businessId, conversationId);
   const accounts = useWhatsAppAccounts(businessId);
+  const [selectedNumber] = useSelectedNumber(businessId);
   const markRead = useMarkRead(businessId);
   const setStatus = useSetStatus(businessId);
   const retry = useRetryMessage(businessId, conversationId);
@@ -85,7 +87,7 @@ export function Thread({ businessId, conversationId }) {
             <span dir="ltr">{conv.customer.phoneNumber ?? t('inbox.hiddenNumber')}</span>
             {' · '}
             {t('inbox.customerSince', { date: formatDateTime(conv.customer.firstContactAt, i18n.language) })}
-            {numberLabel(accounts.data, conv.whatsappAccountId, t) && (
+            {!selectedNumber && numberLabel(accounts.data, conv.whatsappAccountId, t) && (
               <>{' · '}{t('inbox.receivedOn', { label: numberLabel(accounts.data, conv.whatsappAccountId, t) })}</>
             )}
           </p>
