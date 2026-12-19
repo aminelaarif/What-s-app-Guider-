@@ -29,9 +29,9 @@ Quick check from inside n8n: an **HTTP Request** node with `GET {{ $env.BACKEND_
 
 | File | What it does |
 |---|---|
-| `workflows/00-incoming-message-handler.json` | Webhook `POST /webhook/wa-incoming`. Checks the signature and timestamp (answers 401 if wrong, so the backend retries), answers 200, then: guard checks → 10 (language) → 20 (welcome) → a language confirmation, or `#ping` → "pong ✅". Every event is acked with its result (`welcome`, `language`, `test` or `ignored`). |
+| `workflows/00-incoming-message-handler.json` | Webhook `POST /webhook/wa-incoming`. Checks the signature and timestamp (answers 401 if wrong, so the backend retries), answers 200, then: guard checks → 10 (language) → 20 (welcome) → a language confirmation, or `#ping` → "pong ✅". Every event is acked with its result (`language_menu`, `welcome`, `language`, `test` or `ignored`). |
 | `workflows/10-customer-identification.json` | **(M8)** Picks the reply language: a language the customer asks for ("français") → the one already saved → a guess from the message → the business default. Saves it through `POST /internal/v1/customer/language` (a guess never overwrites a choice). |
-| `workflows/20-welcome-message.json` | **(M8)** If the backend says `flags.needs_welcome`, gets the welcome text (`GET /internal/v1/welcome?language=`) and sends it through 80 with `automation_source: "welcome"`. The backend lets only one welcome per customer through. |
+| `workflows/20-welcome-message.json` | **(M8)** Follows `flags.welcome_step`: `ask_language` → sends the numbered language list (`POST /internal/v1/language-menu`); `welcome` → gets the welcome text (`GET /internal/v1/welcome?language=`) and sends it through 80 with `automation_source: "welcome"`. The backend lets only one welcome per customer through. |
 | `workflows/80-send-message.json` | The only place that sends replies: `POST /internal/v1/messages/send` with the context token and `Idempotency-Key: <event_id>:<step>`. Retries 3 times on 5xx/503/429, stops quietly on 409 (a person took over), reports other failures to `/automation/errors`. |
 | `workflows/90-automation-error-handler.json` | n8n's error workflow for 00, 10, 20 and 80: reports the failed workflow and node to the backend logs. |
 

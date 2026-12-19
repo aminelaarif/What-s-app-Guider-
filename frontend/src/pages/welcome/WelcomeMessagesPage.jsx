@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Hand, Languages, Sparkles } from 'lucide-react';
+import { Hand, Languages, ListOrdered, Sparkles } from 'lucide-react';
 import { PageHeader } from '../../components/ui/PageHeader.jsx';
 import { Card, CardBody, CardFooter, CardHeader } from '../../components/ui/Card.jsx';
 import { Textarea } from '../../components/ui/Input.jsx';
@@ -53,10 +53,14 @@ export function WelcomeMessagesPage() {
   const query = useWelcomeMessages(businessId);
   const save = useSaveWelcomeMessages(businessId);
   const [form, setForm] = useState(null);
+  const [askLanguage, setAskLanguage] = useState(true);
   const [flash, setFlash] = useState(null);
 
   useEffect(() => {
-    if (business && query.data) setForm(toForm(business, query.data.items));
+    if (business && query.data) {
+      setForm(toForm(business, query.data.items));
+      setAskLanguage(query.data.askLanguage);
+    }
   }, [business, query.data]);
   useEffect(() => {
     if (!flash) return undefined;
@@ -74,9 +78,10 @@ export function WelcomeMessagesPage() {
     const items = Object.entries(form)
       .filter(([, v]) => v.body.trim())
       .map(([language, v]) => ({ language, body: v.body.trim(), isEnabled: v.isEnabled }));
-    save.mutate(items, { onSuccess: () => setFlash(t('welcome.saved')) });
+    save.mutate({ items, askLanguage }, { onSuccess: () => setFlash(t('welcome.saved')) });
   };
   const anyActive = Object.values(form).some((v) => v.isEnabled && v.body.trim());
+  const activeCount = Object.values(form).filter((v) => v.isEnabled && v.body.trim()).length;
 
   return (
     <>
@@ -94,6 +99,14 @@ export function WelcomeMessagesPage() {
           {!canManage && <Alert tone="info">{t('common.readOnly')}</Alert>}
           {save.error && <Alert tone="error">{errorMessage(t, save.error)}</Alert>}
           {!anyActive && <Alert tone="info">{t('welcome.noneActive')}</Alert>}
+
+          <LanguageListCard
+            checked={askLanguage}
+            onChange={setAskLanguage}
+            disabled={!canManage}
+            enoughLanguages={activeCount >= 2}
+            preview={query.data.languageMenuPreview}
+          />
 
           {Object.entries(form).map(([lng, value]) => (
             <LanguageCard
@@ -140,6 +153,51 @@ function HowItWorks({ business }) {
           </div>
         </div>
       </CardBody>
+    </Card>
+  );
+}
+
+// Step 1 for a new customer (optional): a numbered list of languages.
+// The preview comes from the backend, so it's exactly the text that is sent.
+function LanguageListCard({ checked, onChange, disabled, enoughLanguages, preview }) {
+  const { t } = useTranslation();
+  return (
+    <Card>
+      <CardHeader
+        title={
+          <span className="flex items-center gap-2">
+            <ListOrdered className="size-5 text-emerald-600" aria-hidden />
+            {t('welcome.askTitle')}
+          </span>
+        }
+        description={t('welcome.askDescription')}
+        actions={<Toggle checked={checked} onChange={onChange} disabled={disabled} label={t('welcome.askTitle')} />}
+      />
+      {checked && (
+        <CardBody>
+          {!enoughLanguages ? (
+            <p className="text-sm text-slate-500">{t('welcome.askNeedsTwo')}</p>
+          ) : (
+            <div className="grid gap-5 lg:grid-cols-2">
+              <ol className="list-decimal space-y-1 ps-5 text-sm text-slate-600">
+                <li>{t('welcome.askStep1')}</li>
+                <li>{t('welcome.askStep2')}</li>
+                <li>{t('welcome.askStep3')}</li>
+              </ol>
+              <div className="rounded-md bg-[#efeae2] p-4">
+                <p className="mb-2 text-xs font-medium text-slate-500">{t('welcome.previewTitle')}</p>
+                {preview ? (
+                  <div className="ms-auto max-w-[85%] rounded-lg bg-[#d9fdd3] px-3 py-2 shadow-sm">
+                    <p className="text-sm break-words whitespace-pre-wrap text-slate-900" dir="auto">{preview}</p>
+                  </div>
+                ) : (
+                  <p className="text-sm text-slate-500 italic">{t('welcome.askPreviewAfterSave')}</p>
+                )}
+              </div>
+            </div>
+          )}
+        </CardBody>
+      )}
     </Card>
   );
 }

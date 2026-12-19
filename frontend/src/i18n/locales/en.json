@@ -358,7 +358,8 @@
     "automationSources": {
       "welcome": "Welcome",
       "language": "Language",
-      "test": "Test"
+      "test": "Test",
+      "language_menu": "Language list"
     }
   },
   "automation": {
@@ -407,7 +408,7 @@
     "howOnceTitle": "Sent once per customer",
     "howOnce": "A customer gets the welcome on the first message they send to each of your WhatsApp numbers. Customers who wrote before today, or that you wrote to first, don’t get it.",
     "howLanguageTitle": "In the customer’s language",
-    "howLanguage": "A customer can choose by sending a language name (\"français\", \"english\", \"tounsi\"). Otherwise the language is guessed from their message. If there’s no text in that language, the {{language}} one is used.",
+    "howLanguage": "With the language list on, the customer picks a number. Otherwise they can send a language name (\"français\", \"english\", \"tounsi\"), or the language is guessed from their message. If there’s no text in that language, the {{language}} one is used.",
     "defaultBadge": "Default language",
     "notEnabledBadge": "Turned off in Settings",
     "emptyHint": "No text: nothing is sent in this language.",
@@ -422,6 +423,13 @@
     },
     "previewTitle": "Preview on WhatsApp",
     "previewEmpty": "Write a message to see the preview.",
-    "exampleName": "Sami"
+    "exampleName": "Sami",
+    "askTitle": "Ask for the language first",
+    "askDescription": "A new customer first gets a numbered list of your languages, then the welcome in the one they pick.",
+    "askNeedsTwo": "Switch on a welcome text in at least two languages to use the list. Until then, the welcome is sent straight away.",
+    "askStep1": "The customer writes for the first time and gets this list.",
+    "askStep2": "They answer with a number (or a language name).",
+    "askStep3": "They get your welcome in that language, and later replies use it too. If the answer isn’t clear twice, the welcome is sent in your default language.",
+    "askPreviewAfterSave": "Save to see the list."
   }
 }

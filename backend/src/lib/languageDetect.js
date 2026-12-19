@@ -101,3 +101,12 @@ export function languageRequest(text, enabled = ['ar', 'ar-TN', 'fr', 'en']) {
   if (lng === 'ar' || lng === 'ar-TN') return arabicFamily(enabled);
   return null;
 }
+
+// The customer's answer to the language list (M8): "2", "٢", "2️⃣", or a
+// language name ("français"). options = the languages in the order they were
+// listed. Returns one of options, or null.
+export function parseLanguageChoice(text, options = []) {
+  const normalized = normalize(text); // "2️⃣" → "2", "٢" → "2"
+  if (/^\d+$/.test(normalized)) return options[Number(normalized) - 1] ?? null;
+  return languageRequest(text, options);
+}

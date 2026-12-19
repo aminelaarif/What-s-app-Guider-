@@ -48,7 +48,7 @@ async function setup({ items } = {}) {
 describe('welcome messages: dashboard API', () => {
   it('owners save all languages at once; agents can only read', async () => {
     const { owner } = await setup({ items: null });
-    assert.deepEqual((await owner.agent.get(welcomeUrl(owner))).body, { items: [] });
+    assert.deepEqual((await owner.agent.get(welcomeUrl(owner))).body, { items: [], askLanguage: true, languageMenuPreview: null });
 
     const saved = await saveWelcome(owner, [
       { language: 'fr', body: '  Bonjour !  ', isEnabled: true },
@@ -197,5 +197,86 @@ describe('welcome text and language choice (internal API)', () => {
     assert.equal(notOffered.status, 422);
     assert.equal(notOffered.body.error.code, 'LANGUAGE_NOT_ENABLED');
     assert.equal((await lang({ language: 'de' })).status, 422);
+  });
+});
+
+describe('language list before the welcome', () => {
+  it('first message → numbered list; "2" → welcome in that language', async () => {
+    const { gw, write } = await setup();
+    const first = await write('Aslema');
+    assert.equal(first.event.payload.flags.welcome_step, 'ask_language');
+
+    const token = tokenFor(first);
+    const menu = await internal('post', '/language-menu', token).send({});
+    assert.equal(menu.status, 200);
+    assert.equal(menu.body.send, true);
+    assert.deepEqual(menu.body.options, ['ar-TN', 'fr']);
+    assert.equal(menu.body.text, '👋 Padel Club\nعسلامة · Bonjour\nاختار اللغة · Choisissez votre langue\n1️⃣ تونسي\n2️⃣ Français');
+    // Same event again (n8n retry): same list, nothing changes.
+    assert.equal((await internal('post', '/language-menu', token).send({})).body.text, menu.body.text);
+
+    const choice = await write('2️⃣');
+    assert.equal(choice.event.payload.message.language_choice, 'fr');
+    assert.equal(choice.event.payload.flags.welcome_step, 'welcome');
+
+    // Sending the welcome clears the "waiting for a choice" state.
+    const sent = await internal('post', '/messages/send', tokenFor(choice)).set('Idempotency-Key', `${choice.event.id}:welcome`)
+      .send({ type: 'text', text: 'Bonjour !', automation_source: 'welcome' });
+    assert.equal(sent.status, 202);
+    const conv = await t.prisma.conversations.findFirst({ where: { id: choice.conversation.id } });
+    assert.deepEqual(conv.automation_state, {});
+    const after = await write('2');
+    assert.equal(after.event.payload.message.language_choice, null, 'no list pending any more');
+    assert.equal(after.event.payload.flags.welcome_step, 'none');
+    assert.equal(gw.provider.sent.length, 1);
+  });
+
+  it('unclear answer → asks once more, then welcomes anyway', async () => {
+    const { write } = await setup();
+    const first = await write('Aslema');
+    await internal('post', '/language-menu', tokenFor(first)).send({});
+
+    const unclear = await write('ok');
+    assert.equal(unclear.event.payload.message.language_choice, null);
+    assert.equal(unclear.event.payload.flags.welcome_step, 'ask_language');
+    const again = await internal('post', '/language-menu', tokenFor(unclear)).send({});
+    assert.equal(again.body.send, true);
+    assert.match(again.body.text, /ابعث النومرو برك · Répondez avec le numéro/);
+
+    const stillUnclear = await write('5');
+    assert.equal(stillUnclear.event.payload.message.language_choice, null, 'there is no 5th language');
+    assert.equal(stillUnclear.event.payload.flags.welcome_step, 'welcome', "don't ask forever");
+  });
+
+  it('two quick first messages get one list', async () => {
+    const { write } = await setup();
+    const a = await write('Aslema');
+    const b = await write('9adeh?');
+    assert.equal((await internal('post', '/language-menu', tokenFor(a)).send({})).body.send, true);
+    const second = await internal('post', '/language-menu', tokenFor(b)).send({});
+    assert.deepEqual(second.body, { send: false, reason: 'already_asked' });
+  });
+
+  it('no list when the customer names a language, has one saved, or the switch is off', async () => {
+    const { owner, write } = await setup();
+    assert.equal((await write('français')).event.payload.flags.welcome_step, 'welcome');
+
+    const who = customer(2, 'Lina');
+    const r = await write('Aslema', who);
+    await t.prisma.customers.updateMany({ where: { id: r.customer.id }, data: { language: 'fr' } });
+    assert.equal((await write('Aslema', who)).event.payload.flags.welcome_step, 'welcome');
+
+    const off = await owner.agent.put(welcomeUrl(owner)).set('X-CSRF-Token', owner.csrf).send({
+      items: [{ language: 'ar-TN', body: 'Aslema', isEnabled: true }, { language: 'fr', body: 'Bonjour', isEnabled: true }],
+      askLanguage: false,
+    });
+    assert.equal(off.body.askLanguage, false);
+    assert.equal((await write('Hi', customer(3, 'New'))).event.payload.flags.welcome_step, 'welcome');
+  });
+
+  it('no list with a welcome in only one language', async () => {
+    const { owner, write } = await setup({ items: [{ language: 'fr', body: 'Bonjour', isEnabled: true }] });
+    assert.equal((await write('Aslema')).event.payload.flags.welcome_step, 'welcome');
+    assert.equal((await owner.agent.get(welcomeUrl(owner))).body.languageMenuPreview, null);
   });
 });

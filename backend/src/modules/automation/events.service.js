@@ -8,25 +8,45 @@
 import { randomUUID } from 'node:crypto';
 import { prisma } from '../../lib/db.js';
 import { normalize } from '../../lib/textNormalize.js';
-import { detectLanguage, languageRequest } from '../../lib/languageDetect.js';
+import { detectLanguage, languageRequest, parseLanguageChoice } from '../../lib/languageDetect.js';
 import * as businessesRepo from '../businesses/businesses.repository.js';
 import * as welcomeRepo from '../welcome/welcome.repository.js';
+import { welcomeStep } from '../welcome/welcome.service.js';
 import * as eventsRepo from './webhookEvents.repository.js';
 
 export const SCHEMA_VERSION = '1.0';
 
 // Flags: decisions the backend makes so n8n doesn't have to.
-// needs_welcome (M8): the customer was never welcomed on this number and the
-// business has a welcome text switched on. Opening hours (M9) and fallback
-// (M10) still hold values that make n8n do nothing extra.
-async function flagsFor({ business, customer }, { trx } = {}) {
-  const needsWelcome = !customer.welcomed_at && (await welcomeRepo.hasEnabled(business.id, { trx }));
-  return { needs_welcome: needsWelcome, is_open_now: true, away_allowed: false, fallback_allowed: false };
+// needs_welcome (M8): never welcomed on this number, and the business has a
+// welcome text switched on. welcome_step (M8): what to do about it now:
+// 'none', 'ask_language' (send the numbered language list) or 'welcome'.
+// Opening hours (M9) and fallback (M10) still hold values that make n8n do nothing extra.
+async function flagsFor({ business, customer, conversation, language = {} }, { trx } = {}) {
+  const templates = await welcomeRepo.listForBusiness(business.id, { trx });
+  const step = welcomeStep({ business, customer, conversation, templates, languageRequest: language.request, languageChoice: language.choice });
+  const needsWelcome = !customer.welcomed_at && templates.some((t) => t.is_enabled && t.body.trim());
+  return { needs_welcome: needsWelcome, welcome_step: step, is_open_now: true, away_allowed: false, fallback_allowed: false };
+}
+
+// The language facts about a message (M8, for workflow 10). Each is one of the
+// business's enabled languages, or null.
+//   detected: a guess from the words ("Bonjour, combien…" → fr)
+//   request:  the message IS a language name ("français", "english", "tounsi")
+//   choice:   the answer to the language list we sent ("2" → the 2nd language listed)
+function messageLanguage(business, conversation, body) {
+  if (!body) return { detected: null, request: null, choice: null };
+  const state = conversation.automation_state ?? {};
+  const options = state.awaiting === 'language_choice' ? (state.options ?? []).filter((l) => business.enabled_languages.includes(l)) : [];
+  return {
+    detected: detectLanguage(body, business.enabled_languages),
+    request: languageRequest(body, business.enabled_languages),
+    choice: options.length ? parseLanguageChoice(body, options) : null,
+  };
 }
 
 const iso = (value) => (value ? new Date(value).toISOString() : null);
 
-async function contextParts({ business, account, customer, conversation, isNewCustomer = false }, { trx } = {}) {
+async function contextParts({ business, account, customer, conversation, isNewCustomer = false, language }, { trx } = {}) {
   return {
     business: {
       id: business.id,
@@ -56,7 +76,7 @@ async function contextParts({ business, account, customer, conversation, isNewCu
       assigned_member_id: conversation.assigned_member_id ?? null,
       automation_state: conversation.automation_state ?? {},
     },
-    flags: await flagsFor({ business, customer }, { trx }),
+    flags: await flagsFor({ business, customer, conversation, language }, { trx }),
   };
 }
 
@@ -73,7 +93,8 @@ function skipReason({ business, customer, conversation }) {
 export async function recordMessageReceived(trx, { businessId, account, customer, conversation, message }) {
   const business = await businessesRepo.findById(businessId, { trx });
   const id = randomUUID();
-  const parts = { business, account, customer, conversation, isNewCustomer: customer.is_new };
+  const language = messageLanguage(business, conversation, message.body);
+  const parts = { business, account, customer, conversation, isNewCustomer: customer.is_new, language };
   const payload = {
     schema_version: SCHEMA_VERSION,
     event_id: id,
@@ -86,12 +107,10 @@ export async function recordMessageReceived(trx, { businessId, account, customer
       type: message.type,
       text: message.body ?? null,
       text_normalized: message.body ? normalize(message.body) : '',
-      // M8, for workflow 10 (Customer Identification). Both are always one of
-      // the business's enabled languages, or null.
-      // detected_language: a guess from the words ("Bonjour, combien…" → fr).
-      // language_request: the message IS a choice ("français", "english", "tounsi").
-      detected_language: message.body ? detectLanguage(message.body, business.enabled_languages) : null,
-      language_request: message.body ? languageRequest(message.body, business.enabled_languages) : null,
+      // M8, for workflow 10 (Customer Identification): see messageLanguage().
+      detected_language: language.detected,
+      language_request: language.request,
+      language_choice: language.choice,
       media: message.media ? { mimetype: message.media.mimetype ?? null, filename: message.media.filename ?? null } : null,
       quoted_message_id: message.quoted_provider_message_id ?? null,
       timestamp: iso(message.provider_timestamp),

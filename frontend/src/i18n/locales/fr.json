@@ -358,7 +358,8 @@
     "automationSources": {
       "welcome": "Bienvenue",
       "language": "Langue",
-      "test": "Test"
+      "test": "Test",
+      "language_menu": "Liste des langues"
     }
   },
   "automation": {
@@ -407,7 +408,7 @@
     "howOnceTitle": "Envoyé une seule fois par client",
     "howOnce": "Un client reçoit le message de bienvenue à son premier message sur chacun de vos numéros WhatsApp. Les clients qui ont écrit avant aujourd’hui, ou à qui vous avez écrit en premier, ne le reçoivent pas.",
     "howLanguageTitle": "Dans la langue du client",
-    "howLanguage": "Un client peut choisir en envoyant le nom d’une langue (« français », « english », « tounsi »). Sinon, la langue est devinée à partir de son message. S’il n’y a pas de texte dans cette langue, celui en {{language}} est utilisé.",
+    "howLanguage": "Avec la liste des langues, le client choisit un numéro. Sinon, il peut envoyer le nom d’une langue (« français », « english », « tounsi »), ou la langue est devinée à partir de son message. S’il n’y a pas de texte dans cette langue, celui en {{language}} est utilisé.",
     "defaultBadge": "Langue par défaut",
     "notEnabledBadge": "Désactivée dans les paramètres",
     "emptyHint": "Pas de texte : rien n’est envoyé dans cette langue.",
@@ -422,6 +423,13 @@
     },
     "previewTitle": "Aperçu sur WhatsApp",
     "previewEmpty": "Écrivez un message pour voir l’aperçu.",
-    "exampleName": "Sami"
+    "exampleName": "Sami",
+    "askTitle": "Demander d’abord la langue",
+    "askDescription": "Un nouveau client reçoit d’abord la liste numérotée de vos langues, puis la bienvenue dans celle qu’il choisit.",
+    "askNeedsTwo": "Activez un texte de bienvenue dans au moins deux langues pour utiliser la liste. En attendant, la bienvenue est envoyée directement.",
+    "askStep1": "Le client écrit pour la première fois et reçoit cette liste.",
+    "askStep2": "Il répond avec un numéro (ou le nom d’une langue).",
+    "askStep3": "Il reçoit votre bienvenue dans cette langue, et les réponses suivantes l’utilisent aussi. Après deux réponses pas claires, la bienvenue part dans votre langue par défaut.",
+    "askPreviewAfterSave": "Enregistrez pour voir la liste."
   }
 }

@@ -15,7 +15,7 @@ export function useWelcomeMessages(businessId) {
 export function useSaveWelcomeMessages(businessId) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (items) => api(`/businesses/${businessId}/welcome-messages`, { method: 'PUT', body: { items } }),
+    mutationFn: ({ items, askLanguage }) => api(`/businesses/${businessId}/welcome-messages`, { method: 'PUT', body: { items, askLanguage } }),
     onSuccess: (data) => queryClient.setQueryData(welcomeKey(businessId), data),
   });
 }

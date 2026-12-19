@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { detectLanguage, languageRequest } from '../../src/lib/languageDetect.js';
+import { detectLanguage, languageRequest, parseLanguageChoice } from '../../src/lib/languageDetect.js';
 
 const ALL = ['ar', 'ar-TN', 'fr', 'en'];
 
@@ -51,5 +51,19 @@ describe('languageRequest', () => {
   it('maps Arabic to Tunisian (and back) when only one is offered', () => {
     assert.equal(languageRequest('عربي', ['ar-TN', 'fr']), 'ar-TN');
     assert.equal(languageRequest('tounsi', ['ar', 'fr']), 'ar');
+  });
+});
+
+describe('parseLanguageChoice', () => {
+  const options = ['ar-TN', 'fr', 'en'];
+  it('accepts the number in any form, or a language name', () => {
+    assert.equal(parseLanguageChoice('1', options), 'ar-TN');
+    assert.equal(parseLanguageChoice('2️⃣', options), 'fr');
+    assert.equal(parseLanguageChoice('٣', options), 'en');
+    assert.equal(parseLanguageChoice(' 2. ', options), 'fr');
+    assert.equal(parseLanguageChoice('English', options), 'en');
+  });
+  it('returns null for anything else', () => {
+    for (const text of ['4', '0', 'ok', '12', 'bonjour', '']) assert.equal(parseLanguageChoice(text, options), null, text);
   });
 });

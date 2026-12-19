@@ -18,10 +18,10 @@
     },
     {
       "parameters": {
-        "jsCode": "// 20 Welcome Message: greet a customer the first time they write to this number.\n// Input: { event, language, ... } from workflow 10.\n// The backend already decided if a welcome is needed (event.flags.needs_welcome:\n// never welcomed on this number, and the business has a welcome switched on).\n// This node fetches the text in the customer's language, with the name filled in.\nconst input = $input.first().json;\nconst e = input.event;\n\nasync function call(method, path, body) {\n  try {\n    const res = await this.helpers.httpRequest({\n      method,\n      url: $env.BACKEND_INTERNAL_URL + '/internal/v1' + path,\n      headers: { Authorization: 'Bearer ' + $env.N8N_INTERNAL_API_KEY, 'X-Context-Token': e.context_token },\n      body,\n      json: true,\n      timeout: 10000,\n      returnFullResponse: true,\n      ignoreHttpStatusErrors: true,\n    });\n    return { status: res.statusCode, body: res.body };\n  } catch (error) {\n    return { status: null, body: null, error: error.message };\n  }\n}\nasync function reportWarning(nodeName, res, what) {\n  const code = (res.body && res.body.error && res.body.error.code) || (res.status ? 'HTTP_' + res.status : 'NETWORK_ERROR');\n  await call.call(this, 'POST', '/automation/errors', {\n    event_id: e.event_id,\n    workflow_name: $workflow.name,\n    workflow_execution_id: String($execution.id),\n    node_name: nodeName,\n    error_code: code,\n    message: what + ': ' + (res.error || (res.body && res.body.error && res.body.error.message) || 'HTTP ' + res.status),\n    severity: 'warning',\n  });\n}\n\nif (!e.flags || !e.flags.needs_welcome) {\n  return [{ json: { ...input, welcome_handled: false, welcome_reason: 'not_needed' } }];\n}\nconst res = await call.call(this, 'GET', '/welcome?language=' + encodeURIComponent(input.language || ''));\nif (res.status === 404) return [{ json: { ...input, welcome_handled: false, welcome_reason: 'no_welcome_text' } }];\nif (res.status !== 200) {\n  await reportWarning.call(this, 'Get welcome text', res, 'Could not load the welcome message');\n  return [{ json: { ...input, welcome_handled: false, welcome_reason: 'error' } }];\n}\nif (res.body.already_welcomed) {\n  // Another message from this customer was faster: its event sends the welcome.\n  return [{ json: { ...input, welcome_handled: true, welcome_reason: 'already_welcomed' } }];\n}\nreturn [{\n  json: {\n    ...input,\n    welcome_handled: true,\n    welcome_reason: 'sending',\n    // What workflow 80 needs. automation_source 'welcome' makes the backend mark\n    // the customer as welcomed, and refuse a second welcome (409 ALREADY_WELCOMED).\n    reply: { context_token: e.context_token, event_id: e.event_id, step: 'welcome', text: res.body.text, automation_source: 'welcome' },\n  },\n}];\n"
+        "jsCode": "// 20 Welcome Message: greet a customer the first time they write to this number.\n// Input: { event, language, ... } from workflow 10.\n// The backend already decided what to do (event.flags.welcome_step):\n//   'none'          already welcomed, or no welcome switched on\n//   'ask_language'  send the numbered language list first (\"1️⃣ تونسي  2️⃣ Français\")\n//   'welcome'       send the welcome now, in `language` (chosen, saved, guessed or default)\nconst input = $input.first().json;\nconst e = input.event;\n\nasync function call(method, path, body) {\n  try {\n    const res = await this.helpers.httpRequest({\n      method,\n      url: $env.BACKEND_INTERNAL_URL + '/internal/v1' + path,\n      headers: { Authorization: 'Bearer ' + $env.N8N_INTERNAL_API_KEY, 'X-Context-Token': e.context_token },\n      body,\n      json: true,\n      timeout: 10000,\n      returnFullResponse: true,\n      ignoreHttpStatusErrors: true,\n    });\n    return { status: res.statusCode, body: res.body };\n  } catch (error) {\n    return { status: null, body: null, error: error.message };\n  }\n}\nasync function reportWarning(nodeName, res, what) {\n  const code = (res.body && res.body.error && res.body.error.code) || (res.status ? 'HTTP_' + res.status : 'NETWORK_ERROR');\n  await call.call(this, 'POST', '/automation/errors', {\n    event_id: e.event_id,\n    workflow_name: $workflow.name,\n    workflow_execution_id: String($execution.id),\n    node_name: nodeName,\n    error_code: code,\n    message: what + ': ' + (res.error || (res.body && res.body.error && res.body.error.message) || 'HTTP ' + res.status),\n    severity: 'warning',\n  });\n}\n\nconst flags = e.flags || {};\nconst step = flags.welcome_step || (flags.needs_welcome ? 'welcome' : 'none');\nconst done = (handled, result, reply) => [{ json: { ...input, welcome_handled: handled, welcome_result: result, reply: reply || null } }];\nconst reply = (stepName, text, source) => ({ context_token: e.context_token, event_id: e.event_id, step: stepName, text, automation_source: source });\n\nif (step === 'none') return done(false, 'not_needed');\n\nif (step === 'ask_language') {\n  // The backend remembers it asked, so the answer (\"2\") arrives as event.message.language_choice.\n  const res = await call.call(this, 'POST', '/language-menu', {});\n  if (res.status === 200 && res.body.send) return done(true, 'language_menu', reply('language_menu', res.body.text, 'language_menu'));\n  if (res.status === 200 && ['already_asked', 'already_welcomed'].includes(res.body.reason)) return done(true, res.body.reason);\n  if (res.status !== 200) await reportWarning.call(this, 'Decide welcome step', res, 'Could not prepare the language list');\n  // Otherwise (e.g. only one language has a welcome now): welcome straight away.\n}\n\nconst res = await call.call(this, 'GET', '/welcome?language=' + encodeURIComponent(input.language || ''));\nif (res.status === 404) return done(false, 'no_welcome_text');\nif (res.status !== 200) {\n  await reportWarning.call(this, 'Decide welcome step', res, 'Could not load the welcome message');\n  return done(false, 'error');\n}\n// Another message from this customer was faster: its event sends the welcome.\nif (res.body.already_welcomed) return done(true, 'already_welcomed');\n// automation_source 'welcome' makes the backend mark the customer as welcomed,\n// and refuse a second welcome (409 ALREADY_WELCOMED).\nreturn done(true, 'welcome', reply('welcome', res.body.text, 'welcome'));\n"
       },
       "id": "e0000000-0000-4000-8000-000000000002",
-      "name": "Get welcome text",
+      "name": "Decide welcome step",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
@@ -65,7 +65,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Hands the welcome to workflow 80 (Send Message), the only place that sends.\nreturn [{ json: $input.first().json.reply }];\n"
+        "jsCode": "// Hands the reply (language list or welcome) to workflow 80 (Send Message), the only place that sends.\nreturn [{ json: $input.first().json.reply }];\n"
       },
       "id": "e0000000-0000-4000-8000-000000000004",
       "name": "Build welcome reply",
@@ -107,7 +107,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Back to workflow 00 with the input it gave us, plus what happened.\nconst input = $('Get welcome text').first().json;\nconst sent = $input.first().json;\nreturn [{ json: { ...input, reply: undefined, welcome_sent: Boolean(sent.sent), welcome_send_result: sent.reason || null } }];\n"
+        "jsCode": "// Back to workflow 00 with the input it gave us, plus what happened.\nconst input = $('Decide welcome step').first().json;\nconst sent = $input.first().json;\nreturn [{ json: { ...input, reply: null, welcome_sent: Boolean(sent.sent), welcome_send_result: sent.reason || null } }];\n"
       },
       "id": "e0000000-0000-4000-8000-000000000006",
       "name": "Done",
@@ -137,14 +137,14 @@
       "main": [
         [
           {
-            "node": "Get welcome text",
+            "node": "Decide welcome step",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Get welcome text": {
+    "Decide welcome step": {
       "main": [
         [
           {

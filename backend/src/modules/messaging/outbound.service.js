@@ -49,6 +49,11 @@ export function createOutboundService({ outboundQueue, broker }) {
             data: { welcomed_at: new Date() },
           });
           if (!claimed.count) throw errors.conflict('ALREADY_WELCOMED', 'This customer has already received the welcome message.');
+          // The language list (if one was sent) has been answered: stop waiting for a choice.
+          await trx.$executeRaw`
+            UPDATE conversations SET automation_state = '{}'::jsonb, updated_at = now()
+            WHERE business_id = CAST(${businessId} AS uuid) AND id = CAST(${conversationId} AS uuid)
+              AND automation_state->>'awaiting' = 'language_choice'`;
         }
         const inserted = await messagesRepo.insertOutbound(
           businessId,

@@ -11,4 +11,6 @@ const item = z.object({
 export const putWelcomeBody = z.object({
   items: z.array(item).max(LANGUAGES.length)
     .refine((items) => new Set(items.map((i) => i.language)).size === items.length, 'Each language can appear only once.'),
+  // Send the numbered language list before the welcome (businesses.welcome_ask_language).
+  askLanguage: z.boolean().optional(),
 }).strict();
