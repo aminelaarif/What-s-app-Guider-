@@ -87,6 +87,9 @@ export function Thread({ businessId, conversationId }) {
             <span dir="ltr">{conv.customer.phoneNumber ?? t('inbox.hiddenNumber')}</span>
             {' · '}
             {t('inbox.customerSince', { date: formatDateTime(conv.customer.firstContactAt, i18n.language) })}
+            {conv.customer.language && (
+              <>{' · '}{t('inbox.repliesIn', { language: t(`languages.${conv.customer.language}`) })}</>
+            )}
             {!selectedNumber && numberLabel(accounts.data, conv.whatsappAccountId, t) && (
               <>{' · '}{t('inbox.receivedOn', { label: numberLabel(accounts.data, conv.whatsappAccountId, t) })}</>
             )}

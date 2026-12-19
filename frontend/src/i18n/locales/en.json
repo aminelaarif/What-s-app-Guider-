@@ -352,7 +352,15 @@
     "notConnected": "WhatsApp is not connected, so replies can’t be sent right now.",
     "goToConnections": "Go to WhatsApp connections",
     "removedNumber": "Removed number",
-    "receivedOn": "on {{label}}"
+    "receivedOn": "on {{label}}",
+    "repliesIn": "replies in {{language}}",
+    "fromAutomationSource": "Automation · {{source}}",
+    "automationSources": {
+      "welcome": "Welcome",
+      "language": "Language",
+      "test": "Test",
+      "language_menu": "Language list"
+    }
   },
   "automation": {
     "subtitle": "Is the automation engine working, and what did it do with your customers' messages?",
@@ -391,5 +399,37 @@
       "N8N_DELIVERY_FAILED": "A customer message could not be handed to the automation engine after several tries. It was not answered automatically.",
       "N8N_NOT_PROCESSED": "The automation engine received a message but didn't finish handling it. Check its executions in n8n."
     }
+  },
+  "welcome": {
+    "subtitle": "The first reply a new customer gets, in their language.",
+    "automationOff": "Automatic replies are turned off for this business, so no welcome is sent. Turn them on in",
+    "noneActive": "No welcome message is switched on yet: new customers get no greeting.",
+    "saved": "Welcome messages saved.",
+    "howOnceTitle": "Sent once per customer",
+    "howOnce": "A customer gets the welcome on the first message they send to each of your WhatsApp numbers. Customers who wrote before today, or that you wrote to first, don’t get it.",
+    "howLanguageTitle": "In the customer’s language",
+    "howLanguage": "With the language list on, the customer picks a number. Otherwise they can send a language name (\"français\", \"english\", \"tounsi\"), or the language is guessed from their message. If there’s no text in that language, the {{language}} one is used.",
+    "defaultBadge": "Default language",
+    "notEnabledBadge": "Turned off in Settings",
+    "emptyHint": "No text: nothing is sent in this language.",
+    "activeHint": "On: new customers who write in this language get this message.",
+    "pausedHint": "Paused: this text is kept but not sent.",
+    "toggleLabel": "Send the welcome in {{language}}",
+    "textLabel": "Welcome text",
+    "useExample": "Use an example",
+    "placeholders": {
+      "customer_name": "Customer name",
+      "business_name": "Business name"
+    },
+    "previewTitle": "Preview on WhatsApp",
+    "previewEmpty": "Write a message to see the preview.",
+    "exampleName": "Sami",
+    "askTitle": "Ask for the language first",
+    "askDescription": "A new customer first gets a numbered list of your languages, then the welcome in the one they pick.",
+    "askNeedsTwo": "Switch on a welcome text in at least two languages to use the list. Until then, the welcome is sent straight away.",
+    "askStep1": "The customer writes for the first time and gets this list.",
+    "askStep2": "They answer with a number (or a language name).",
+    "askStep3": "They get your welcome in that language, and later replies use it too. If the answer isn’t clear twice, the welcome is sent in your default language.",
+    "askPreviewAfterSave": "Save to see the list."
   }
 }

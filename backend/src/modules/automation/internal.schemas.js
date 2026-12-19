@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { LANGUAGES } from '../../lib/languages.js';
 
 // n8n builds keys as "<event_id>:<step>", e.g. "4f6c…:welcome".
 export const internalIdempotencyKey = z.string().regex(/^[A-Za-z0-9_.:-]{8,200}$/);
@@ -40,4 +41,17 @@ export const workflowErrorBody = z.object({
   node_name: z.string().max(200).nullish(),
   message: z.string().max(2000).nullish(),
   execution_url: z.string().max(500).nullish(),
+}).strict();
+
+// GET /welcome?language=fr (M8)
+export const welcomeQuery = z.object({
+  language: z.enum(LANGUAGES).optional(),
+});
+
+// POST /customer/language (M8, workflow 10)
+// only_if_empty: save a *detected* language only if none is saved yet, so a
+// guess never overwrites what the customer chose.
+export const customerLanguageBody = z.object({
+  language: z.enum(LANGUAGES),
+  only_if_empty: z.boolean().default(false),
 }).strict();

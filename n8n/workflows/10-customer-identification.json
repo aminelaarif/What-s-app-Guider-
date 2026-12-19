@@ -1,0 +1,57 @@
+{
+  "id": "waCustomerIdn010",
+  "name": "10 Customer Identification",
+  "active": false,
+  "nodes": [
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "id": "d0000000-0000-4000-8000-000000000001",
+      "name": "When called by another workflow",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// 10 Customer Identification: which language do we answer this customer in?\n// Input: { event, ... } from workflow 00. Output: the same, plus\n//   language            the reply language (always one the business has enabled)\n//   language_requested  true if the message itself was a choice (\"français\")\n//   confirmation_text   \"C'est noté...\" in that language (sent by 00 if nothing else is)\n//\n// Order (docs/03 section 8.2):\n//   1. The customer picks from the list (\"2\") or names a language → save it, always\n//   2. The language already saved for this customer            → keep it\n//   3. A guess from this message's words (backend's detector)  → save it, only if none saved yet\n//   4. The business default language\n// The backend does the detection (unit-tested in backend/src/lib/languageDetect.js);\n// n8n only applies the order above.\nconst input = $input.first().json;\nconst e = input.event;\n\nasync function call(method, path, body) {\n  try {\n    const res = await this.helpers.httpRequest({\n      method,\n      url: $env.BACKEND_INTERNAL_URL + '/internal/v1' + path,\n      headers: { Authorization: 'Bearer ' + $env.N8N_INTERNAL_API_KEY, 'X-Context-Token': e.context_token },\n      body,\n      json: true,\n      timeout: 10000,\n      returnFullResponse: true,\n      ignoreHttpStatusErrors: true,\n    });\n    return { status: res.statusCode, body: res.body };\n  } catch (error) {\n    return { status: null, body: null, error: error.message };\n  }\n}\nasync function reportWarning(nodeName, res, what) {\n  const code = (res.body && res.body.error && res.body.error.code) || (res.status ? 'HTTP_' + res.status : 'NETWORK_ERROR');\n  await call.call(this, 'POST', '/automation/errors', {\n    event_id: e.event_id,\n    workflow_name: $workflow.name,\n    workflow_execution_id: String($execution.id),\n    node_name: nodeName,\n    error_code: code,\n    message: what + ': ' + (res.error || (res.body && res.body.error && res.body.error.message) || 'HTTP ' + res.status),\n    severity: 'warning',\n  });\n}\n\nconst enabled = e.business.enabled_languages || [];\n// language_choice: the answer to the language list (\"2\"); language_request: a language name.\nconst requested = e.message.language_choice || e.message.language_request;\nconst saved = enabled.includes(e.customer.language) ? e.customer.language : null;\nconst detected = e.message.detected_language;\n\nlet language = e.business.default_language;\nlet save = null;\nif (requested) { language = requested; save = { language: requested, only_if_empty: false }; }\nelse if (saved) language = saved;\nelse if (detected) { language = detected; save = { language: detected, only_if_empty: true }; }\n\nlet confirmation = null;\nif (save) {\n  const res = await call.call(this, 'POST', '/customer/language', save);\n  if (res.status === 200) {\n    language = res.body.language || language; // a guess may lose to a choice saved meanwhile\n    confirmation = res.body.confirmation_text;\n  } else {\n    // Not worth stopping the reply for: answer in the chosen language anyway.\n    await reportWarning.call(this, 'Pick language', res, 'Could not save the customer language');\n  }\n}\n\nreturn [{ json: { ...input, language, language_requested: Boolean(requested), confirmation_text: confirmation } }];\n"
+      },
+      "id": "d0000000-0000-4000-8000-000000000002",
+      "name": "Pick language",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "When called by another workflow": {
+      "main": [
+        [
+          {
+            "node": "Pick language",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner",
+    "errorWorkflow": "waAutoErrors0090"
+  },
+  "pinData": {},
+  "tags": [],
+  "meta": {
+    "templateCredsSetupCompleted": true
+  }
+}

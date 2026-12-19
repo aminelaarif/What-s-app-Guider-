@@ -121,7 +121,9 @@ Every call needs `Authorization: Bearer <N8N_INTERNAL_API_KEY>` **and** `X-Conte
 | GET | `/internal/v1/welcome?language=` · `/internal/v1/away?kind=` | Templates with placeholders already filled |
 | PATCH | `/internal/v1/conversation/automation-state` | Set menu position / counters (`{ automation_state }`) |
 | POST | `/internal/v1/conversation/handoff` | `{ reason }`: switch to human, notify dashboard |
-| POST | `/internal/v1/customer/mark-welcomed` | Sets `customers.welcomed_at` (also done automatically when `automation_source=welcome` is sent) |
+| POST | `/internal/v1/language-menu` | **(M8)** Numbered language list for a new customer; remembers it's waiting for the answer. `{ send, text, options }` or `{ send: false, reason }` |
+| POST | `/internal/v1/customer/language` | **(M8)** `{ language, only_if_empty }`: saves the customer's reply language (must be enabled for the business); returns a localized `confirmation_text` |
+| — | ~~`/internal/v1/customer/mark-welcomed`~~ | **Dropped in M8:** sending with `automation_source=welcome` marks the customer atomically and answers `409 ALREADY_WELCOMED` to a second welcome, so a separate call isn't needed |
 | POST | `/internal/v1/messages/send` | **Outgoing Message Request.** Header `Idempotency-Key` required. |
 | POST | `/internal/v1/automation/errors` | n8n reports a failure |
 | POST | `/internal/v1/automation/ack` | n8n confirms it finished processing `event_id` (status `processed` / `ignored`, plus which branch fired, for analytics) |

@@ -352,7 +352,15 @@
     "notConnected": "WhatsApp n’est pas connecté : impossible d’envoyer des réponses pour le moment.",
     "goToConnections": "Aller aux connexions WhatsApp",
     "removedNumber": "Numéro supprimé",
-    "receivedOn": "sur {{label}}"
+    "receivedOn": "sur {{label}}",
+    "repliesIn": "répond en {{language}}",
+    "fromAutomationSource": "Automatisation · {{source}}",
+    "automationSources": {
+      "welcome": "Bienvenue",
+      "language": "Langue",
+      "test": "Test",
+      "language_menu": "Liste des langues"
+    }
   },
   "automation": {
     "subtitle": "Le moteur d'automatisation fonctionne-t-il, et qu'a-t-il fait des messages de vos clients ?",
@@ -391,5 +399,37 @@
       "N8N_DELIVERY_FAILED": "Un message client n'a pas pu être transmis au moteur d'automatisation après plusieurs essais. Il n'a pas reçu de réponse automatique.",
       "N8N_NOT_PROCESSED": "Le moteur d'automatisation a reçu un message mais n'a pas fini de le traiter. Vérifiez ses exécutions dans n8n."
     }
+  },
+  "welcome": {
+    "subtitle": "La première réponse d’un nouveau client, dans sa langue.",
+    "automationOff": "Les réponses automatiques sont désactivées pour cette entreprise : aucun message de bienvenue n’est envoyé. Activez-les dans",
+    "noneActive": "Aucun message de bienvenue n’est activé : les nouveaux clients ne reçoivent pas de salutation.",
+    "saved": "Messages de bienvenue enregistrés.",
+    "howOnceTitle": "Envoyé une seule fois par client",
+    "howOnce": "Un client reçoit le message de bienvenue à son premier message sur chacun de vos numéros WhatsApp. Les clients qui ont écrit avant aujourd’hui, ou à qui vous avez écrit en premier, ne le reçoivent pas.",
+    "howLanguageTitle": "Dans la langue du client",
+    "howLanguage": "Avec la liste des langues, le client choisit un numéro. Sinon, il peut envoyer le nom d’une langue (« français », « english », « tounsi »), ou la langue est devinée à partir de son message. S’il n’y a pas de texte dans cette langue, celui en {{language}} est utilisé.",
+    "defaultBadge": "Langue par défaut",
+    "notEnabledBadge": "Désactivée dans les paramètres",
+    "emptyHint": "Pas de texte : rien n’est envoyé dans cette langue.",
+    "activeHint": "Activé : les nouveaux clients qui écrivent dans cette langue reçoivent ce message.",
+    "pausedHint": "En pause : le texte est gardé mais pas envoyé.",
+    "toggleLabel": "Envoyer la bienvenue en {{language}}",
+    "textLabel": "Texte de bienvenue",
+    "useExample": "Utiliser un exemple",
+    "placeholders": {
+      "customer_name": "Nom du client",
+      "business_name": "Nom de l’entreprise"
+    },
+    "previewTitle": "Aperçu sur WhatsApp",
+    "previewEmpty": "Écrivez un message pour voir l’aperçu.",
+    "exampleName": "Sami",
+    "askTitle": "Demander d’abord la langue",
+    "askDescription": "Un nouveau client reçoit d’abord la liste numérotée de vos langues, puis la bienvenue dans celle qu’il choisit.",
+    "askNeedsTwo": "Activez un texte de bienvenue dans au moins deux langues pour utiliser la liste. En attendant, la bienvenue est envoyée directement.",
+    "askStep1": "Le client écrit pour la première fois et reçoit cette liste.",
+    "askStep2": "Il répond avec un numéro (ou le nom d’une langue).",
+    "askStep3": "Il reçoit votre bienvenue dans cette langue, et les réponses suivantes l’utilisent aussi. Après deux réponses pas claires, la bienvenue part dans votre langue par défaut.",
+    "askPreviewAfterSave": "Enregistrez pour voir la liste."
   }
 }

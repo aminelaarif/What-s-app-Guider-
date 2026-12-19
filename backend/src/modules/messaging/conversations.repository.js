@@ -82,6 +82,8 @@ const WITH_CUSTOMER = Prisma.sql`
          cu.wa_id AS customer_wa_id,
          cu.is_blocked AS customer_is_blocked,
          cu.first_contact_at AS customer_first_contact_at,
+         cu.language AS customer_language,
+         cu.welcomed_at AS customer_welcomed_at,
          ${Prisma.raw(isoMicros('c.last_message_at'))} AS sort_key
   FROM conversations c
   JOIN customers cu ON cu.business_id = c.business_id AND cu.id = c.customer_id`;

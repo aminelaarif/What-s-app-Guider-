@@ -16,7 +16,11 @@ export function MessageBubble({ businessId, message, onRetry, retrying }) {
     ? message.senderType === 'phone'
       ? t('inbox.fromPhone')
       : message.senderType === 'automation'
-        ? t('inbox.fromAutomation')
+        ? message.automationSource
+          ? t('inbox.fromAutomationSource', {
+            source: t(`inbox.automationSources.${message.automationSource}`, { defaultValue: message.automationSource }),
+          })
+          : t('inbox.fromAutomation')
         : message.senderName
     : null;
   // A location's body is "description\nlat,lng": show only the description.

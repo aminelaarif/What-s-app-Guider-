@@ -74,6 +74,9 @@ export function toConversationDto(row) {
       phoneNumber: row.customer_phone_number,
       isBlocked: row.customer_is_blocked,
       firstContactAt: row.customer_first_contact_at,
+      // M8: the language automatic replies use, and when the welcome was sent.
+      language: row.customer_language ?? null,
+      welcomedAt: row.customer_welcomed_at ?? null,
     },
   };
 }
