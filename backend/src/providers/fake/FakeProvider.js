@@ -1,4 +1,5 @@
 // A pretend WhatsApp provider. It behaves like the real one (INITIALIZING →
+import path from 'node:path';
 // QR_PENDING → CONNECTED, disconnects, unlinking...) without Chromium or a
 // phone. Used by automated tests and for trying the dashboard locally
 // (WA_PROVIDER=fake). Never for production.
@@ -112,7 +113,9 @@ class FakeClient {
         return;
       }
       this.#emit(STATUSES.AUTHENTICATING);
-      this.#connected('21698000000');
+      // The number scanned last time (each test number remembers its own).
+      const saved = await fs.readFile(path.join(sessionDir(this.authDir, this.accountId), 'phone'), 'utf8').catch(() => '');
+      this.#connected(saved.trim() || '21698000000');
       return;
     }
     this.qrCount = 0;
@@ -138,6 +141,7 @@ class FakeClient {
     clearTimeout(this.timer);
     this.#emit(STATUSES.AUTHENTICATING);
     await fs.mkdir(sessionDir(this.authDir, this.accountId), { recursive: true });
+    await fs.writeFile(path.join(sessionDir(this.authDir, this.accountId), 'phone'), phone);
     this.#connected(phone);
     return true;
   }

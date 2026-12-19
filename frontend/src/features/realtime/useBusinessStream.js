@@ -2,7 +2,7 @@
 // updates straight into the TanStack Query cache, so every page re-renders by itself.
 import { useEffect } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { historyKey, qrKey, upsertAccount } from '../whatsapp/useWhatsApp.js';
+import { historyKey, qrKey, removeAccountFromCache, upsertAccount } from '../whatsapp/useWhatsApp.js';
 import { overviewKey } from '../overview/useOverview.js';
 import { applyStreamEvent } from '../conversations/useConversations.js';
 
@@ -30,6 +30,8 @@ export function useBusinessStream(businessId) {
       if (previous?.status !== account.status) queryClient.invalidateQueries({ queryKey: historyKey(account.id) });
       if (account.status !== 'QR_PENDING') queryClient.setQueryData(qrKey(account.id), null);
     });
+    // A number was removed (maybe by someone else, in another tab).
+    on('whatsapp.removed', ({ id }) => removeAccountFromCache(queryClient, businessId, id));
     on('whatsapp.qr', (qr) => queryClient.setQueryData(qrKey(qr.accountId), qr));
     // A message arrived (or was typed on the business phone): counters changed.
     on('conversation.updated', (conversation) => {

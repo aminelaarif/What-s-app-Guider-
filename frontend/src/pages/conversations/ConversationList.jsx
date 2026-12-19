@@ -9,7 +9,8 @@ import { Spinner } from '../../components/ui/Spinner.jsx';
 import { cn } from '../../components/ui/cn.js';
 import { errorMessage } from '../../lib/errors.js';
 import { useNow } from '../../lib/relativeTime.js';
-import { customerName, initials, previewText, shortTime } from './format.js';
+import { customerName, initials, numberLabel, previewText, shortTime } from './format.js';
+import { useWhatsAppAccounts } from '../../features/whatsapp/useWhatsApp.js';
 
 const TABS = ['open', 'pending', 'resolved', 'all'];
 
@@ -39,6 +40,7 @@ export function ConversationList({ businessId, selectedId }) {
   const q = useDebounced(search.trim(), 300);
   const list = useConversationList(businessId, { status, unread, q });
   const items = list.data?.pages.flatMap((p) => p.items) ?? [];
+  const { data: accounts } = useWhatsAppAccounts(businessId);
 
   return (
     <div className="flex h-full flex-col">
@@ -115,9 +117,10 @@ export function ConversationList({ businessId, selectedId }) {
                         </span>
                       )}
                     </div>
-                    {status === 'all' && c.status !== 'open' && (
-                      <p className="mt-1 text-xs text-slate-400">{t(`inbox.status.${c.status}`)}</p>
-                    )}
+                    <ConversationTags
+                      number={numberLabel(accounts, c.whatsappAccountId, t)}
+                      status={status === 'all' && c.status !== 'open' ? t(`inbox.status.${c.status}`) : null}
+                    />
                   </div>
                 </NavLink>
               </li>
@@ -133,5 +136,21 @@ export function ConversationList({ businessId, selectedId }) {
         )}
       </div>
     </div>
+  );
+}
+
+// Small grey line under the preview: which number it came in on, and the status in "All".
+function ConversationTags({ number, status }) {
+  const { t } = useTranslation();
+  if (!number && !status) return null;
+  return (
+    <p className="mt-1 flex items-center gap-1.5 text-xs text-slate-400">
+      {number && (
+        <span className="truncate rounded bg-slate-100 px-1.5 py-0.5 text-slate-600" title={t('inbox.receivedOn', { label: number })}>
+          {number}
+        </span>
+      )}
+      {status && <span>{status}</span>}
+    </p>
   );
 }

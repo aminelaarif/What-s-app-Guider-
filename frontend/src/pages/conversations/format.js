@@ -48,3 +48,12 @@ export function previewText(preview, t) {
   const match = /^\[(\w+)\]$/.exec(preview ?? '');
   return match ? t(`inbox.types.${match[1]}`, { defaultValue: preview }) : preview ?? '';
 }
+
+// Which of the business's WhatsApp numbers a conversation came in on. Only
+// worth showing when there is more than one number (or the number was removed).
+export function numberLabel(accounts, accountId, t) {
+  if (!accounts || !accountId) return null;
+  const account = accounts.find((a) => a.id === accountId);
+  if (!account) return t('inbox.removedNumber');
+  return accounts.length > 1 ? account.label : null;
+}
