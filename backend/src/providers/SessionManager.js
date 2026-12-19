@@ -40,7 +40,8 @@ const DEFAULTS = {
   restoreStaggerMs: 5_000,
   reconcileIntervalMs: 60_000,
   watchdogIntervalMs: 60_000,
-  maxMemoryMb: 700,
+  maxMemoryMb: 1500,
+  memoryChecksBeforeRestart: 3,
   reconnectMaxAttempts: 6,
   backoffScheduleMs: DEFAULT_SCHEDULE_MS,
   stuckAfterMs: 3 * 60_000, // INITIALIZING/AUTHENTICATING for longer than this → restart
@@ -74,6 +75,7 @@ export class SessionManager {
     this.watchdog = createWatchdog({
       maxMemoryMb: this.opts.maxMemoryMb,
       healthTimeoutMs: this.opts.healthTimeoutMs,
+      memoryChecksBeforeRestart: this.opts.memoryChecksBeforeRestart,
       logger,
       onHealthy: (accountId, { memoryMb }) => this.#publishHeartbeat(accountId, memoryMb),
       onRestartNeeded: (accountId, reason) => this.restart(accountId, reason),

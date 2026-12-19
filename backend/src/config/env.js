@@ -46,7 +46,7 @@ const schema = z.object({
   WA_RESTORE_STAGGER_MS: z.coerce.number().int().min(0).default(5_000),
   WA_RECONCILE_INTERVAL_MS: z.coerce.number().int().min(1_000).default(60_000),
   WA_WATCHDOG_INTERVAL_MS: z.coerce.number().int().min(1_000).default(60_000),
-  WA_MAX_CLIENT_MEMORY_MB: z.coerce.number().int().min(100).default(700),
+  WA_MAX_CLIENT_MEMORY_MB: z.coerce.number().int().min(100).default(1500),
   WA_RECONNECT_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(50).default(6),
   // Media downloaded by the gateway (wa_media volume; the API mounts it read-only).
   MEDIA_DIR: z.string().default('/data/media'),

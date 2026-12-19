@@ -4,6 +4,10 @@
 // It only decides; SessionManager does the restart.
 const HEALTH_TIMEOUT_MS = 15_000;
 const FAILURES_BEFORE_RESTART = 2;
+// Memory must stay above the limit for this many checks in a row. WhatsApp Web
+// spikes for a few minutes after connecting (it syncs chats); restarting on a
+// spike just starts another sync and another spike, a restart loop.
+const MEMORY_CHECKS_BEFORE_RESTART = 3;
 
 export function withTimeout(promise, ms) {
   let timer;
@@ -15,8 +19,12 @@ export function withTimeout(promise, ms) {
   ]).finally(() => clearTimeout(timer));
 }
 
-export function createWatchdog({ maxMemoryMb, onHealthy, onRestartNeeded, logger, healthTimeoutMs = HEALTH_TIMEOUT_MS }) {
+export function createWatchdog({
+  maxMemoryMb, onHealthy, onRestartNeeded, logger,
+  healthTimeoutMs = HEALTH_TIMEOUT_MS, memoryChecksBeforeRestart = MEMORY_CHECKS_BEFORE_RESTART,
+}) {
   const failures = new Map(); // accountId → consecutive failed checks
+  const overMemory = new Map(); // accountId → consecutive checks above maxMemoryMb
 
   return {
     async check(accountId, client) {
@@ -42,14 +50,22 @@ export function createWatchdog({ maxMemoryMb, onHealthy, onRestartNeeded, logger
       const memoryMb = await client.memoryUsageMb().catch(() => null);
       logger.debug({ accountId, memoryMb }, 'watchdog: ok');
       if (memoryMb && memoryMb > maxMemoryMb) {
-        logger.warn({ accountId, memoryMb, maxMemoryMb }, 'watchdog: memory limit exceeded');
-        await onRestartNeeded(accountId, 'MEMORY_LIMIT');
-        return;
+        const count = (overMemory.get(accountId) ?? 0) + 1;
+        overMemory.set(accountId, count);
+        logger.warn({ accountId, memoryMb, maxMemoryMb, checksOverLimit: count, restartAfter: memoryChecksBeforeRestart }, 'watchdog: memory above limit');
+        if (count >= memoryChecksBeforeRestart) {
+          overMemory.delete(accountId);
+          await onRestartNeeded(accountId, 'MEMORY_LIMIT');
+          return;
+        }
+      } else {
+        overMemory.delete(accountId);
       }
       await onHealthy(accountId, { memoryMb });
     },
     forget(accountId) {
       failures.delete(accountId);
+      overMemory.delete(accountId);
     },
   };
 }

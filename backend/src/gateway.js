@@ -113,7 +113,7 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.listen(env.GATEWAY_PORT, () => {
-  logger.info({ port: env.GATEWAY_PORT, provider: provider.name, workerId: env.WORKER_ID }, 'gateway ready');
+  logger.info({ port: env.GATEWAY_PORT, provider: provider.name, workerId: env.WORKER_ID, maxClientMemoryMb: env.WA_MAX_CLIENT_MEMORY_MB }, 'gateway ready');
 });
 
 // Platform alert: the gateway restarting over and over usually means a crash loop.

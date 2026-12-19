@@ -128,7 +128,10 @@ class WwebjsClient {
           waWebVersion,
         },
       });
-      this.#catchUp().catch((err) => this.log.warn({ err: err.message }, 'catch-up of missed messages failed'));
+      this.#catchUp().catch((err) => {
+        // "Target closed" while we are closing the browser on purpose is expected.
+        if (!this.closing) this.log.warn({ err: err.message }, 'catch-up of missed messages failed');
+      });
     });
 
     // message_create fires for every new message: the customer's, and the ones
@@ -266,6 +269,7 @@ class WwebjsClient {
   }
 
   // Memory of this client's whole Chromium process tree, in MB.
+  // Counts PSS (shared memory split between processes), see processMemory.js.
   async memoryUsageMb() {
     return processTreeMemoryMb(this.client.pupBrowser?.process()?.pid);
   }

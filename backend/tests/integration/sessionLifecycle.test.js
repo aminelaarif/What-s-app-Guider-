@@ -152,7 +152,10 @@ describe('watchdog', () => {
     const gw = await t.startFakeGateway({ options: { maxMemoryMb: 500 } });
     const { id } = await connectedAccount(gw);
     gw.provider.simulateMemory(id, 900);
-    await gw.manager.watchdogTick();
+    await gw.manager.watchdogTick(); // 1st check over the limit: only a warning
+    await gw.manager.watchdogTick(); // 2nd
+    assert.ok(!(await history(id)).some((e) => e.reason === 'MEMORY_LIMIT'), 'no restart on a short spike');
+    await gw.manager.watchdogTick(); // 3rd in a row → restart
     await waitFor(async () => (await history(id)).some((e) => e.reason === 'MEMORY_LIMIT'), { message: 'memory restart' });
     await waitForStatus(id, 'CONNECTED');
   });
