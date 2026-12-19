@@ -1,41 +1,56 @@
 // Memory used by a process and all its children, in MB (Linux only).
 // Chromium runs as many processes (browser, renderer, GPU...), so measuring
 // only the main one would hide most of the usage.
+//
+// We add up PSS, not RSS. Chromium's processes share a lot of memory (the
+// browser code, fonts, shared buffers). RSS counts that shared memory once
+// per process, so the sum can be 2-4x the real use and made the watchdog
+// restart healthy clients for "using too much memory". PSS splits each shared
+// page between the processes that use it, so the sum is the true total.
 import fs from 'node:fs/promises';
 
-async function readStat(pid) {
+async function memoryKb(pid) {
+  try {
+    const rollup = await fs.readFile(`/proc/${pid}/smaps_rollup`, 'utf8');
+    const pss = rollup.match(/^Pss:\s+(\d+)/m)?.[1];
+    if (pss !== undefined) return Number(pss);
+  } catch {
+    // older kernels have no smaps_rollup: fall back to RSS below
+  }
+  const status = await fs.readFile(`/proc/${pid}/status`, 'utf8');
+  return Number(status.match(/VmRSS:\s+(\d+)/)?.[1] ?? 0);
+}
+
+async function parentPid(pid) {
   try {
     const stat = await fs.readFile(`/proc/${pid}/stat`, 'utf8');
     // Field 4 is the parent pid; the command name (field 2) may contain spaces, so split after ")".
-    const fields = stat.slice(stat.lastIndexOf(')') + 2).split(' ');
-    const ppid = Number(fields[1]);
-    const status = await fs.readFile(`/proc/${pid}/status`, 'utf8');
-    const rssKb = Number(status.match(/VmRSS:\s+(\d+)/)?.[1] ?? 0);
-    return { ppid, rssKb };
+    return Number(stat.slice(stat.lastIndexOf(')') + 2).split(' ')[1]);
   } catch {
     return null; // process ended while we were reading
   }
 }
 
-export async function processTreeRssMb(rootPid) {
+export async function processTreeMemoryMb(rootPid) {
   if (!rootPid || process.platform !== 'linux') return null;
   const entries = await fs.readdir('/proc').catch(() => []);
   const pids = entries.filter((e) => /^\d+$/.test(e)).map(Number);
-  const stats = new Map();
+  const children = new Map(); // ppid → [pid]
   await Promise.all(pids.map(async (pid) => {
-    const s = await readStat(pid);
-    if (s) stats.set(pid, s);
+    const ppid = await parentPid(pid);
+    if (ppid === null) return;
+    if (!children.has(ppid)) children.set(ppid, []);
+    children.get(ppid).push(pid);
   }));
-  // Walk the tree from the root.
-  let totalKb = 0;
+  // Walk the tree from the root, then measure only those processes.
+  const tree = new Set();
   const queue = [rootPid];
-  const seen = new Set();
   while (queue.length) {
     const pid = queue.pop();
-    if (seen.has(pid)) continue;
-    seen.add(pid);
-    totalKb += stats.get(pid)?.rssKb ?? 0;
-    for (const [child, s] of stats) if (s.ppid === pid) queue.push(child);
+    if (tree.has(pid)) continue;
+    tree.add(pid);
+    queue.push(...(children.get(pid) ?? []));
   }
-  return Math.round(totalKb / 1024);
+  const sizes = await Promise.all([...tree].map((pid) => memoryKb(pid).catch(() => 0)));
+  return Math.round(sizes.reduce((a, b) => a + b, 0) / 1024);
 }

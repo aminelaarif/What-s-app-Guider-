@@ -1,8 +1,8 @@
 // whatsapp-web.js provider: one headless Chromium running WhatsApp Web per account.
 import pkg from 'whatsapp-web.js';
 import { STATUSES } from '../WhatsAppProvider.js';
-import { deleteSession, sessionDir } from '../authStore.js';
-import { processTreeRssMb } from '../processMemory.js';
+import { clearStaleBrowserLocks, deleteSession, sessionDir } from '../authStore.js';
+import { processTreeMemoryMb } from '../processMemory.js';
 import { normalizeMessage } from '../messageNormalizer.js';
 import { saveMedia } from '../mediaStore.js';
 import { SendError } from '../outbound.js';
@@ -15,14 +15,29 @@ const WWEBJS_VERSION = '1.34.8';
 // number can't make the gateway fetch thousands of messages.
 const CATCH_UP = { maxChats: 50, messagesPerChat: 20, maxAgeMs: 24 * 3600_000 };
 
+// Lighter Chromium: WhatsApp Web only needs a page and a network connection.
+// Every flag here turns off a background feature that costs memory or CPU.
 const CHROMIUM_ARGS = [
   '--no-sandbox', // required when running as a container user without kernel sandbox support
   '--disable-setuid-sandbox',
-  '--disable-dev-shm-usage', // use /tmp instead of the small /dev/shm
+  '--disable-dev-shm-usage', // use /tmp instead of /dev/shm (shared memory counts against the container limit)
   '--disable-gpu',
+  '--disable-software-rasterizer',
+  '--disable-accelerated-2d-canvas',
+  '--no-zygote', // one less helper process per browser
   '--no-first-run',
   '--no-default-browser-check',
   '--disable-extensions',
+  '--disable-default-apps',
+  '--disable-sync',
+  '--disable-background-networking',
+  '--disable-component-update',
+  '--metrics-recording-only',
+  '--mute-audio',
+  '--disable-features=Translate,MediaRouter,OptimizationHints,BackForwardCache,AutofillServerCommunication',
+  // Caps WhatsApp Web's JavaScript heap so a leak triggers a restart by the
+  // watchdog instead of eating the whole container.
+  '--js-flags=--max-old-space-size=512',
 ];
 
 export function createWwebjsProvider({ authDir, mediaDir, maxMediaBytes, maxQrRefreshes, executablePath, logger }) {
@@ -233,6 +248,7 @@ class WwebjsClient {
     this.qrCount = 0;
     this.#emit(STATUSES.INITIALIZING);
     try {
+      await clearStaleBrowserLocks(this.authDir, this.accountId);
       await this.client.initialize();
     } catch (err) {
       if (this.closing) return;
@@ -251,7 +267,7 @@ class WwebjsClient {
 
   // Memory of this client's whole Chromium process tree, in MB.
   async memoryUsageMb() {
-    return processTreeRssMb(this.client.pupBrowser?.process()?.pid);
+    return processTreeMemoryMb(this.client.pupBrowser?.process()?.pid);
   }
 
   // Close the browser but keep the saved session (used on shutdown, restarts and QR expiry).

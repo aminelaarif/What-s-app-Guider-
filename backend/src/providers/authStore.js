@@ -33,3 +33,15 @@ export async function hasSession(baseDir, accountId) {
 export async function deleteSession(baseDir, accountId) {
   await fs.rm(sessionDir(baseDir, accountId), { recursive: true, force: true, maxRetries: 3, retryDelay: 500 });
 }
+
+// Chromium leaves SingletonLock/Socket/Cookie in the profile folder while it runs.
+// If the container was killed (out of memory, docker kill, power cut) they stay
+// behind, and the next Chromium refuses to open the profile ("already in use")
+// because the container keeps the same hostname. Only one Chromium per account
+// ever runs (Redis lock), so leftovers are always stale: remove them before start.
+const CHROMIUM_LOCKS = ['SingletonLock', 'SingletonSocket', 'SingletonCookie'];
+
+export async function clearStaleBrowserLocks(baseDir, accountId) {
+  const dir = sessionDir(baseDir, accountId);
+  await Promise.allSettled(CHROMIUM_LOCKS.map((name) => fs.rm(path.join(dir, name), { force: true })));
+}

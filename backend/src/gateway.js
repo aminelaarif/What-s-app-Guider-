@@ -24,6 +24,22 @@ import { gatewayStore } from './modules/whatsapp/accounts.repository.js';
 import { prisma } from './lib/db.js';
 
 const logger = createLogger('wa-gateway');
+
+// Puppeteer and whatsapp-web.js sometimes reject a promise nobody awaits
+// ("Target closed", "Execution context was destroyed") when a Chromium tab
+// crashes or reloads. By default Node exits on that, which disconnects EVERY
+// number and makes Docker restart the container in a loop. Log it instead:
+// the watchdog restarts the one client that is actually broken.
+process.on('unhandledRejection', (reason) => {
+  logger.error({ err: reason }, 'unhandled promise rejection (gateway kept running)');
+});
+// A thrown error that nothing caught leaves the process in an unknown state:
+// log it and stop cleanly (sessions are saved), then Docker starts us again.
+process.on('uncaughtException', (err) => {
+  logger.fatal({ err }, 'uncaught exception, shutting down');
+  process.kill(process.pid, 'SIGTERM');
+});
+
 const redis = createRedis(logger);
 
 const provider =
@@ -121,7 +137,7 @@ onShutdown(logger, async () => {
   await inboundQueue.close();
   await prisma.$disconnect();
   await redis.quit().catch(() => {});
-});
+}, { timeoutMs: 25_000 }); // stop_grace_period is 30 s in docker-compose.yml
 
 // Restore saved sessions, then keep reconciling and watching them.
 if (redis.status !== 'ready') await once(redis, 'ready');

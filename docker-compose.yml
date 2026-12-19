@@ -134,7 +134,10 @@ services:
       context: ./backend
       target: gateway
     # node runs directly (not through npm) so it receives SIGTERM and shuts down cleanly.
-    command: ["node", "--watch", "src/gateway.js"]
+    # No --watch here (unlike the api): every saved file would restart every
+    # Chromium and reconnect every WhatsApp number. After editing gateway code run:
+    #   docker compose restart wa-gateway
+    command: ["node", "src/gateway.js"]
     restart: unless-stopped
     environment:
       <<: *backend-env
@@ -149,8 +152,15 @@ services:
     stop_grace_period: 30s
     # Chromium needs more shared memory than Docker's 64 MB default, or tabs crash.
     shm_size: 1gb
-    # Each connected WhatsApp number runs one Chromium (~150-400 MB).
-    mem_limit: 2g
+    # Each connected WhatsApp number runs one Chromium (~250-500 MB), plus ~150 MB
+    # for Node. Raise WA_GATEWAY_MEMORY in .env if you connect many numbers, but
+    # leave room for the rest of your machine (check with: docker stats).
+    mem_limit: ${WA_GATEWAY_MEMORY:-3g}
+    # Without swap the kernel kills Chromium the moment it touches the limit;
+    # a little swap absorbs short spikes (QR login, first sync of chats).
+    memswap_limit: ${WA_GATEWAY_MEMORY_SWAP:-4g}
+    # Stops runaway Chromium helper processes from exhausting the machine.
+    pids_limit: 1024
     volumes:
       - ./backend/src:/app/src
       # WhatsApp session files (LocalAuth) will live here from M3. Only this service mounts it.
@@ -167,7 +177,8 @@ services:
       interval: 10s
       timeout: 5s
       retries: 6
-      start_period: 10s
+      # Restoring saved sessions starts Chromium, which is slow on a laptop.
+      start_period: 60s
 
   frontend:
     build: ./frontend
