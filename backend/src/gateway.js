@@ -24,6 +24,20 @@ import { gatewayStore } from './modules/whatsapp/accounts.repository.js';
 import { prisma } from './lib/db.js';
 
 const logger = createLogger('wa-gateway');
+
+// All WhatsApp numbers share this one process. By default Node 22 exits when a
+// promise rejects and nobody handles it, which would disconnect EVERY number
+// because of one forgotten error. Log it and keep running instead: the
+// watchdog and SessionManager restart the one number that is actually broken.
+process.on('unhandledRejection', (reason) => {
+  logger.error({ err: reason }, 'unhandled promise rejection (gateway kept running)');
+});
+// A thrown error that nothing caught leaves the process in an unknown state:
+// log it and stop cleanly (logins are saved), then Docker starts us again.
+process.on('uncaughtException', (err) => {
+  logger.fatal({ err }, 'uncaught exception, shutting down');
+  process.kill(process.pid, 'SIGTERM');
+});
 const redis = createRedis(logger);
 
 // Picks the WhatsApp library. whatsapp-web.js is only loaded when asked for,
@@ -130,7 +144,7 @@ onShutdown(logger, async () => {
   await inboundQueue.close();
   await prisma.$disconnect();
   await redis.quit().catch(() => {});
-});
+}, { timeoutMs: 25_000 }); // stop_grace_period is 30 s in docker-compose.yml
 
 // Restore saved sessions, then keep reconciling and watching them.
 if (redis.status !== 'ready') await once(redis, 'ready');
