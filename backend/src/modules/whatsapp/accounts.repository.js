@@ -80,6 +80,9 @@ export async function insertConnectionEvent(businessId, accountId, row, { trx } 
 // ---- Used by the gateway (it knows account ids, never business ids) ----
 
 // Accounts the user wants connected, oldest first (restored in that order).
+// provider 'wwebjs' in the database means "linked by QR code" (an unofficial
+// WhatsApp Web client), whichever library the gateway uses: Baileys or
+// whatsapp-web.js. The official Cloud API will get its own value.
 export async function listDesiredConnected() {
   const rows = await prisma.whatsapp_accounts.findMany({
     where: { desired_state: 'connected', provider: 'wwebjs', deleted_at: null },

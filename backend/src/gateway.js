@@ -1,9 +1,9 @@
 // Entry point 2 of 2: the WhatsApp gateway.
 //
-// Owns every WhatsApp client (one headless Chromium per number, via
-// whatsapp-web.js) and the session files on the wa_auth volume. It runs apart
-// from the API so a browser crash can't take the dashboard down, and an API
-// redeploy doesn't disconnect WhatsApp.
+// Owns every WhatsApp client (one Baileys WebSocket per number by default, no
+// browser) and the session files on the wa_auth volume. It runs apart from the
+// API so a WhatsApp problem can't take the dashboard down, and an API redeploy
+// doesn't disconnect WhatsApp.
 //
 //   wa-commands queue  →  SessionManager  →  wa-events queue (connection status)
 //                                         →  wa-inbound queue (messages)
@@ -18,7 +18,7 @@ import { QUEUES, bullConnection, createQueue, queueInboundMessage } from './lib/
 import { SessionManager } from './providers/SessionManager.js';
 import { startOutboundWorker } from './providers/outbound.js';
 import { deleteMediaOlderThan } from './providers/mediaStore.js';
-import { createWwebjsProvider } from './providers/wwebjs/WwebjsProvider.js';
+import { createBaileysProvider } from './providers/baileys/BaileysProvider.js';
 import { createFakeProvider } from './providers/fake/FakeProvider.js';
 import { gatewayStore } from './modules/whatsapp/accounts.repository.js';
 import { prisma } from './lib/db.js';
@@ -26,17 +26,26 @@ import { prisma } from './lib/db.js';
 const logger = createLogger('wa-gateway');
 const redis = createRedis(logger);
 
-const provider =
-  env.WA_PROVIDER === 'fake'
-    ? createFakeProvider({ authDir: env.WA_AUTH_DIR, mediaDir: env.MEDIA_DIR, maxQrRefreshes: env.WA_QR_MAX_REFRESHES })
-    : createWwebjsProvider({
-        authDir: env.WA_AUTH_DIR,
-        mediaDir: env.MEDIA_DIR,
-        maxMediaBytes: env.MEDIA_MAX_MB * 1024 * 1024,
-        maxQrRefreshes: env.WA_QR_MAX_REFRESHES,
-        executablePath: env.PUPPETEER_EXECUTABLE_PATH,
-        logger,
-      });
+// Picks the WhatsApp library. whatsapp-web.js is only loaded when asked for,
+// so the default image doesn't need Chromium at all.
+async function createProvider() {
+  const common = {
+    authDir: env.WA_AUTH_DIR,
+    mediaDir: env.MEDIA_DIR,
+    maxMediaBytes: env.MEDIA_MAX_MB * 1024 * 1024,
+    maxQrRefreshes: env.WA_QR_MAX_REFRESHES,
+    logger,
+  };
+  if (env.WA_PROVIDER === 'fake') {
+    return createFakeProvider({ authDir: env.WA_AUTH_DIR, mediaDir: env.MEDIA_DIR, maxQrRefreshes: env.WA_QR_MAX_REFRESHES });
+  }
+  if (env.WA_PROVIDER === 'wwebjs') {
+    const { createWwebjsProvider } = await import('./providers/wwebjs/WwebjsProvider.js');
+    return createWwebjsProvider({ ...common, executablePath: env.PUPPETEER_EXECUTABLE_PATH });
+  }
+  return createBaileysProvider(common);
+}
+const provider = await createProvider();
 if (env.WA_PROVIDER === 'fake') logger.warn('WA_PROVIDER=fake: no real WhatsApp connection (test/demo mode)');
 
 const eventsQueue = createQueue(QUEUES.events);

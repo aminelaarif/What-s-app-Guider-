@@ -12,7 +12,7 @@
 //
 // Lifecycle features (M4):
 //  - restore():   on start-up, reconnect every account the user wants connected
-//                 (one at a time, so Chromiums don't all start at once)
+//                 (one at a time, so they don't all connect at once)
 //  - reconcile(): every minute, start what should run and stop what shouldn't
 //  - reconnect:   unexpected disconnects retry with backoff (5 s, 15 s, 45 s...)
 //  - watchdog:    restart clients that stop responding or use too much memory
@@ -70,6 +70,9 @@ export class SessionManager {
     this.intervals = [];
     this.shuttingDown = false;
     this.pace = createPacer({ spacingMs: this.opts.sendSpacingMs });
+    // Each provider keeps its login files in its own folder (session-<id> or
+    // baileys-<id>), so ask the provider which one to look at.
+    this.sessionPrefix = provider.sessionPrefix ?? 'session';
 
     this.watchdog = createWatchdog({
       maxMemoryMb: this.opts.maxMemoryMb,
@@ -123,7 +126,7 @@ export class SessionManager {
       if (this.shuttingDown) return;
       if (i > 0) await sleep(this.opts.restoreStaggerMs);
       if (this.#isBusy(accountId)) continue;
-      if (!(await hasSession(this.authDir, accountId))) {
+      if (!(await hasSession(this.authDir, accountId, this.sessionPrefix))) {
         // The QR was never scanned (or the files are gone): nothing to restore.
         await this.#report(accountId, { status: STATUSES.QR_EXPIRED, reason: 'NO_SAVED_SESSION' });
         continue;
@@ -148,7 +151,7 @@ export class SessionManager {
       }
       // Without saved session files there's nothing to reconnect; a QR flow may
       // be starting from a user click, so leave those alone.
-      if (!(await hasSession(this.authDir, accountId))) continue;
+      if (!(await hasSession(this.authDir, accountId, this.sessionPrefix))) continue;
       this.log.info({ accountId }, 'reconcile: starting a client that should be running');
       await this.start(accountId, { keepAttempts: Boolean(r) });
     }
@@ -246,7 +249,7 @@ export class SessionManager {
       await entry.client.logout(); // emits DISCONNECTED → cleanup
     } else {
       // Not running here: still delete any saved session, then report.
-      await deleteSession(this.authDir, accountId);
+      await deleteSession(this.authDir, accountId, this.sessionPrefix);
       await this.#report(accountId, { status: STATUSES.DISCONNECTED, reason: 'LOGGED_OUT_BY_USER' });
     }
     return true;

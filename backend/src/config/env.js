@@ -37,9 +37,11 @@ const schema = z.object({
   N8N_TIMEOUT_MS: z.coerce.number().int().min(100).default(10_000),
 
   // WhatsApp gateway
-  //   wwebjs = real WhatsApp through whatsapp-web.js
-  //   fake   = pretend provider for tests and machines without Chromium
-  WA_PROVIDER: z.enum(['wwebjs', 'fake']).default('wwebjs'),
+  //   baileys = real WhatsApp over a WebSocket, no browser (default)
+  //   wwebjs  = real WhatsApp through whatsapp-web.js and Chromium (old way;
+  //             needs the gateway image built with INSTALL_CHROMIUM=true)
+  //   fake    = pretend provider for tests and demos
+  WA_PROVIDER: z.enum(['baileys', 'wwebjs', 'fake']).default('baileys'),
   WA_AUTH_DIR: z.string().default('/data/wwebjs-auth'),
   WA_QR_MAX_REFRESHES: z.coerce.number().int().min(1).max(20).default(5),
   PUPPETEER_EXECUTABLE_PATH: z.string().optional(),

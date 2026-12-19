@@ -133,12 +133,15 @@ services:
     build:
       context: ./backend
       target: gateway
+      args:
+        # Only needed for WA_PROVIDER=wwebjs (the old Chromium-based provider).
+        INSTALL_CHROMIUM: ${WA_INSTALL_CHROMIUM:-false}
     # node runs directly (not through npm) so it receives SIGTERM and shuts down cleanly.
     command: ["node", "--watch", "src/gateway.js"]
     restart: unless-stopped
     environment:
       <<: *backend-env
-      WA_PROVIDER: ${WA_PROVIDER:-wwebjs}
+      WA_PROVIDER: ${WA_PROVIDER:-baileys}
       WA_QR_MAX_REFRESHES: ${WA_QR_MAX_REFRESHES:-5}
       WA_RESTORE_STAGGER_MS: ${WA_RESTORE_STAGGER_MS:-5000}
       WA_WATCHDOG_INTERVAL_MS: ${WA_WATCHDOG_INTERVAL_MS:-60000}
@@ -153,7 +156,7 @@ services:
     mem_limit: 2g
     volumes:
       - ./backend/src:/app/src
-      # WhatsApp session files (LocalAuth) will live here from M3. Only this service mounts it.
+      # WhatsApp login files (baileys-<id>/ or, for wwebjs, session-<id>/). Only this service mounts it.
       - wa_auth:/data/wwebjs-auth
       # Media downloaded when messages arrive (WhatsApp's own links expire).
       - wa_media:/data/media
