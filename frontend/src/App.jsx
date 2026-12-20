@@ -17,6 +17,9 @@ import { AutomationStatusPage } from './pages/automation/AutomationStatusPage.js
 import { WelcomeMessagesPage } from './pages/welcome/WelcomeMessagesPage.jsx';
 import { WorkingHoursPage } from './pages/availability/WorkingHoursPage.jsx';
 import { AwayMessagesPage } from './pages/availability/AwayMessagesPage.jsx';
+import { AutomatedRepliesPage } from './pages/replies/AutomatedRepliesPage.jsx';
+import { FaqsPage } from './pages/replies/FaqsPage.jsx';
+import { KeywordRulesPage } from './pages/replies/KeywordRulesPage.jsx';
 import { PlaceholderPage } from './pages/PlaceholderPage.jsx';
 import { NotFoundPage } from './pages/NotFoundPage.jsx';
 import { StatusPage } from './pages/StatusPage.jsx';
@@ -24,7 +27,7 @@ import { RootRedirect } from './pages/RootRedirect.jsx';
 import { NAV_ITEMS } from './components/layout/navigation.js';
 
 // Sections that have a real page; the others show a placeholder for now.
-const REAL_PAGES = new Set(['overview', 'conversations', 'settings', 'connections', 'automationStatus', 'welcomeMessages', 'workingHours', 'awayMessages']);
+const REAL_PAGES = new Set(['overview', 'conversations', 'settings', 'connections', 'automationStatus', 'welcomeMessages', 'workingHours', 'awayMessages', 'automatedReplies', 'faqs', 'keywordRules']);
 
 export default function App() {
   return (
@@ -51,6 +54,9 @@ export default function App() {
           <Route path="welcome-messages" element={<WelcomeMessagesPage />} />
           <Route path="working-hours" element={<WorkingHoursPage />} />
           <Route path="away-messages" element={<AwayMessagesPage />} />
+          <Route path="automated-replies" element={<AutomatedRepliesPage />} />
+          <Route path="faqs" element={<FaqsPage />} />
+          <Route path="keyword-rules" element={<KeywordRulesPage />} />
           {NAV_ITEMS.filter((item) => !REAL_PAGES.has(item.key)).map((item) => (
             <Route key={item.key} path={item.path} element={<PlaceholderPage item={item} />} />
           ))}

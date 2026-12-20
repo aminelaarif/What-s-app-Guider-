@@ -63,6 +63,8 @@ export const putAwayBody = z.object({
     until: z.iso.datetime({ offset: true, error: 'Use an ISO date and time' }).nullish().transform((v) => v ?? null),
   }).strict(),
   awayIntervalMinutes: z.int().min(15).max(10080),
+  // M10: FAQs and keyword rules still answer while closed or away (the away message follows).
+  repliesWhenClosed: z.boolean().optional(),
   messages: z.array(awayMessage).max(AWAY_KINDS.length * LANGUAGES.length)
     .refine((items) => new Set(items.map((m) => `${m.kind}:${m.language}`)).size === items.length, 'Each language can appear only once per kind.'),
 }).strict();

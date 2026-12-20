@@ -1,0 +1,210 @@
+{
+  "id": "waKeywordRul0050",
+  "name": "50 Keyword Automation",
+  "active": false,
+  "nodes": [
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "id": "a5000000-0000-4000-8000-000000000001",
+      "name": "When called by another workflow",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// 50 Keyword Automation (M10): the business's own rules (\"when a message\n// has one of these words, reply this\"). They run before FAQs and beat them.\n// Input: { event, language, welcome_result, ... } from workflows 10 and 20.\n// The backend does the matching (POST /internal/v1/automation/match): it knows\n// the number the customer wrote to (its own rules + the \"All numbers\" ones),\n// normalizes Arabic/Arabizi/French, applies priorities and picks the text in\n// the customer's language. One call answers for 50 AND 40: the result is kept\n// in `match` so workflow 40 doesn't ask again.\nconst input = $input.first().json;\nconst e = input.event;\n\nasync function call(method, path, body) {\n  try {\n    const res = await this.helpers.httpRequest({\n      method,\n      url: $env.BACKEND_INTERNAL_URL + '/internal/v1' + path,\n      headers: { Authorization: 'Bearer ' + $env.N8N_INTERNAL_API_KEY, 'X-Context-Token': e.context_token },\n      body,\n      json: true,\n      timeout: 10000,\n      returnFullResponse: true,\n      ignoreHttpStatusErrors: true,\n    });\n    return { status: res.statusCode, body: res.body };\n  } catch (error) {\n    return { status: null, body: null, error: error.message };\n  }\n}\nasync function reportWarning(nodeName, res, what) {\n  const code = (res.body && res.body.error && res.body.error.code) || (res.status ? 'HTTP_' + res.status : 'NETWORK_ERROR');\n  await call.call(this, 'POST', '/automation/errors', {\n    event_id: e.event_id,\n    workflow_name: $workflow.name,\n    workflow_execution_id: String($execution.id),\n    node_name: nodeName,\n    error_code: code,\n    message: what + ': ' + (res.error || (res.body && res.body.error && res.body.error.message) || 'HTTP ' + res.status),\n    severity: 'warning',\n  });\n}\n\n// Messages that are not questions for FAQs or keyword rules (null = go ahead).\nfunction skipReason() {\n  const text = String(e.message.text || '').trim();\n  if (!text) return 'no_text';\n  // The language list was just sent: wait for the answer first.\n  if (input.welcome_result === 'language_menu') return 'after_language_choice';\n  // The message only picked a language (\"2\", \"français\").\n  if (input.language_requested || e.message.language_choice || e.message.language_request) return 'language_choice';\n  if (text.toLowerCase() === '#ping') return 'test';\n  // Closed (or away) and this number's settings say not to answer then.\n  if ((e.flags || {}).replies_allowed === false) return 'closed';\n  return null;\n}\n\nconst done = (result, extra) => [{ json: { ...input, keyword_result: result, keyword_sent: false, reply: null, ...(extra || {}) } }];\n\nconst skip = skipReason();\nif (skip) return done(skip);\n\nconst res = await call.call(this, 'POST', '/automation/match', { text: e.message.text, language: input.language || null });\nif (res.status !== 200) {\n  await reportWarning.call(this, 'Find keyword rule', res, 'Could not check the keyword rules and FAQs');\n  return done('error', { match_checked: true, match: null });\n}\nconst m = res.body;\nif (!m.matched) return done('no_match', { match_checked: true, match: m });\nif (m.kind !== 'keyword') return done('faq_match', { match_checked: true, match: m });\n// automation_ref = the rule's id: its \"times sent\" counter goes up once the reply is stored.\nreturn done('matched', {\n  match_checked: true,\n  match: m,\n  reply: { context_token: e.context_token, event_id: e.event_id, step: 'keyword', text: m.reply.text, automation_source: 'keyword', automation_ref: m.id },\n});"
+      },
+      "id": "a5000000-0000-4000-8000-000000000002",
+      "name": "Find keyword rule",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "a5000000-0000-4000-9000-000000000003",
+              "leftValue": "={{ Boolean($json.reply) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "a5000000-0000-4000-8000-000000000003",
+      "name": "Send it?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        460,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Hands the rule's reply to workflow 80 (Send Message), the only place that sends.\nreturn [{ json: $input.first().json.reply }];\n"
+      },
+      "id": "a5000000-0000-4000-8000-000000000004",
+      "name": "Build reply",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        680,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "value": "waSendMessage080",
+          "mode": "id"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "a5000000-0000-4000-8000-000000000005",
+      "name": "Send Message (80)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        900,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Back to workflow 00 with the input it gave us, plus what happened.\nconst input = $('Find keyword rule').first().json;\nconst sent = $input.first().json;\nreturn [{ json: { ...input, reply: null, keyword_sent: Boolean(sent.sent), keyword_send_result: sent.reason || null } }];\n"
+      },
+      "id": "a5000000-0000-4000-8000-000000000006",
+      "name": "Done",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1120,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Nothing to send this time: hand the input back unchanged. A sub-workflow\n// returns the output of the last node that ran, so this branch needs a node\n// of its own, or the calling workflow would get nothing and stop.\nreturn $input.all();\n"
+      },
+      "id": "a5000000-0000-4000-8000-000000000007",
+      "name": "Nothing to send",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        680,
+        420
+      ]
+    }
+  ],
+  "connections": {
+    "When called by another workflow": {
+      "main": [
+        [
+          {
+            "node": "Find keyword rule",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find keyword rule": {
+      "main": [
+        [
+          {
+            "node": "Send it?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send it?": {
+      "main": [
+        [
+          {
+            "node": "Build reply",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Nothing to send",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build reply": {
+      "main": [
+        [
+          {
+            "node": "Send Message (80)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Message (80)": {
+      "main": [
+        [
+          {
+            "node": "Done",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner",
+    "errorWorkflow": "waAutoErrors0090"
+  },
+  "pinData": {},
+  "tags": [],
+  "meta": {
+    "templateCredsSetupCompleted": true
+  }
+}

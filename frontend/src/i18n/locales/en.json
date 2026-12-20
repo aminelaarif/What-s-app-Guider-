@@ -157,7 +157,8 @@
     "WHATSAPP_NOT_CONNECTED": "WhatsApp is not connected. Reconnect it on the WhatsApp connections page, then try again.",
     "ALREADY_OPEN": "This customer already has another open conversation. Continue there instead.",
     "NOT_RETRYABLE": "Only replies that failed to send can be retried.",
-    "ACCOUNT_LIMIT_REACHED": "You've reached the maximum number of WhatsApp numbers for this business. Remove one to add another."
+    "ACCOUNT_LIMIT_REACHED": "You've reached the maximum number of WhatsApp numbers for this business. Remove one to add another.",
+    "REPLIES_LIMIT_REACHED": "You've reached the maximum number of items here. Delete some to add more."
   },
   "connections": {
     "title": "WhatsApp connections",
@@ -360,7 +361,9 @@
       "language": "Language",
       "test": "Test",
       "language_menu": "Language list",
-      "away": "Away"
+      "away": "Away",
+      "faq": "FAQ",
+      "keyword": "Keyword rule"
     },
     "numberFilter": "WhatsApp number",
     "emptyForNumber": {
@@ -530,6 +533,157 @@
       "away_until": "When you’re back"
     },
     "emptyHint": "No message in this language yet.",
-    "activeHint": "On: customers who write in this language get it."
+    "activeHint": "On: customers who write in this language get it.",
+    "repliesTitle": "Keep answering FAQs and keyword rules",
+    "repliesOn": "On: while closed or away, customers still get the answer to their question, then the away message.",
+    "repliesOff": "Off: while closed or away, customers only get the away message."
+  },
+  "replies": {
+    "numberFilter": "Show replies for",
+    "allNumbersBadge": "All numbers",
+    "removedNumber": "Removed number",
+    "removeKeyword": "Remove {{keyword}}",
+    "keywordsPlaceholder": "Type a word and press Enter: prix, 9adeh, قداش…",
+    "keywords": "Keywords",
+    "keywordsHint": "Add every way customers write it: French, English, Arabic and Arabizi (9adeh, soum). Capitals, accents, diacritics and punctuation don't matter.",
+    "answersOn": "Answers on",
+    "answersOnAllHint": "Every WhatsApp number of the business uses it.",
+    "answersOnNumberHint": "Only this number uses it. On this number it wins over an “All numbers” reply with the same priority.",
+    "missingLanguages": "No text yet in {{languages}}. Those customers get the {{fallback}} text.",
+    "advanced": "Matching and priority",
+    "matchType": "How keywords match",
+    "matchTypes": {
+      "contains_any": {
+        "label": "Anywhere in the message",
+        "hint": "“prix” matches “Bonjour, le prix svp ?”. Whole words only."
+      },
+      "starts_with": {
+        "label": "At the start of the message",
+        "hint": "“menu” matches “menu svp” but not “le menu”."
+      },
+      "exact": {
+        "label": "The whole message",
+        "hint": "“1” matches only a message that is just “1”."
+      }
+    },
+    "priority": "Priority (0–100)",
+    "priorityHint": "When several replies match, the highest priority answers.",
+    "priorityValue": "Priority {{value}}",
+    "enabled": "Switched on",
+    "enabledOn": "On: customers get this reply",
+    "enabledOff": "Off: kept, but never sent",
+    "errors": {
+      "name": "Give the rule a name.",
+      "keywords": "Add at least one keyword.",
+      "questionAndAnswer": "Write both the question and the answer in {{language}}, or leave both empty.",
+      "reply": "Write the reply in {{language}}.",
+      "oneFaqLanguage": "Write the question and the answer in at least one language.",
+      "oneReplyLanguage": "Write the reply in at least one language."
+    },
+    "faq": {
+      "subtitle": "Questions customers ask often, the keywords that trigger them, and the answer in each language.",
+      "add": "Add an FAQ",
+      "addTitle": "New FAQ",
+      "editTitle": "Edit FAQ",
+      "texts": "Question and answer",
+      "question": "Question",
+      "questionPlaceholder": "What are your prices?",
+      "answer": "Answer",
+      "answerPlaceholder": "A court costs 40 TND per hour, 60 TND with lights.",
+      "how": "When a customer's message has one of the keywords, the bot sends the answer in the customer's language. Keyword rules are checked first.",
+      "emptyTitle": "No FAQs yet",
+      "emptyDescription": "Start with the questions you answer every day: prices, address, opening hours, how to book.",
+      "deleteTitle": "Delete this FAQ?"
+    },
+    "rule": {
+      "subtitle": "Your own orders to the bot: when a message has one of these words, send this reply.",
+      "add": "Add a rule",
+      "addTitle": "New keyword rule",
+      "editTitle": "Edit keyword rule",
+      "name": "Name",
+      "nameHint": "Only you see it.",
+      "namePlaceholder": "Ramadan promotion",
+      "texts": "Reply",
+      "reply": "Reply",
+      "replyPlaceholder": "This month: -20% on every booking after 22:00!",
+      "how": "Rules are checked before FAQs and win over them. Use them for promotions, short commands or anything that must always get the same reply.",
+      "emptyTitle": "No keyword rules yet",
+      "emptyDescription": "Add a rule when a word must always get a precise reply, even if an FAQ also matches it.",
+      "deleteTitle": "Delete this rule?"
+    },
+    "kind": {
+      "keyword": "Keyword rule",
+      "faq": "FAQ"
+    },
+    "howLink": "How replies are chosen",
+    "search": "Search",
+    "noResults": "Nothing matches your search.",
+    "noneForNumber": "Nothing answers on this number yet.",
+    "off": "Off",
+    "missingShort": "Missing: {{languages}}",
+    "hits_one": "Sent {{count}} time",
+    "hits_other": "Sent {{count}} times",
+    "conflict": "Same keyword “{{keyword}}” and same priority as {{others}}: the one with the longer keyword, then the older one, answers. Change a priority to choose.",
+    "toggleLabel": "Switch “{{title}}” on or off",
+    "edit": "Edit “{{title}}”",
+    "deleteNamed": "Delete “{{title}}”",
+    "delete": "Delete",
+    "deleteDescription": "“{{title}}” will be deleted for every number it answers on. This can't be undone.",
+    "test": {
+      "title": "Test a message",
+      "description": "Type what a customer might write and see which reply would be sent. Nothing is sent.",
+      "message": "Customer message",
+      "placeholder": "Aslema, 9adeh soum terrain?",
+      "number": "Number",
+      "sharedOnly": "All numbers only",
+      "language": "Reply language",
+      "autoLanguage": "Auto-detect",
+      "run": "Test",
+      "languageSource": {
+        "chosen": "Reply language: {{language}}",
+        "detected": "Reply language: {{language}} (guessed from the words)",
+        "default": "Reply language: {{language}} (business default, not sure from the words)"
+      },
+      "normalized": "Read as",
+      "because": "Matched the keyword “{{keyword}}”",
+      "fellBack": "There is no {{asked}} text, so the {{used}} one is sent.",
+      "noMatch": "No keyword rule or FAQ matches. The customer gets no automatic answer to this message.",
+      "othersTitle": "Also matched, but didn't answer",
+      "lost": {
+        "rule_beats_faq": "a keyword rule answers first",
+        "lower_priority": "lower priority",
+        "number_specific_first": "this number's own reply goes first",
+        "shorter_keyword": "shorter keyword “{{keyword}}” (less precise)",
+        "newer": "same priority, added later"
+      },
+      "alsoNote": "A new customer also gets the welcome message, and while you are closed the away message follows.",
+      "ownersOnly": "Only owners and admins can use “Test a message”."
+    },
+    "overview": {
+      "subtitle": "What the bot sends when a customer writes, and the tool to try it.",
+      "orderTitle": "How a reply is chosen",
+      "orderDescription": "For each message, in this order. Every step uses the number the customer wrote to and answers in the customer's language.",
+      "steps": {
+        "welcome": {
+          "title": "Welcome message",
+          "description": "Only the first time a customer writes to a number."
+        },
+        "keyword": {
+          "title": "Keyword rules",
+          "description": "Your own rules. If one matches, it answers and FAQs are skipped."
+        },
+        "faq": {
+          "title": "FAQs",
+          "description": "The FAQ whose keywords match best answers."
+        },
+        "away": {
+          "title": "Away message",
+          "description": "While you are closed or away, after the answer. You choose on the Away messages page whether rules and FAQs still answer then."
+        }
+      },
+      "activeCount_one": "{{count}} on",
+      "activeCount_other": "{{count}} on",
+      "later": "Coming next: chat menus (M11) and handing the conversation to a person (M12)."
+    }
   }
 }

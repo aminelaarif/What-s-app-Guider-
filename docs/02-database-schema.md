@@ -235,6 +235,8 @@ IX `(business_id, conversation_id, created_at)`. The current assignee lives on `
 
 IX `(business_id, is_enabled, language)`; GIN IX on `keywords`.
 
+> **As built in M10:** one `faq_items` row per FAQ (no `language`/`translation_group_id`), with `whatsapp_account_id` (null = all numbers, else one number), `keywords` + `keywords_normalized`, and the question/answer per language in `faq_translations (faq_id, language, question, answer)`. Keywords are shared by all languages. `match_type` is `contains_any` / `exact` / `starts_with`; regex was left out (ReDoS risk, not needed yet). Matching runs in JS on the enabled items of one business, so no GIN index.
+
 #### `automation_rules`: keyword rules (generic table to allow other trigger types later)
 | Column | Notes |
 |---|---|
@@ -251,6 +253,8 @@ IX `(business_id, is_enabled, language)`; GIN IX on `keywords`.
 | hit_count, last_hit_at | |
 
 IX `(business_id, trigger_type, is_enabled, priority DESC)`; GIN on `keywords`. The dashboard warns when two enabled rules share a keyword at the same priority.
+
+> **As built in M10:** the table is `keyword_rules` (name, `whatsapp_account_id`, keywords, `match_type`, priority 0–100, `action_type` = `reply_text` only for now) with the reply per language in `keyword_rule_replies (rule_id, language, body)`. M11/M12 add the `show_menu` and `handoff` actions. Winner order: rules before FAQs → priority → this number's own item before an all-numbers one → longer matched keyword → older. `availability_profiles.replies_when_closed` (default true) says whether rules and FAQs still answer while a number is closed or away.
 
 #### `chat_menus` and `chat_menu_options`
 `chat_menus`: id · business_id · name · language · header_text · footer_text ("Reply with a number. 0 = main menu") · is_main bool · invalid_input_text · max_invalid_attempts (then offer handoff) · is_enabled

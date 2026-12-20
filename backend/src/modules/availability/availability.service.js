@@ -20,6 +20,8 @@ export function toSettingsDto(profile) {
     })),
     manualAway: { on: profile?.manual_away ?? false, until: profile?.manual_away_until?.toISOString() ?? null },
     awayIntervalMinutes: profile?.away_interval_minutes ?? DEFAULT_AWAY_INTERVAL_MINUTES,
+    // M10: do FAQs and keyword rules still answer while closed or away?
+    repliesWhenClosed: profile?.replies_when_closed ?? true,
     awayMessages: (profile?.away_messages ?? []).map((m) => ({ kind: m.kind, language: m.language, body: m.body, isEnabled: m.is_enabled })),
   };
 }

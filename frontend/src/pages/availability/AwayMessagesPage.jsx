@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Moon, Plane, Sparkles, Timer } from 'lucide-react';
+import { MessageCircleQuestion, Moon, Plane, Sparkles, Timer } from 'lucide-react';
 import { PageHeader } from '../../components/ui/PageHeader.jsx';
 import { Card, CardBody, CardHeader } from '../../components/ui/Card.jsx';
 import { Input, Select, Textarea } from '../../components/ui/Input.jsx';
@@ -74,6 +74,7 @@ function toForm(business, settings) {
     manualOn: settings.manualAway.on,
     manualUntil: toLocalInput(settings.manualAway.until),
     interval: settings.awayIntervalMinutes,
+    repliesWhenClosed: settings.repliesWhenClosed ?? true,
     texts,
   };
 }
@@ -107,7 +108,7 @@ export function AwayMessagesPage() {
       .filter(([, v]) => v.body.trim())
       .map(([language, v]) => ({ kind, language, body: v.body.trim(), isEnabled: v.isEnabled })));
     save.mutate(
-      { manualAway: { on: form.manualOn, until: form.manualOn ? fromLocalInput(form.manualUntil) : null }, awayIntervalMinutes: Number(form.interval), messages },
+      { manualAway: { on: form.manualOn, until: form.manualOn ? fromLocalInput(form.manualUntil) : null }, awayIntervalMinutes: Number(form.interval), repliesWhenClosed: form.repliesWhenClosed, messages },
       { onSuccess: () => setFlash(t('common.saved')) },
     );
   };
@@ -160,6 +161,15 @@ export function AwayMessagesPage() {
                   ))}
                 </Select>
               }
+            />
+          </Card>
+
+          {/* M10: FAQs and keyword rules while closed or away */}
+          <Card>
+            <CardHeader
+              title={<span className="flex items-center gap-2"><MessageCircleQuestion className="size-5 text-emerald-600" aria-hidden />{t('away.repliesTitle')}</span>}
+              description={form.repliesWhenClosed ? t('away.repliesOn') : t('away.repliesOff')}
+              actions={<Toggle checked={form.repliesWhenClosed} onChange={(v) => setForm((f) => ({ ...f, repliesWhenClosed: v }))} disabled={disabled} label={t('away.repliesTitle')} />}
             />
           </Card>
 
