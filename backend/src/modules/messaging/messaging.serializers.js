@@ -68,6 +68,11 @@ export function toConversationDto(row) {
     lastMessagePreview: row.last_message_preview,
     resolvedAt: row.resolved_at,
     createdAt: row.created_at,
+    // M12: who answers (handlingMode above) and since when.
+    assigneeName: row.assignee_name ?? null,
+    handoffAt: row.handoff_at ?? null,
+    handoffReason: row.handoff_reason ?? null,
+    botResumeAt: row.handling_mode === 'human' ? row.bot_resume_at ?? null : null,
     customer: {
       id: row.customer_id,
       name: row.customer_display_name || row.customer_profile_name || null,
@@ -78,5 +83,22 @@ export function toConversationDto(row) {
       language: row.customer_language ?? null,
       welcomedAt: row.customer_welcomed_at ?? null,
     },
+  };
+}
+
+// M12: one line of a conversation's handling history.
+export function toHistoryDto(h) {
+  return {
+    id: h.id,
+    action: h.action,
+    from: h.from_value,
+    to: h.to_value,
+    memberId: h.member_id,
+    memberName: h.member_name ?? null,
+    actorType: h.actor_type,
+    actorMemberId: h.actor_member_id,
+    actorName: h.actor_name ?? null,
+    note: h.note,
+    createdAt: h.created_at,
   };
 }

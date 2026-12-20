@@ -72,6 +72,9 @@ Roles: **O** owner, **A** admin, **G** agent. Lists use **cursor pagination** (`
 | POST | `.../conversations/:conversationId/assign` | `{ memberId \| null }` | G (self) · A O (anyone) |
 | POST | `.../conversations/:conversationId/handoff` | Switch to human `{ reason }` | G |
 | POST | `.../conversations/:conversationId/resume-automation` | Back to bot, clears menu state | G |
+| GET | `.../conversations/:conversationId/history` | **(M12)** Handling history (handoffs, assignments, status) | G |
+| GET · POST · PATCH | `/businesses/:businessId/members[/:memberId]` | **(M12)** Team: list (G), add / change role / remove (O A; admins manage agents only) | G · O A |
+| GET · PUT · POST/DELETE `/own` | `/businesses/:businessId/handoff-settings?accountId=` | **(M12)** Handoff message + auto-resume, per number or shared | G · O A |
 | GET | `/businesses/:businessId/customers` | List/search | G |
 | GET / PATCH | `/businesses/:businessId/customers/:customerId` | Detail / edit name, tags, notes, language, `is_blocked` | G |
 | GET | `.../customers/:customerId/conversations` | Customer's conversation history | G |
@@ -126,7 +129,7 @@ Every call needs `Authorization: Bearer <N8N_INTERNAL_API_KEY>` **and** `X-Conte
 | GET | `/internal/v1/menus/main?language=` · `/internal/v1/menus/:menuId` | Menu with options, pre-rendered text |
 | GET | `/internal/v1/welcome?language=` · `/internal/v1/away?language=` | Templates with placeholders already filled. **(M9)** `/away` answers `{ send, kind, language, text }` or `{ send: false, kind, reason }` (`open`, `no_text`, `recently_sent`); sending with `automation_source=away` answers `409 AWAY_ALREADY_SENT` inside the interval |
 | PATCH | `/internal/v1/conversation/automation-state` | Set menu position / counters (`{ automation_state }`) |
-| POST | `/internal/v1/conversation/handoff` | `{ reason }`: switch to human, notify dashboard |
+| POST | `/internal/v1/conversation/handoff` | **(M12)** `{ reason, language?, rule_id?, send_message? }` + `Idempotency-Key`: sends the handoff message (rule text → number's text → built-in) and switches to human in one transaction; answers `{ handed_off, already_human, message_sent, message_id, duplicate }`. Number offline: switches without a message |
 | POST | `/internal/v1/language-menu` | **(M8)** Numbered language list for a new customer; remembers it's waiting for the answer. `{ send, text, options }` or `{ send: false, reason }` |
 | POST | `/internal/v1/customer/language` | **(M8)** `{ language, only_if_empty }`: saves the customer's reply language (must be enabled for the business); returns a localized `confirmation_text` |
 | — | ~~`/internal/v1/customer/mark-welcomed`~~ | **Dropped in M8:** sending with `automation_source=welcome` marks the customer atomically and answers `409 ALREADY_WELCOMED` to a second welcome, so a separate call isn't needed |

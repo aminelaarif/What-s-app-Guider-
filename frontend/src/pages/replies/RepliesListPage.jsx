@@ -172,7 +172,8 @@ function ItemRow({ kind, item, title, business, accounts, several, canManage, co
   const children = kind === 'faqs' ? item.translations : item.replies;
   // Languages in the business's order (default first), not the database's.
   const has = new Set(languagesFor(business, children.map((c) => c.language)).filter((l) => children.some((c) => c.language === l)));
-  const missing = business.enabledLanguages.filter((l) => !has.has(l));
+  // A handoff rule without its own text uses the number's handoff text: nothing is missing.
+  const missing = item.actionType === 'handoff' && !children.length ? [] : business.enabledLanguages.filter((l) => !has.has(l));
   const MAX_SHOWN = 8;
 
   return (
@@ -181,6 +182,7 @@ function ItemRow({ kind, item, title, business, accounts, several, canManage, co
         <div className="flex flex-wrap items-center gap-2">
           <p className={`text-sm font-medium ${item.isEnabled ? 'text-slate-900' : 'text-slate-500'}`} dir="auto">{title}</p>
           {several && <ScopeBadge accountId={item.accountId} accounts={accounts} />}
+          {item.actionType === 'handoff' && <Badge tone="warning">{t('replies.rule.handoffBadge')}</Badge>}
           {!item.isEnabled && <Badge>{t('replies.off')}</Badge>}
           {item.priority > 0 && <Badge tone="info">{t('replies.priorityValue', { value: item.priority })}</Badge>}
           {item.matchType !== 'contains_any' && <Badge tone="neutral">{t(`replies.matchTypes.${item.matchType}.label`)}</Badge>}
@@ -192,7 +194,7 @@ function ItemRow({ kind, item, title, business, accounts, several, canManage, co
           {item.keywords.length > MAX_SHOWN && <span className="text-xs text-slate-400">+{item.keywords.length - MAX_SHOWN}</span>}
         </div>
         <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
-          <span>{[...has].map((l) => t(`languages.${l}`)).join(' · ')}</span>
+          <span>{has.size ? [...has].map((l) => t(`languages.${l}`)).join(' · ') : t('replies.rule.usesHandoffText')}</span>
           {missing.length > 0 && (
             <span className="text-amber-700">{t('replies.missingShort', { languages: missing.map((l) => t(`languages.${l}`)).join(', ') })}</span>
           )}

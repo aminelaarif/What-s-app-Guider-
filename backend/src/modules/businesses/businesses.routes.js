@@ -19,8 +19,10 @@ import { automationRouter } from '../automation/automation.routes.js';
 import { welcomeRouter } from '../welcome/welcome.routes.js';
 import { availabilityRouter } from '../availability/availability.routes.js';
 import { itemsRouter, testMatchHandler } from '../replies/replies.routes.js';
+import { handoffSettingsRouter } from '../handoff/handoff.routes.js';
+import { membersRouter } from './members.routes.js';
 
-export function businessesRouter({ limiters, whatsapp, broker, conversations, outbound, automation }) {
+export function businessesRouter({ limiters, whatsapp, broker, conversations, outbound, handoff, automation }) {
   const router = Router();
   router.use(requireAuth, limiters.api, requireCsrf);
 
@@ -39,7 +41,7 @@ export function businessesRouter({ limiters, whatsapp, broker, conversations, ou
   router.get('/:businessId/overview', requireMembership, validate({ query: overviewQuery }), getOverview);
   router.get('/:businessId/stream', requireMembership, streamHandler(broker));
   router.use('/:businessId/whatsapp', requireMembership, whatsappRouter({ whatsapp }));
-  router.use('/:businessId/conversations', requireMembership, conversationsRouter({ conversations, outbound, limiters }));
+  router.use('/:businessId/conversations', requireMembership, conversationsRouter({ conversations, outbound, handoff, limiters }));
   // M10: before the Automation status router, which is for owners and admins only.
   router.post('/:businessId/automation/test-match', requireMembership, requireRole('owner', 'admin'), ...testMatchHandler());
   router.use('/:businessId/automation', requireMembership, automationRouter(automation));
@@ -47,6 +49,9 @@ export function businessesRouter({ limiters, whatsapp, broker, conversations, ou
   router.use('/:businessId/availability', requireMembership, availabilityRouter());
   router.use('/:businessId/faqs', requireMembership, itemsRouter('faq'));
   router.use('/:businessId/keyword-rules', requireMembership, itemsRouter('keyword'));
+  // M12
+  router.use('/:businessId/handoff-settings', requireMembership, handoffSettingsRouter());
+  router.use('/:businessId/members', requireMembership, membersRouter({ broker }));
 
   return router;
 }

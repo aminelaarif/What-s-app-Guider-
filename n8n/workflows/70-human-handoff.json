@@ -1,0 +1,57 @@
+{
+  "id": "waHumanHandof070",
+  "name": "70 Human Handoff",
+  "active": false,
+  "nodes": [
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "id": "a7000000-0000-4000-8000-000000000001",
+      "name": "When called by another workflow",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// 70 Human Handoff (M12): hands the conversation to a person.\n// Input: the output of 50 (and later 60 Menus): when `handoff_request` is set\n// ({ reason, rule_id? }), this asks the backend to hand over:\n//   POST /internal/v1/conversation/handoff  (Idempotency-Key: <event_id>:handoff)\n// The backend sends the confirmation (\"A member of our team will answer you\n// shortly\": the rule's own text, else the number's text from the Human handoff\n// page, in the customer's language) and switches the conversation to human\n// handling in the same step. From then on the bot stays quiet: new messages\n// aren't sent to n8n and /messages/send answers 409 until someone presses\n// \"Hand back to the bot\" (or the number's auto-resume time passes).\n// Without a handoff_request, the input goes back unchanged.\nconst input = $input.first().json;\nconst e = input.event;\nconst request = input.handoff_request;\nif (!request) return [{ json: { ...input, handoff_done: false, handoff_result: 'not_requested' } }];\n\nconst WAITS_MS = [5000, 15000, 30000];\nconst sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));\nasync function call(method, path, body, extraHeaders = {}) {\n  try {\n    const res = await this.helpers.httpRequest({\n      method,\n      url: $env.BACKEND_INTERNAL_URL + '/internal/v1' + path,\n      headers: { Authorization: 'Bearer ' + $env.N8N_INTERNAL_API_KEY, 'X-Context-Token': e.context_token, ...extraHeaders },\n      body,\n      json: true,\n      timeout: 10000,\n      returnFullResponse: true,\n      ignoreHttpStatusErrors: true,\n    });\n    return { status: res.statusCode, body: res.body };\n  } catch (error) {\n    return { status: null, body: null, error: error.message };\n  }\n}\n\nconst body = { reason: String(request.reason || 'automation').slice(0, 200), language: input.language || null };\nif (request.rule_id) body.rule_id = request.rule_id;\nlet res;\nfor (let attempt = 0; attempt <= WAITS_MS.length; attempt++) {\n  res = await call.call(this, 'POST', '/conversation/handoff', body, { 'Idempotency-Key': e.event_id + ':handoff' });\n  const retryable = res.status === null || res.status === 429 || res.status >= 500;\n  if (!retryable || attempt === WAITS_MS.length) break;\n  await sleep(WAITS_MS[attempt]);\n}\n\nif (res.status === 200) {\n  const r = res.body;\n  // already_human: a person took over a moment ago. Nothing else to do either way.\n  return [{ json: { ...input, handoff_done: Boolean(r.handed_off || r.already_human), handoff_result: r.already_human ? 'already_human' : 'handed_off', handoff_message_sent: Boolean(r.message_sent) } }];\n}\nconst code = (res.body && res.body.error && res.body.error.code) || (res.status ? 'HTTP_' + res.status : 'NETWORK_ERROR');\nawait call.call(this, 'POST', '/automation/errors', {\n  event_id: e.event_id,\n  workflow_name: $workflow.name,\n  workflow_execution_id: String($execution.id),\n  node_name: 'Hand over',\n  error_code: code,\n  message: 'Could not hand the conversation to a person: ' + (res.error || (res.body && res.body.error && res.body.error.message) || 'HTTP ' + res.status),\n  severity: 'error',\n  details: { reason: body.reason, status: res.status },\n});\nreturn [{ json: { ...input, handoff_done: false, handoff_result: 'error' } }];\n"
+      },
+      "id": "a7000000-0000-4000-8000-000000000002",
+      "name": "Hand over",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "When called by another workflow": {
+      "main": [
+        [
+          {
+            "node": "Hand over",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner",
+    "errorWorkflow": "waAutoErrors0090"
+  },
+  "pinData": {},
+  "tags": [],
+  "meta": {
+    "templateCredsSetupCompleted": true
+  }
+}

@@ -66,6 +66,8 @@ model business_members {
   user          users           @relation("business_members_user_idTousers", fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "business_members_user_id_foreign")
   conversations conversations[]
   messages      messages[]
+  assignment_entries conversation_assignments[] @relation("assignment_member")
+  assignment_actions conversation_assignments[] @relation("assignment_actor")
 
   @@unique([business_id, id], map: "business_members_business_id_id_unique")
   @@unique([business_id, user_id], map: "business_members_business_id_user_id_unique")
@@ -103,6 +105,8 @@ model businesses {
   availability_profiles availability_profiles[]
   faq_items          faq_items[]
   keyword_rules      keyword_rules[]
+  conversation_assignments conversation_assignments[]
+  handoff_settings   handoff_settings[]
 }
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
@@ -133,12 +137,15 @@ model conversations {
   whatsapp_accounts    whatsapp_accounts   @relation(fields: [business_id, whatsapp_account_id], references: [business_id, id], onDelete: Cascade, onUpdate: NoAction, map: "conversations_business_id_whatsapp_account_id_foreign")
   messages             messages[]
   webhook_events       webhook_events[]
+  conversation_assignments conversation_assignments[]
 
   @@unique([business_id, id], map: "conversations_business_id_id_unique")
   @@unique([whatsapp_account_id, customer_id], map: "conversations_one_active_idx", where: raw("(status <> 'resolved'::text)"))
   @@index([business_id, assigned_member_id, status], map: "conversations_assignee_idx")
   @@index([business_id, status, last_message_at(sort: Desc)], map: "conversations_inbox_idx")
   @@index([business_id, unread_count], map: "conversations_unread_idx", where: raw("(unread_count > 0)"))
+  @@index([business_id, assigned_member_id], map: "conversations_human_idx", where: raw("((handling_mode = 'human'::text) AND (status <> 'resolved'::text))"))
+  @@index([bot_resume_at], map: "conversations_bot_resume_idx", where: raw("((handling_mode = 'human'::text) AND (bot_resume_at IS NOT NULL))"))
 }
 
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
@@ -312,6 +319,7 @@ model whatsapp_accounts {
   availability_profiles      availability_profiles[]
   faq_items                  faq_items[]
   keyword_rules              keyword_rules[]
+  handoff_settings           handoff_settings[]
 
   @@unique([business_id, id], map: "whatsapp_accounts_business_id_id_unique")
   @@index([business_id], map: "whatsapp_accounts_business_id_index")
@@ -469,7 +477,7 @@ model faq_translations {
   @@unique([faq_id, language], map: "faq_translations_faq_language_unique")
 }
 
-/// M10: a keyword rule. whatsapp_account_id null = applies on every number. action_type: reply_text (M11/M12 add more).
+/// M10: a keyword rule. whatsapp_account_id null = applies on every number. action_type: reply_text or handoff (M12).
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 model keyword_rules {
   id                   String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
@@ -505,4 +513,44 @@ model keyword_rule_replies {
   keyword_rules keyword_rules @relation(fields: [business_id, rule_id], references: [business_id, id], onDelete: Cascade, onUpdate: NoAction, map: "keyword_rule_replies_rule_foreign")
 
   @@unique([rule_id, language], map: "keyword_rule_replies_rule_language_unique")
+}
+
+/// M12: history of who handled a conversation (the current state lives on conversations).
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model conversation_assignments {
+  id              String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  business_id     String            @db.Uuid
+  conversation_id String            @db.Uuid
+  member_id       String?           @db.Uuid
+  action          String
+  from_value      String?
+  to_value        String?
+  actor_type      String
+  actor_member_id String?           @db.Uuid
+  note            String?
+  created_at      DateTime          @default(now()) @db.Timestamptz(6)
+  businesses      businesses        @relation(fields: [business_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "conversation_assignments_business_id_foreign")
+  conversations   conversations     @relation(fields: [business_id, conversation_id], references: [business_id, id], onDelete: Cascade, onUpdate: NoAction, map: "conversation_assignments_conversation_foreign")
+  member          business_members? @relation("assignment_member", fields: [business_id, member_id], references: [business_id, id], onDelete: NoAction, onUpdate: NoAction, map: "conversation_assignments_member_foreign")
+  actor           business_members? @relation("assignment_actor", fields: [business_id, actor_member_id], references: [business_id, id], onDelete: NoAction, onUpdate: NoAction, map: "conversation_assignments_actor_foreign")
+
+  @@index([business_id, conversation_id, created_at], map: "conversation_assignments_conversation_idx")
+}
+
+/// M12: handoff text + auto-resume for one scope. whatsapp_account_id null = shared by all numbers.
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model handoff_settings {
+  id                  String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  business_id         String             @db.Uuid
+  whatsapp_account_id String?            @db.Uuid
+  send_message        Boolean            @default(true)
+  messages            Json               @default("{}")
+  auto_resume_hours   Int?
+  created_at          DateTime           @default(now()) @db.Timestamptz(6)
+  updated_at          DateTime           @default(now()) @db.Timestamptz(6)
+  businesses          businesses         @relation(fields: [business_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "handoff_settings_business_id_foreign")
+  whatsapp_accounts   whatsapp_accounts? @relation(fields: [business_id, whatsapp_account_id], references: [business_id, id], onDelete: Cascade, onUpdate: NoAction, map: "handoff_settings_account_foreign")
+
+  @@unique([business_id], map: "handoff_settings_shared_unique", where: raw("(whatsapp_account_id IS NULL)"))
+  @@unique([whatsapp_account_id], map: "handoff_settings_account_unique", where: raw("(whatsapp_account_id IS NOT NULL)"))
 }

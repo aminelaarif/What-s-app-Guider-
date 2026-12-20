@@ -8,7 +8,7 @@ import { errorMessage } from '../../lib/errors.js';
 
 const MAX = 4096;
 
-export function Composer({ businessId, conversationId, connected }) {
+export function Composer({ businessId, conversationId, connected, botAnswering = false }) {
   const { t } = useTranslation();
   const [text, setText] = useState('');
   const send = useSendReply(businessId, conversationId);
@@ -67,7 +67,7 @@ export function Composer({ businessId, conversationId, connected }) {
           <span className="sr-only">{t('inbox.send')}</span>
         </button>
       </form>
-      <p className="mt-1 text-xs text-slate-400">{t('inbox.composerHint')}</p>
+      <p className="mt-1 text-xs text-slate-400">{t('inbox.composerHint')}{botAnswering && ` ${t('handoff.replyStopsBot')}`}</p>
     </div>
   );
 }

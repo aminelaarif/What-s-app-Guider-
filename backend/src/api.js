@@ -17,6 +17,7 @@ import { startEventsConsumer } from './modules/whatsapp/events.consumer.js';
 import { startInboundConsumer } from './modules/messaging/inbound.consumer.js';
 import { QUEUES, createQueue } from './lib/queues.js';
 import { startCleanupJob } from './jobs/cleanup.js';
+import { startAutoResumeJob } from './jobs/autoResume.js';
 import { createDeliveryQueue, startDeliveryWorker } from './modules/automation/delivery.worker.js';
 
 const logger = createLogger('api');
@@ -43,6 +44,7 @@ const inboundConsumer = startInboundConsumer({ broker, logger, deliveryQueue });
 const delivery = env.N8N_DELIVERY_ENABLED ? startDeliveryWorker({ queue: deliveryQueue, logger }) : null;
 if (!delivery) logger.warn('n8n delivery is turned off (N8N_DELIVERY_ENABLED=false); events will wait');
 const stopCleanup = startCleanupJob(logger);
+const stopAutoResume = startAutoResumeJob({ broker, logger });
 
 const { publicApp, internalApp } = createApps({ redis, logger, broker, commandsQueue, outboundQueue });
 
@@ -55,6 +57,7 @@ const internalServer = internalApp.listen(env.INTERNAL_PORT, () =>
 
 onShutdown(logger, async () => {
   stopCleanup();
+  stopAutoResume();
   await broker.close(); // ends open SSE streams so the servers can close
   await Promise.all([
     new Promise((resolve) => publicServer.close(resolve)),

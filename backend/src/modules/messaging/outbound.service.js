@@ -11,6 +11,8 @@ import * as accountsRepo from '../whatsapp/accounts.repository.js';
 import * as conversationsRepo from './conversations.repository.js';
 import * as messagesRepo from './messages.repository.js';
 import { publishConversation, publishMessage } from './realtime.js';
+import * as handoffRepo from '../handoff/handoff.repository.js';
+import { onAgentReply, toHuman } from '../handoff/handoff.service.js';
 
 export function createOutboundService({ outboundQueue, broker }) {
   async function connectedAccount(businessId, accountId) {
@@ -30,7 +32,11 @@ export function createOutboundService({ outboundQueue, broker }) {
     // claimAwayMinutes (M9): records the away message on the conversation in the
     // same transaction, and refuses with 409 AWAY_ALREADY_SENT if one went out
     // less than that many minutes ago.
-    async sendText(businessId, conversationId, { body, senderType, senderMemberId = null, automationSource = null, webhookEventId = null, idempotencyKey = null, claimWelcome = false, claimAwayMinutes = null }) {
+    // M12: an agent's reply switches the conversation to human handling (the
+    // bot stops) in the same transaction. claimHandoff ({ reason }) is the
+    // automation's handoff confirmation: sent, and the conversation goes to a
+    // person, together.
+    async sendText(businessId, conversationId, { body, senderType, senderMemberId = null, automationSource = null, webhookEventId = null, idempotencyKey = null, claimWelcome = false, claimAwayMinutes = null, claimHandoff = null }) {
       if (idempotencyKey) {
         const existing = await messagesRepo.findByIdempotencyKey(businessId, idempotencyKey);
         if (existing) {
@@ -46,6 +52,12 @@ export function createOutboundService({ outboundQueue, broker }) {
       await connectedAccount(businessId, conversation.whatsapp_account_id);
 
       const sendInTransaction = () => transaction(async (trx) => {
+        // Checked again under a row lock: a person may have taken over while
+        // n8n was still working on this message.
+        const locked = await handoffRepo.lockConversation(trx, businessId, conversationId);
+        if (senderType === 'automation' && locked.handling_mode === 'human') {
+          throw errors.conflict('CONVERSATION_IN_HUMAN_MODE', 'Automation replies are paused for this conversation.');
+        }
         if (claimWelcome) {
           const claimed = await trx.customers.updateMany({
             where: { business_id: businessId, id: conversation.customer_id, welcomed_at: null },
@@ -71,6 +83,10 @@ export function createOutboundService({ outboundQueue, broker }) {
           { trx },
         );
         if (!inserted) return null; // the same key won a race a moment ago
+        if (senderType === 'agent' && senderMemberId) await onAgentReply(trx, businessId, conversationId, senderMemberId);
+        if (claimHandoff) {
+          await toHuman(trx, businessId, locked, { reason: claimHandoff.reason, actorType: 'automation' });
+        }
         await conversationsRepo.recordMessage(
           businessId,
           conversationId,

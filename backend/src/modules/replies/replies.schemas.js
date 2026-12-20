@@ -42,10 +42,16 @@ const ruleReply = z.object({
 export const ruleBody = z.object({
   ...common,
   name: z.string().trim().min(1, 'Give the rule a name.').max(80),
-  actionType: z.literal('reply_text').default('reply_text'),
-  replies: z.array(ruleReply).min(1, 'Write the reply in at least one language.').max(LANGUAGES.length)
+  // M12: handoff = hand the conversation to a person. Its replies are
+  // optional: without them the number's handoff text is sent.
+  actionType: z.enum(['reply_text', 'handoff']).default('reply_text'),
+  replies: z.array(ruleReply).max(LANGUAGES.length)
     .refine(uniqueLanguages, 'Each language can appear only once.'),
-}).strict();
+}).strict().superRefine((rule, ctx) => {
+  if (rule.actionType === 'reply_text' && rule.replies.length === 0) {
+    ctx.addIssue({ code: 'custom', path: ['replies'], message: 'Write the reply in at least one language.' });
+  }
+});
 
 export const enabledBody = z.object({ isEnabled: z.boolean() }).strict();
 

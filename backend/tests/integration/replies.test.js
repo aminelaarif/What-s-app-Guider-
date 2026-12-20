@@ -88,7 +88,8 @@ describe('FAQs and keyword rules: dashboard API', () => {
     assert.equal(await status({ priority: 101 }), 422);
     assert.equal(await status({ accountId: 'not-a-uuid' }), 422);
     assert.equal((await post(owner, rules(owner), { keywords: ['x'], replies: [{ language: 'fr', body: 'y' }] })).status, 422, 'rule needs a name');
-    assert.equal((await post(owner, rules(owner), { name: 'X', keywords: ['x'], actionType: 'handoff', replies: [{ language: 'fr', body: 'y' }] })).status, 422);
+    assert.equal((await post(owner, rules(owner), { name: 'X', keywords: ['x'], actionType: 'show_menu', replies: [{ language: 'fr', body: 'y' }] })).status, 422, 'menus come in M11');
+    assert.equal((await post(owner, rules(owner), { name: 'X', keywords: ['x'], replies: [] })).status, 422, 'a text reply needs a text');
   });
 
   it('agents read, only owners and admins write; other businesses and their numbers are refused', async () => {

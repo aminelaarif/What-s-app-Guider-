@@ -212,6 +212,8 @@ Volume note: messages is the biggest table. If it grows into tens of millions, p
 |---|
 IX `(business_id, conversation_id, created_at)`. The current assignee lives on `conversations` for speed; this table is the audit trail.
 
+> **As built in M12:** as above. Plus `handoff_settings` (business_id, `whatsapp_account_id` null = shared by all numbers, `send_message`, `messages` jsonb `{language: text}`, `auto_resume_hours` 1–168 or null). `bot_resume_at` is set at handoff and pushed back by each agent reply when the number has an auto-resume time. Keyword rules accept `action_type = 'handoff'`.
+
 ### Automation configuration
 
 #### `welcome_messages`

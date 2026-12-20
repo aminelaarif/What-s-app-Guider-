@@ -4,18 +4,18 @@
 import { Router } from 'express';
 import { validate } from '../../middleware/validate.js';
 import { errors } from '../../lib/errors.js';
-import { toConversationDto, toMessageDto } from './messaging.serializers.js';
+import { toConversationDto, toHistoryDto, toMessageDto } from './messaging.serializers.js';
 import {
-  conversationParams, idempotencyKey, listQuery, messageParams, sendMessageBody, threadQuery, updateConversationBody,
+  assignBody, conversationParams, handoffBody, idempotencyKey, listQuery, messageParams, sendMessageBody, threadQuery, updateConversationBody,
 } from './conversations.schemas.js';
 
-export function conversationsRouter({ conversations, outbound, limiters }) {
+export function conversationsRouter({ conversations, outbound, handoff, limiters }) {
   const router = Router({ mergeParams: true });
   const params = validate({ params: conversationParams });
 
   router.get('/', validate({ query: listQuery }), async (req, res) => {
-    const page = await conversations.list(req.business.id, req.validatedQuery);
-    res.json({ items: page.items.map(toConversationDto), nextCursor: page.nextCursor, unreadTotal: page.unreadTotal });
+    const page = await conversations.list(req.business.id, req.validatedQuery, { memberId: req.membership.id });
+    res.json({ items: page.items.map(toConversationDto), nextCursor: page.nextCursor, unreadTotal: page.unreadTotal, counts: page.counts });
   });
 
   router.get('/:conversationId', params, async (req, res) => {
@@ -23,8 +23,32 @@ export function conversationsRouter({ conversations, outbound, limiters }) {
   });
 
   router.patch('/:conversationId', validate({ params: conversationParams, body: updateConversationBody }), async (req, res) => {
-    const row = await conversations.setStatus(req.business.id, req.params.conversationId, req.body.status);
+    const row = await conversations.setStatus(req.business.id, req.params.conversationId, req.body.status, { memberId: req.membership.id });
     res.json({ conversation: toConversationDto(row) });
+  });
+
+  // M12: human handoff. Every member can take over, hand back and take a
+  // conversation for themselves; assigning someone else is for owners and admins.
+  router.post('/:conversationId/handoff', validate({ params: conversationParams, body: handoffBody }), async (req, res) => {
+    const row = await handoff.takeOver(req.business.id, req.params.conversationId, {
+      membership: req.membership, reason: req.body.reason, assignToMe: req.body.assignToMe, req,
+    });
+    res.json({ conversation: toConversationDto(row) });
+  });
+
+  router.post('/:conversationId/resume-automation', params, async (req, res) => {
+    const row = await handoff.resumeAutomation(req.business.id, req.params.conversationId, { membership: req.membership, req });
+    res.json({ conversation: toConversationDto(row) });
+  });
+
+  router.post('/:conversationId/assign', validate({ params: conversationParams, body: assignBody }), async (req, res) => {
+    const row = await handoff.assign(req.business.id, req.params.conversationId, { membership: req.membership, memberId: req.body.memberId, req });
+    res.json({ conversation: toConversationDto(row) });
+  });
+
+  router.get('/:conversationId/history', params, async (req, res) => {
+    const rows = await handoff.history(req.business.id, req.params.conversationId);
+    res.json({ items: rows.map(toHistoryDto) });
   });
 
   router.post('/:conversationId/read', params, async (req, res) => {
