@@ -90,7 +90,11 @@ Roles: **O** owner, **A** admin, **G** agent. Lists use **cursor pagination** (`
 | GET / POST | `/businesses/:businessId/keyword-rules` | | read G · write O A |
 | GET / PUT / DELETE | `.../keyword-rules/:ruleId` | | O A |
 | PATCH | `.../keyword-rules/:ruleId/enabled` | toggle | O A |
-| POST | `.../automation/test-match` | `{ text, language }` → which welcome/FAQ/rule/menu would fire and why (great for debugging and for teaching businesses) | O A |
+| POST | `.../automation/test-match` | `{ text, accountId?, language? }` → n8n's real decision in dry run (workflow 16): intent, language, matched rule/FAQ, details, and what would be sent. Nothing is sent or saved. `502 N8N_TEST_FAILED` if n8n doesn't answer | O A |
+| GET / PUT | `/businesses/:businessId/ai-settings?accountId=` | AI settings of the shared scope (no `accountId`, plus every number's scope) or of one number: `{ enabled, businessDescription, instructions, minConfidence, handoffWhenUnsure, extractFields }` | read G · write O A |
+| POST / DELETE | `.../ai-settings/own?accountId=` | Give a number its own AI settings / send it back to the shared ones | O A |
+| GET | `.../automation/ai-usage?accountId=` | Last 24 h: messages read by the AI, by the keyword fallback, by fixed steps, errors, 429s, last error | O A |
+| GET | `.../conversations/:conversationId/analysis` | The last 5 analyses n8n reported for the conversation ("What the bot understood") | G |
 | GET / POST | `/businesses/:businessId/menus` | | read G · write O A |
 | GET / PUT / DELETE | `.../menus/:menuId` | Menu + options in one document | O A |
 | GET | `/businesses/:businessId/availability?accountId=` | **(M9)** Hours, holidays, away settings and live status of the shared settings (no `accountId`) or of one number (its own, or the shared ones it follows) | G |
@@ -121,21 +125,15 @@ Every call needs `Authorization: Bearer <N8N_INTERNAL_API_KEY>` **and** `X-Conte
 
 | Method | Path | Purpose |
 |---|---|---|
-| GET | `/internal/v1/context` | Full trusted context for the token's conversation: business info, hours status, customer, conversation (`handling_mode`, `automation_state`), welcome needed? away needed? Usually already inside the event, and this endpoint refreshes it. |
-| POST | `/internal/v1/automation/match` | `{ text }` → `{ faq?, keyword_rule?, menu_selection? }` using the shared normalizer and priority rules. *n8n decides what to do; the backend does the deterministic matching so it can be unit-tested.* |
-| GET | `/internal/v1/faqs?language=` | Enabled FAQs (if a workflow wants to do its own logic, e.g. send to OpenAI later) |
-
-> **As built in M10:** `POST /internal/v1/automation/match` takes `{ text, language? }` and answers for the token conversation's number: `{ matched: false }` or `{ matched: true, kind: "keyword" | "faq", id, label, keyword, action_type, reply: { language, text, fell_back } }` (text in the asked language → customer's → business default, placeholders filled). `GET /internal/v1/faqs` returns `{ language, faqs: [{ id, language, question, answer, keywords, for_this_number_only }] }`. `/messages/send` accepts `automation_ref` (the FAQ/rule id) so its "times sent" counter goes up once per stored reply. Events carry `flags.replies_allowed`. Dashboard: `/faqs` and `/keyword-rules` take `accountId` (null = all numbers) in the body and `?accountId=` on the list; `POST /automation/test-match { text, accountId?, language? }` is owner/admin.
-| GET | `/internal/v1/menus/main?language=` · `/internal/v1/menus/:menuId` | Menu with options, pre-rendered text |
-| GET | `/internal/v1/welcome?language=` · `/internal/v1/away?language=` | Templates with placeholders already filled. **(M9)** `/away` answers `{ send, kind, language, text }` or `{ send: false, kind, reason }` (`open`, `no_text`, `recently_sent`); sending with `automation_source=away` answers `409 AWAY_ALREADY_SENT` inside the interval |
-| PATCH | `/internal/v1/conversation/automation-state` | Set menu position / counters (`{ automation_state }`) |
-| POST | `/internal/v1/conversation/handoff` | **(M12)** `{ reason, language?, rule_id?, send_message? }` + `Idempotency-Key`: sends the handoff message (rule text → number's text → built-in) and switches to human in one transaction; answers `{ handed_off, already_human, message_sent, message_id, duplicate }`. Number offline: switches without a message |
-| POST | `/internal/v1/language-menu` | **(M8)** Numbered language list for a new customer; remembers it's waiting for the answer. `{ send, text, options }` or `{ send: false, reason }` |
-| POST | `/internal/v1/customer/language` | **(M8)** `{ language, only_if_empty }`: saves the customer's reply language (must be enabled for the business); returns a localized `confirmation_text` |
-| — | ~~`/internal/v1/customer/mark-welcomed`~~ | **Dropped in M8:** sending with `automation_source=welcome` marks the customer atomically and answers `409 ALREADY_WELCOMED` to a second welcome, so a separate call isn't needed |
-| POST | `/internal/v1/messages/send` | **Outgoing Message Request.** Header `Idempotency-Key` required. |
+| GET | `/internal/v1/context` | Trusted context for the token's conversation (business, number, customer, conversation). Usually already inside the event. |
+| POST | `/internal/v1/ai/analysis` | What n8n understood: `{ source: ai\|fallback\|rules, language, language_source, intent, match: {kind, id, confidence}?, wants_human, entities, sentiment, urgent, summary, actions[], model, latency_ms, error }`. Needs the event's `event_id`; one row per event (a repeat answers `200 { duplicate: true }`). The backend checks it on the data: the language must be enabled (`422 LANGUAGE_NOT_ENABLED`), a FAQ/rule id that doesn't answer on this number is dropped (`match_accepted: false`). It saves the customer's language (a choice or request always, a guess only when none is saved) and refreshes the dashboard. |
+| POST | `/internal/v1/language-menu` | Numbered language list for a new customer; remembers it's waiting for the answer. `{ send, text, options }` or `{ send: false, reason }` |
+| POST | `/internal/v1/conversation/handoff` | `{ reason, language?, rule_id?, send_message? }` + `Idempotency-Key`: sends the handoff message (rule text → number's text → built-in) and switches to human in one transaction; answers `{ handed_off, already_human, message_sent, message_id, duplicate }`. A `rule_id` that doesn't answer on this number → `422 AUTOMATION_REF_NOT_ON_NUMBER`. |
+| POST | `/internal/v1/messages/send` | **Outgoing Message Request.** Header `Idempotency-Key` required. `automation_source` = `welcome` (one per customer, `409 ALREADY_WELCOMED`), `away` (one per interval, `409 AWAY_ALREADY_SENT`), `faq` / `keyword` with `automation_ref` (must answer on this number, else `422 AUTOMATION_REF_NOT_ON_NUMBER`; counts "times sent"), `language`, `test`. `409 CONVERSATION_IN_HUMAN_MODE` while a person handles the chat. |
 | POST | `/internal/v1/automation/errors` | n8n reports a failure |
-| POST | `/internal/v1/automation/ack` | n8n confirms it finished processing `event_id` (status `processed` / `ignored`, plus which branch fired, for analytics) |
+| POST | `/internal/v1/automation/ack` | n8n confirms it finished processing `event_id` (`result` = what was sent, e.g. `welcome_faq`, `handoff`, `ignored`) |
+
+There is no matching, language-detection, FAQ or template endpoint: n8n gets all of that inside the webhook (`settings`, §9.1) and decides itself. The backend only checks the data (one welcome, the away interval, human mode, ids that belong to the number).
 
 `/internal/v1/health` exists without a context token so n8n can check the backend.
 
@@ -148,47 +146,40 @@ Every call needs `Authorization: Bearer <N8N_INTERNAL_API_KEY>` **and** `X-Conte
 - **One entry webhook, many small sub-workflows** called with the *Execute Workflow* node. Each sub-workflow has a single job and can be tested on its own with pinned data.
 - **Respond to the webhook immediately** (Webhook node "Respond: Immediately" → HTTP 200 `{received:true}`). Processing then continues asynchronously, so backend delivery doesn't time out while n8n is thinking.
 - **n8n never trusts IDs from message content.** It only forwards the `context_token` it received.
-- **Every send goes through one sub-workflow** (`80-send-message`), so idempotency keys, error handling and logging live in one place.
+- **Every action goes through one sub-workflow** (`80 Act`), so idempotency keys, error handling and logging live in one place.
+- **All message analysis happens in n8n** (Google Gemini, with a keyword fallback). The webhook carries every setting of the number, so n8n needs no extra calls to decide.
 - **Webhook URLs aren't hardcoded in the backend code.** They're built from `N8N_BASE_URL` + a logical target map in config (`n8n.incoming → /webhook/wa-incoming`), with an optional per-business override in `integration_settings`. n8n calls the backend via `{{$env.BACKEND_INTERNAL_URL}}`.
 
 ### 8.2 Workflows
 
 | # | Workflow | Trigger | Does |
 |---|---|---|---|
-| 00 | **Incoming Message Handler** | Webhook `POST /webhook/wa-incoming` | Verify HMAC → respond 200 → guard checks → route to sub-workflows in order (see 8.3) → `automation/ack` |
-| 10 | **Customer Identification** | Execute Workflow | Picks reply language (customer.language → detect from text → business default). Saves detected language if it was empty. |
-| 20 | **Welcome Message** | Execute Workflow | If `context.flags.needs_welcome`: get welcome template → send → optionally show main menu. Returns `handled=true`. |
-| 30 | **Business Hours / Away** | Execute Workflow | If closed (or manual away) and `flags.away_allowed`: send away message. Policy: continue to FAQ/menu after away (configurable). |
-| 40 | **FAQ Automation** | Execute Workflow | `automation/match` → if FAQ matched, send answer |
-| 50 | **Keyword Automation** | Execute Workflow | If keyword rule matched: perform `action_type` (reply, show menu, handoff, location) |
-| 60 | **Menu Navigation** | Execute Workflow | If `automation_state.awaiting = menu_choice`: handle number/`0`/invalid input, submenus, max invalid attempts → offer handoff |
-| 70 | **Human Handoff** | Execute Workflow | Calls `conversation/handoff`, sends "An employee will reply shortly" (localized) |
-| 80 | **Send Message (Outgoing Message Request)** | Execute Workflow | Builds idempotency key `{event_id}:{step}` → `POST /internal/v1/messages/send` → handles 409 (human took over → stop quietly) / 4xx (report error) / 5xx (retry ×3) |
-| 85 | **Fallback** | Execute Workflow | Nothing matched: send fallback text + menu hint (rate-limited by backend flags) |
-| 90 | **Automation Error Handler** | n8n *Error Trigger* (set as error workflow for all others) | `POST /internal/v1/automation/errors` with workflow, node, message and `event_id`. If possible, sends a safe generic reply ("Sorry, an employee will contact you") and hands off. |
-| 99 | Booking Automation | (future) | Placeholder |
+| 00 | **Incoming Message Handler** | Webhook `POST /webhook/wa-incoming` | Verify HMAC → respond 200 → 15 Decide → 80 Act → `POST /ai/analysis` → `automation/ack` |
+| 15 | **Decide** | Execute Workflow | Fixed checks, then one Gemini call (or the keyword fallback), then the plan of actions (see 8.3) |
+| 16 | **Test a Message** | Webhook `POST /webhook/ai-test` | The dashboard's "Test a message": runs 15 with `dry_run: true` and answers the analysis and the planned actions. Nothing is sent or saved. |
+| 80 | **Act** | Execute Workflow | Runs the actions in order: `messages/send` (idempotency key `{event_id}:{step}`), `conversation/handoff`, `language-menu`. 409 → stop quietly; 5xx/429 → retry ×3; other 4xx → report error |
+| 90 | **Automation Error Handler** | n8n *Error Trigger* (error workflow for all others) | `POST /internal/v1/automation/errors` with workflow, node, message and `event_id` |
 
-### 8.3 Routing order inside the Incoming Message Handler
+### 8.3 Decision order inside 15 Decide
 
 ```
-Webhook (verify signature, reject if timestamp > 5 min old)
-  │
-  ├─ IF event.type != message.received ─────────────▶ stop (ack: ignored)
-  ├─ IF context.business.automation_enabled = false ▶ stop
-  ├─ IF context.conversation.handling_mode = human ─▶ stop   ◀── human handoff guard
-  ├─ IF context.customer.is_blocked ───────────────▶ stop
-  ├─ IF message.type not text (v1) ────────────────▶ 85 Fallback ("I can only read text for now")
-  │
-  ├─ 10 Customer Identification (language)
-  ├─ 20 Welcome           → handled? stop
-  ├─ 60 Menu Navigation   → (only if awaiting menu choice) handled? stop
-  ├─ 50 Keyword Rules     → handled? stop     (explicit business rules beat FAQs)
-  ├─ 40 FAQ               → handled? stop
-  ├─ 30 Hours / Away      (if closed: send away; continue only if policy says so)
-  └─ 85 Fallback
-  │
-  └─ automation/ack { result: "welcome" | "menu" | "keyword" | "faq" | "away" | "fallback" | "ignored" }
+1. Fixed checks (no AI, from the webhook's settings)
+  ├─ automation paused / customer blocked / handling_mode = human ─▶ stop (ack: ignored)
+  ├─ "#ping" ───────────────────────────────────────────────────────▶ "pong ✅"
+  ├─ new customer, several languages ──────────────────────────────▶ numbered language list
+  ├─ the message is a language ("2" after the list, "français") ───▶ save it → welcome or confirmation
+  └─ closed and replies_when_closed = false, or no text ───────────▶ away message only
+2. Understanding (text messages)
+  ├─ settings.ai.enabled and GEMINI_API_KEY set and not paused ────▶ Gemini, JSON answer checked against
+  │                                                                   the number's own languages and ids
+  └─ otherwise, or Gemini failed (timeout 8 s, 5xx twice, 429, bad JSON) ▶ keyword fallback
+3. The plan
+  welcome (first message) → rule/FAQ reply if confidence ≥ min_confidence
+                          → or handoff (rule action, customer asked, or unsure + handoff_when_unsure)
+                          → language confirmation → away message (unless handed off)
 ```
+
+Gemini only picks one of the business's own FAQ/rule ids; it never writes the reply text. A 429 pauses Gemini for 60 s (or until the daily reset) in the workflow's static data, so a burst doesn't burn the quota.
 
 **Defense in depth for handoff:** even if a workflow forgets the guard, `/internal/v1/messages/send` **rejects automation sends with HTTP 409 `CONVERSATION_IN_HUMAN_MODE`** when `handling_mode = human`. This also covers the race where an agent takes over while n8n is mid-flow.
 
@@ -223,63 +214,37 @@ n8n response: `200 {"received":true}` immediately. Any non-2xx or timeout (10 s)
 
 ## 9. Example JSON payloads
 
-### 9.1 Incoming message (backend → n8n, `message.received`)
+### 9.1 Incoming message (backend → n8n, `message.received`, schema 2.0)
+
+The stored event holds the message and its context. `settings` and `recent_messages` are added **when the webhook is sent** (also on retries), so n8n always gets the number's current settings.
 
 ```json
 {
-  "schema_version": "1.0",
+  "schema_version": "2.0",
   "event_id": "4f6c1d0e-2a8b-4a39-9f0e-5a7c2b1e9d11",
   "event_type": "message.received",
   "occurred_at": "2026-12-18T10:15:42Z",
-  "context_token": "eyJhbGciOiJIUzI1NiJ9.eyJidXMiOiJiMWYuLi4iLCJjb252IjoiYzJlLi4uIiwiZXZ0IjoiNGY2Li4uIiwiZXhwIjoxNzY2MDU4OTQyfQ.sig",
-  "business": {
-    "id": "b1f0c6c2-6a8d-4a57-9a4d-0f3e2b7d9c01",
-    "name": "Padel Club Lac 2",
-    "timezone": "Africa/Tunis",
-    "default_language": "ar-TN",
-    "enabled_languages": ["ar-TN", "fr"],
-    "automation_enabled": true
+  "context_token": "eyJhbGciOiJIUzI1NiJ9...sig",
+  "business": { "id": "b1f0...", "name": "Padel Club Lac 2", "timezone": "Africa/Tunis", "default_language": "ar-TN", "enabled_languages": ["ar-TN", "fr"], "automation_enabled": true },
+  "whatsapp_account": { "id": "a7d1...", "label": "Lac 2", "provider": "baileys", "phone_number": "+21671000000" },
+  "customer": { "id": "c9a8...", "phone_number": "+21698765432", "name": "Sami", "language": null, "is_new": true, "is_blocked": false },
+  "conversation": { "id": "c2e4...", "status": "open", "handling_mode": "bot", "assigned_member_id": null },
+  "message": { "id": "e1d2...", "provider_message_id": "3EB0A1B2C3D4E5F6", "type": "text", "text": "Aslema, 9adeh soum terrain?", "media": null, "timestamp": "2026-12-18T10:15:41Z" },
+  "settings": {
+    "languages": { "default": "ar-TN", "enabled": ["ar-TN", "fr"], "confirmations": { "fr": "C'est noté, je vous réponds en français." } },
+    "hours": { "state": "open", "is_open": true, "away_kind": null, "replies_when_closed": true, "timezone": "Africa/Tunis", "next_open_at": null, "uses_shared_settings": true },
+    "away": { "kind": null, "interval_minutes": 240, "recently_sent": false, "texts": {} },
+    "welcome": { "welcomed": false, "ask_language": false, "awaiting_language_choice": false, "asked_options": [], "texts": { "ar-TN": "Aslema 👋 ..." } },
+    "handoff": { "send_message": true, "auto_resume_hours": 4 },
+    "keyword_rules": [{ "id": "…", "name": "Employee", "keywords": ["employé"], "keywords_normalized": ["employe"], "match_type": "contains_any", "priority": 0, "action": "handoff", "own_number": false, "replies": {} }],
+    "faqs": [{ "id": "…", "keywords": ["soum", "prix"], "keywords_normalized": ["soum", "prix"], "match_type": "contains_any", "priority": 0, "own_number": false, "texts": { "ar-TN": { "question": "9adeh soum?", "answer": "60 DT/sé3a" } } }],
+    "ai": { "enabled": true, "business_description": "", "instructions": "", "min_confidence": 0.6, "handoff_when_unsure": false, "extract_fields": ["date", "time", "party_size"], "uses_shared_settings": true }
   },
-  "whatsapp_account": {
-    "id": "a7d1e3f4-0b2c-4d5e-8f9a-1b2c3d4e5f60",
-    "provider": "wwebjs",
-    "phone_number": "+21671000000"
-  },
-  "customer": {
-    "id": "c9a8b7c6-d5e4-4f3a-9b2c-1d0e9f8a7b6c",
-    "phone_number": "+21698765432",
-    "name": "Sami",
-    "language": null,
-    "is_new": true,
-    "is_blocked": false
-  },
-  "conversation": {
-    "id": "c2e4a6b8-1357-4bdf-9ace-0246813579bd",
-    "status": "open",
-    "handling_mode": "bot",
-    "assigned_member_id": null,
-    "automation_state": {}
-  },
-  "message": {
-    "id": "e1d2c3b4-a596-4877-8695-a4b3c2d1e0f9",
-    "provider_message_id": "false_21698765432@c.us_3EB0A1B2C3D4E5F6",
-    "type": "text",
-    "text": "Aslema, 9adeh soum terrain?",
-    "text_normalized": "aslema 9adeh soum terrain",
-    "media": null,
-    "quoted_message_id": null,
-    "timestamp": "2026-12-18T10:15:41Z"
-  },
-  "flags": {
-    "needs_welcome": true,
-    "is_open_now": true,
-    "away_allowed": false,
-    "fallback_allowed": true
-  }
+  "recent_messages": [{ "from": "customer", "text": "..." }]
 }
 ```
 
-Notes: `customer.phone_number` is included because businesses need it, but the payload never contains session data, auth paths, or other customers. `flags` are computed by the backend (timezone math, throttles), so n8n doesn't re-implement them.
+Notes: `customer.phone_number` and `customer.name` are for the business; n8n never sends them to Gemini. The payload never contains session data, auth paths, or other customers. `recent_messages` = the last 6 text messages before this one (customer / team / bot, no names).
 
 ### 9.2 Outgoing message request (n8n → backend)
 
@@ -369,9 +334,9 @@ X-Context-Token: eyJhbGciOi...
 ```json
 {
   "event_id": "4f6c1d0e-2a8b-4a39-9f0e-5a7c2b1e9d11",
-  "workflow_name": "40-faq-automation",
+  "workflow_name": "80 Act",
   "workflow_execution_id": "18342",
-  "node_name": "HTTP: automation/match",
+  "node_name": "Run actions",
   "error_code": "HTTP_500",
   "message": "Request failed with status code 500",
   "severity": "error",

@@ -1,6 +1,7 @@
-// "Test a message" (M10): type what a customer might write and see which
-// keyword rule or FAQ would answer, in which language, and why the others
-// didn't. Same matching as real messages; nothing is sent.
+// "Test a message": type what a customer might write and see what n8n
+// understands (intent, language, which keyword rule or FAQ answers, details)
+// and what the bot would send. It runs the real decision in n8n (Gemini, or
+// the keyword fallback), in dry run: nothing is sent and nothing is saved.
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FlaskConical, Search } from 'lucide-react';
@@ -9,11 +10,11 @@ import { Input, Select } from '../../components/ui/Input.jsx';
 import { Button } from '../../components/ui/Button.jsx';
 import { Alert } from '../../components/ui/Alert.jsx';
 import { Badge } from '../../components/ui/Badge.jsx';
-import { useTestMatch } from '../../features/replies/useReplies.js';
+import { useTestMessage } from '../../features/ai/useAi.js';
 import { errorMessage } from '../../lib/errors.js';
-import { Bubble, ScopeBadge, languagesFor, useNumberScope } from './parts.jsx';
+import { Bubble, languagesFor, useNumberScope } from './parts.jsx';
 
-const KIND_LABEL = { keyword: 'replies.kind.keyword', faq: 'replies.kind.faq' };
+const SOURCE_TONES = { ai: 'info', fallback: 'warning', rules: 'neutral' };
 
 export function TestMatchCard({ businessId, business }) {
   const { t } = useTranslation();
@@ -21,7 +22,7 @@ export function TestMatchCard({ businessId, business }) {
   const [text, setText] = useState('');
   const [accountId, setAccountId] = useState(null); // null = follow the page's number
   const [language, setLanguage] = useState('');
-  const test = useTestMatch(businessId);
+  const test = useTestMessage(businessId);
   const number = accountId ?? selected ?? '';
 
   const run = (e) => {
@@ -53,7 +54,7 @@ export function TestMatchCard({ businessId, business }) {
           )}
           <label className="w-full text-xs font-medium text-slate-600 sm:w-auto">
             {t('replies.test.language')}
-            <Select value={language} onChange={(e) => setLanguage(e.target.value)} className="mt-1 sm:w-44!">
+            <Select value={language} onChange={(e) => setLanguage(e.target.value)} className="mt-1 sm:w-52!">
               <option value="">{t('replies.test.autoLanguage')}</option>
               {languagesFor(business).map((l) => <option key={l} value={l}>{t(`languages.${l}`)}</option>)}
             </Select>
@@ -64,55 +65,67 @@ export function TestMatchCard({ businessId, business }) {
         </form>
 
         {test.error && <Alert tone="error">{errorMessage(t, test.error)}</Alert>}
-
-        {r && (
-          <div className="space-y-3" aria-live="polite">
-            <p className="text-xs text-slate-500">
-              {t(`replies.test.languageSource.${r.languageSource}`, { language: t(`languages.${r.language}`) })}
-              {' · '}
-              {t('replies.test.normalized')} <code className="rounded bg-slate-100 px-1" dir="auto">{r.textNormalized || '—'}</code>
-            </p>
-            {r.winner ? (
-              <div className="space-y-2 rounded-md border border-emerald-200 bg-emerald-50/50 p-3">
-                <p className="flex flex-wrap items-center gap-2 text-sm text-slate-800">
-                  <Badge tone="success">{t(KIND_LABEL[r.winner.kind])}</Badge>
-                  <span className="font-medium" dir="auto">{r.winner.label}</span>
-                  {several && <ScopeBadge accountId={r.winner.accountId} accounts={accounts} />}
-                </p>
-                <p className="text-sm text-slate-600">
-                  {t('replies.test.because', { keyword: r.winner.keyword })}
-                  {r.winner.priority > 0 && ` · ${t('replies.priorityValue', { value: r.winner.priority })}`}
-                </p>
-                {r.winner.actionType === 'handoff' && <p className="text-sm font-medium text-amber-800">{t('replies.test.handsOver')}</p>}
-                {r.winner.reply && <Bubble text={r.winner.reply.text} language={r.winner.reply.language} />}
-                {r.winner.reply?.fellBack && (
-                  <p className="text-xs text-amber-800">
-                    {t('replies.test.fellBack', { asked: t(`languages.${r.language}`), used: t(`languages.${r.winner.reply.language}`) })}
-                  </p>
-                )}
-              </div>
-            ) : (
-              <Alert tone="info">{t('replies.test.noMatch')}</Alert>
-            )}
-            {r.candidates.length > 1 && (
-              <div>
-                <p className="mb-1 text-xs font-medium text-slate-500">{t('replies.test.othersTitle')}</p>
-                <ul className="space-y-1">
-                  {r.candidates.slice(1).map((c) => (
-                    <li key={c.id} className="flex flex-wrap items-center gap-2 text-sm text-slate-600">
-                      <Badge>{t(KIND_LABEL[c.kind])}</Badge>
-                      <span dir="auto">{c.label}</span>
-                      <span className="text-slate-400">·</span>
-                      <span className="text-xs">{t(`replies.test.lost.${c.lostBecause}`, { keyword: c.keyword })}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-            <p className="text-xs text-slate-400">{t('replies.test.alsoNote')}</p>
-          </div>
-        )}
+        {r && <Result r={r} />}
       </CardBody>
     </Card>
+  );
+}
+
+function Result({ r }) {
+  const { t } = useTranslation();
+  const entities = Object.entries(r.entities ?? {}).filter(([, v]) => v);
+  const sends = (r.actions ?? []).filter((a) => a.type === 'send' && a.text);
+  const handoff = (r.actions ?? []).some((a) => a.type === 'handoff');
+
+  if (r.stop) {
+    return <Alert tone="info">{t(`replies.test.stopped.${r.reason}`, { defaultValue: t('replies.test.stopped.other', { reason: r.reason ?? '' }) })}</Alert>;
+  }
+
+  return (
+    <div className="space-y-3" aria-live="polite" data-testid="test-result">
+      <p className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
+        {r.source && <Badge tone={SOURCE_TONES[r.source]}>{t(`ai.sources.${r.source}`)}</Badge>}
+        {r.intent && <Badge>{t(`ai.intent.${r.intent}`)}</Badge>}
+        {r.language && <span>{t(`ai.languageSources.${r.languageSource}`, { language: t(`languages.${r.language}`) })}</span>}
+        {r.urgent && <span className="font-medium text-red-700">{t('ai.urgent')}</span>}
+        {r.latencyMs != null && <span>{t('replies.test.latency', { ms: r.latencyMs })}</span>}
+      </p>
+      {r.error && <Alert tone="warning">{t('replies.test.fallbackBecause', { error: r.error })}</Alert>}
+      {r.summary && <p className="text-sm text-slate-700" dir="auto">{r.summary}</p>}
+
+      {r.match ? (
+        <p className="flex flex-wrap items-center gap-2 text-sm text-slate-800">
+          <Badge tone="success">{t(`replies.kind.${r.match.kind}`)}</Badge>
+          <span className="font-medium" dir="auto">{r.match.label ?? '—'}</span>
+          {r.match.confidence != null && <span className="text-xs text-slate-500">{t('ai.confidenceValue', { value: Math.round(r.match.confidence * 100) })}</span>}
+        </p>
+      ) : (
+        <p className="text-sm text-slate-600">{t('replies.test.noMatch')}</p>
+      )}
+
+      {entities.length > 0 && (
+        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+          {entities.map(([k, v]) => (
+            <div key={k} className="contents">
+              <dt className="text-slate-500">{t(`ai.fields.${k}`)}</dt>
+              <dd className="text-slate-800" dir="auto">{String(v)}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+
+      <div className="space-y-2">
+        <p className="text-xs font-medium text-slate-500">{t('replies.test.wouldDo')}</p>
+        {sends.map((a, i) => (
+          <div key={i} className="space-y-1">
+            <p className="text-xs text-slate-500">{t(`replies.test.sendLabel.${a.source}`, { defaultValue: a.source })}</p>
+            <Bubble text={a.text} language={r.language} />
+          </div>
+        ))}
+        {handoff && <p className="text-sm font-medium text-amber-800">{t('replies.test.handsOver')}</p>}
+        {!sends.length && !handoff && <p className="text-sm text-slate-600">{t('replies.test.nothingSent')}</p>}
+      </div>
+      <p className="text-xs text-slate-400">{t('replies.test.alsoNote')}</p>
+    </div>
   );
 }

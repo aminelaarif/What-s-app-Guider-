@@ -71,7 +71,8 @@
     "automationStatus": "État de l'automatisation",
     "settings": "Paramètres",
     "handoff": "Relais humain",
-    "team": "Équipe"
+    "team": "Équipe",
+    "aiAssistant": "Assistant IA"
   },
   "placeholder": {
     "overview": "L'état de la connexion, les conversations, les messages non lus et l'activité de l'automatisation en un coup d'œil.",
@@ -572,7 +573,7 @@
       }
     },
     "priority": "Priorité (0–100)",
-    "priorityHint": "Si plusieurs réponses correspondent, la plus haute priorité répond.",
+    "priorityHint": "Quand plusieurs réponses conviennent, la priorité la plus haute est préférée.",
     "priorityValue": "Priorité {{value}}",
     "enabled": "Activée",
     "enabledOn": "Activée : les clients reçoivent cette réponse",
@@ -595,7 +596,7 @@
       "questionPlaceholder": "Quels sont vos prix ?",
       "answer": "Réponse",
       "answerPlaceholder": "Un terrain coûte 40 DT l’heure, 60 DT avec l’éclairage.",
-      "how": "Quand le message d’un client contient un des mots-clés, le bot envoie la réponse dans la langue du client. Les règles par mots-clés passent en premier.",
+      "how": "L’IA lit chaque message et envoie la réponse de la FAQ qui convient, dans la langue du client. Les mots-clés l’aident, et servent seuls quand l’IA est coupée.",
       "emptyTitle": "Pas encore de FAQ",
       "emptyDescription": "Commencez par les questions auxquelles vous répondez chaque jour : prix, adresse, horaires, comment réserver.",
       "deleteTitle": "Supprimer cette FAQ ?"
@@ -651,39 +652,41 @@
     "deleteDescription": "« {{title}} » sera supprimée pour tous les numéros où elle répond. Impossible d’annuler.",
     "test": {
       "title": "Tester un message",
-      "description": "Tapez ce qu’un client pourrait écrire et voyez quelle réponse serait envoyée. Rien n’est envoyé.",
+      "description": "Écrivez ce qu’un client pourrait envoyer et voyez ce que le bot comprend et enverrait. Le test utilise la vraie IA (ou les mots-clés si l’IA est coupée). Rien n’est envoyé ni enregistré.",
       "message": "Message du client",
       "placeholder": "Bonjour, c’est combien le terrain ?",
       "number": "Numéro",
       "sharedOnly": "Tous les numéros seulement",
       "language": "Langue de la réponse",
-      "autoLanguage": "Automatique",
+      "autoLanguage": "Laisser le bot décider",
       "run": "Tester",
-      "languageSource": {
-        "chosen": "Langue de la réponse : {{language}}",
-        "detected": "Langue de la réponse : {{language}} (devinée d’après les mots)",
-        "default": "Langue de la réponse : {{language}} (langue par défaut, les mots ne suffisent pas)"
-      },
-      "normalized": "Lu comme",
-      "because": "A trouvé le mot-clé « {{keyword}} »",
-      "fellBack": "Il n’y a pas de texte en {{asked}}, le texte en {{used}} est envoyé.",
-      "noMatch": "Aucune règle ni FAQ ne correspond. Le client ne reçoit pas de réponse automatique à ce message.",
-      "othersTitle": "Correspondent aussi, mais n’ont pas répondu",
-      "lost": {
-        "rule_beats_faq": "une règle par mots-clés répond d’abord",
-        "lower_priority": "priorité plus basse",
-        "number_specific_first": "la réponse propre à ce numéro passe avant",
-        "shorter_keyword": "mot-clé plus court « {{keyword}} » (moins précis)",
-        "newer": "même priorité, ajoutée plus tard"
-      },
-      "alsoNote": "Un nouveau client reçoit aussi le message de bienvenue, et quand vous êtes fermé le message d’absence suit.",
+      "noMatch": "Aucune règle ni FAQ ne convient à ce message.",
+      "alsoNote": "Le test agit comme un client qui a déjà reçu le message de bienvenue.",
       "ownersOnly": "Seuls les propriétaires et administrateurs peuvent utiliser « Tester un message ».",
-      "handsOver": "Passe la discussion à une personne."
+      "handsOver": "Passe la discussion à une personne.",
+      "latency": "{{ms}} ms",
+      "fallbackBecause": "L’IA n’a pas répondu ({{error}}), les mots-clés ont été utilisés.",
+      "wouldDo": "Ce que le bot ferait",
+      "nothingSent": "Rien ne serait envoyé.",
+      "stopped": {
+        "automation_off": "L’automatisation est en pause pour cette entreprise : rien ne serait envoyé.",
+        "blocked": "Ce client est bloqué.",
+        "human_mode": "Une personne gère cette discussion : le bot reste silencieux.",
+        "other": "Le bot ne répondrait pas ({{reason}})."
+      },
+      "sendLabel": {
+        "welcome": "Message de bienvenue",
+        "faq": "Réponse de FAQ",
+        "keyword": "Réponse d’une règle",
+        "language": "Confirmation de langue",
+        "away": "Message d’absence",
+        "test": "Réponse de test"
+      }
     },
     "overview": {
       "subtitle": "Ce que le bot envoie quand un client écrit, et l’outil pour l’essayer.",
       "orderTitle": "Comment la réponse est choisie",
-      "orderDescription": "Pour chaque message, dans cet ordre. Chaque étape utilise le numéro auquel le client a écrit et répond dans sa langue.",
+      "orderDescription": "Pour chaque message. Chaque étape utilise le numéro auquel le client a écrit et répond dans sa langue.",
       "steps": {
         "welcome": {
           "title": "Message de bienvenue",
@@ -691,20 +694,24 @@
         },
         "keyword": {
           "title": "Règles par mots-clés",
-          "description": "Vos propres règles. Si une correspond, elle répond et les FAQ sont ignorées."
+          "description": "Vos propres réponses. Une règle peut aussi passer la discussion à une personne."
         },
         "faq": {
           "title": "FAQ",
-          "description": "La FAQ dont les mots-clés correspondent le mieux répond."
+          "description": "Les questions fréquentes, avec la réponse dans chaque langue."
         },
         "away": {
           "title": "Message d’absence",
           "description": "Quand vous êtes fermé ou absent, après la réponse. Sur la page Messages d’absence, vous choisissez si les règles et FAQ répondent encore à ce moment-là."
+        },
+        "ai": {
+          "title": "L’IA lit le message",
+          "description": "Elle trouve ce que veut le client, sa langue et la règle ou la FAQ qui répond. Les mots-clés servent si l’IA est coupée."
         }
       },
       "activeCount_one": "{{count}} activée",
       "activeCount_other": "{{count}} activées",
-      "later": "Bientôt : menus de discussion (M11) et passage de la conversation à une personne (M12)."
+      "later": "Bientôt : menus de discussion (M11)."
     }
   },
   "handoff": {
@@ -737,7 +744,9 @@
       "taken_over": "prise en main depuis la boîte de réception",
       "keyword": "règle « {{name}} »",
       "auto_resume": "personne n’a répondu à temps",
-      "member_removed": "le membre a été retiré"
+      "member_removed": "le membre a été retiré",
+      "aiUnsure": "l’IA n’était pas sûre de la réponse",
+      "aiAsked": "le client a demandé une personne"
     },
     "actor": {
       "automation": "Le bot",
@@ -811,5 +820,111 @@
     "done": "Terminé",
     "addedNew": "Compte créé pour {{email}}. Donnez-lui le mot de passe choisi ; il se connecte à cette même adresse.",
     "addedExisting": "{{name}} a rejoint l’équipe avec son compte."
+  },
+  "ai": {
+    "urgent": "Urgent",
+    "intentTitle": "Ce que veut le client (lu par l’IA)",
+    "intent": {
+      "greeting": "Salutation",
+      "question": "Question",
+      "handoff_request": "Veut une personne",
+      "language_change": "Changement de langue",
+      "booking_request": "Réservation",
+      "complaint": "Réclamation",
+      "thanks_bye": "Merci / au revoir",
+      "other": "Autre"
+    },
+    "understood": "Ce que le bot a compris",
+    "source": "Lu par",
+    "sources": {
+      "ai": "IA (Gemini)",
+      "fallback": "Mots-clés (IA indisponible)",
+      "rules": "Étapes fixes (sans IA)"
+    },
+    "errorNote": "Erreur de l’IA : {{error}}",
+    "languageLabel": "Langue",
+    "languageSources": {
+      "choice": "{{language}} (choisie dans la liste)",
+      "request": "{{language}} (demandée)",
+      "saved": "{{language}} (enregistrée pour ce client)",
+      "detected": "{{language}} (d’après le message)",
+      "default": "{{language}} (langue par défaut)"
+    },
+    "matchLabel": "Réponse",
+    "noMatch": "Aucune règle ni FAQ",
+    "confidenceValue": "sûre à {{value}} %",
+    "wantsHumanLabel": "Personne",
+    "wantsHuman": "Le client a demandé une personne",
+    "sentimentLabel": "Humeur",
+    "sentiments": {
+      "positive": "Positive",
+      "neutral": "Neutre",
+      "negative": "Mécontent"
+    },
+    "fields": {
+      "date": "Date",
+      "time": "Heure",
+      "party_size": "Nombre de personnes",
+      "customer_name": "Nom donné",
+      "product_or_service": "Produit ou service"
+    },
+    "didLabel": "Le bot a",
+    "actions": {
+      "welcome": "envoyé le message de bienvenue",
+      "faq": "envoyé une réponse de FAQ",
+      "keyword": "envoyé la réponse d’une règle",
+      "language": "confirmé la langue",
+      "away": "envoyé le message d’absence",
+      "handoff": "passé la main à une personne",
+      "language_menu": "envoyé la liste des langues",
+      "test": "répondu au test"
+    },
+    "when": "Quand",
+    "health": {
+      "title": "L’IA ces dernières 24 heures",
+      "description": "Messages lus par Gemini, et messages traités avec les mots-clés parce que l’IA était coupée, trop lente ou au-delà de sa limite gratuite.",
+      "open": "Réglages IA",
+      "ai": "Lus par l’IA",
+      "fallback": "Mots-clés à la place",
+      "rateLimited": "Limite gratuite atteinte",
+      "allFallback": "Aucun message n’a été lu par l’IA. Vérifiez que GEMINI_API_KEY est défini pour n8n et que l’IA est activée.",
+      "lastError": "Dernière erreur de l’IA ({{time}}) :"
+    }
+  },
+  "aiPage": {
+    "title": "Assistant IA",
+    "description": "Comment le bot lit les messages des clients avec l’IA (Google Gemini), pour chaque numéro.",
+    "managersOnly": "Seuls les propriétaires et les admins voient les réglages IA.",
+    "how1": "Pour chaque message texte, l’IA comprend ce que veut le client, la langue qu’il utilise et laquelle de vos règles ou FAQ y répond.",
+    "how2": "Le bot n’envoie que vos propres textes. L’IA en choisit un ; elle n’écrit jamais de réponse elle-même. Si elle n’est pas assez sûre, rien n’est envoyé (ou une personne prend le relais, si vous le choisissez plus bas).",
+    "how3": "Quand l’IA est coupée, trop lente ou au-delà de sa limite gratuite, le bot utilise vos mots-clés, comme avant.",
+    "privacy": "Le forfait gratuit de Gemini sert seulement aux tests : Google peut utiliser ce qui est envoyé pour améliorer ses produits. Les noms et numéros des clients ne sont jamais envoyés, mais le texte du message l’est. Passez à un forfait Gemini payant avant que de vrais clients utilisent le bot.",
+    "numberUsesShared": "Ce numéro utilise les réglages IA de tous les numéros (affichés plus bas).",
+    "numberHasOwn": "Ce numéro a ses propres réglages IA.",
+    "sharedHint": "Les numéros sans réglages propres utilisent ceux-ci.",
+    "useSharedDescription": "{{label}} utilisera à nouveau les réglages IA de tous les numéros. Ses propres réglages seront supprimés.",
+    "numbersTitle": "Vos numéros",
+    "numbersDescription": "Cliquez sur un numéro pour voir ou modifier ses réglages IA.",
+    "aiOn": "IA activée",
+    "aiOff": "Mots-clés seulement",
+    "readOnlyShared": "Ce numéro utilise les réglages communs. Appuyez sur « Utiliser ses propres réglages » pour les modifier pour ce numéro seulement.",
+    "settingsTitle": "Réglages IA",
+    "settingsDescription": "Ce que l’IA sait de vous et à quel point elle est prudente.",
+    "enabled": "Lire les messages avec l’IA",
+    "enabledHint": "Gemini lit chaque message. Les mots-clés servent seulement en cas d’échec.",
+    "disabledHint": "Désactivée : seuls vos mots-clés choisissent la réponse.",
+    "businessDescription": "À propos de votre entreprise",
+    "businessDescriptionPlaceholder": "Terrains de foot à 5 à La Marsa, ouverts de 9 h à minuit. Réservation à l’heure.",
+    "businessDescriptionHint": "Quelques lignes qui aident l’IA à comprendre vos clients. Jamais envoyées aux clients.",
+    "instructions": "Consignes supplémentaires",
+    "instructionsPlaceholder": "Les clients écrivent souvent en tunisien avec des lettres latines. « terrain » veut dire un terrain de foot.",
+    "instructionsHint": "Comment écrivent vos clients, ou à quoi faire attention. L’IA choisit toujours uniquement vos propres textes.",
+    "minConfidence": "À quel point l’IA doit être sûre",
+    "confidenceOption": "{{value}} % ou plus",
+    "minConfidenceHint": "En dessous, le bot n’envoie pas la règle ou la FAQ choisie. Plus haut = moins de mauvaises réponses, mais plus de messages sans réponse.",
+    "handoffWhenUnsure": "Passer à une personne quand l’IA n’est pas sûre",
+    "handoffWhenUnsureHint": "Quand un client demande quelque chose et qu’aucune règle ni FAQ ne convient assez, la discussion va à votre équipe au lieu de rester sans réponse.",
+    "extractFields": "Détails à relever",
+    "extractFieldsHint": "Affichés à votre équipe dans la conversation (« Ce que le bot a compris »)."
   }
 }

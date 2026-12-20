@@ -17,6 +17,7 @@ import { formatDateTime } from '../../lib/relativeTime.js';
 import { MessageBubble } from './MessageBubble.jsx';
 import { Composer } from './Composer.jsx';
 import { HandlingBar } from './HandlingBar.jsx';
+import { AnalysisBar } from './AnalysisBar.jsx';
 import { Avatar } from './ConversationList.jsx';
 import { customerName, dayLabel, numberLabel } from './format.js';
 
@@ -113,6 +114,7 @@ export function Thread({ businessId, conversationId }) {
       </div>
       {setStatus.error && <p className="bg-red-50 px-4 py-2 text-sm text-red-700">{errorMessage(t, setStatus.error)}</p>}
       <HandlingBar businessId={businessId} conv={conv} />
+      <AnalysisBar businessId={businessId} conversationId={conversationId} />
 
       <div
         ref={scroller}

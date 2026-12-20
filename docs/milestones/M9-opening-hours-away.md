@@ -1,5 +1,7 @@
 # M9: Opening hours, holidays and away messages
 
+> **Changed in the AI milestone (Dec 2026, [AI-message-analysis.md](AI-message-analysis.md)):** the backend no longer analyses messages. The decision steps described here (language guess, welcome step, away check, keyword/FAQ matching, handoff trigger) now run in n8n's workflow 15 Decide, from the settings sent inside the webhook; workflows 10/20/30/40/50/70, the backend matcher, `languageDetect.js` and the `/internal/v1/automation/match`, `/faqs`, `/welcome`, `/away`, `/customer/language` endpoints are gone. The settings pages and the backend's safety checks described here are unchanged.
+
 **Status:** built. Tested here with unit and integration tests, a fresh Docker build of every image, and the full stack (fake WhatsApp provider + the real n8n 3.6.8 container). Real-phone test pending.
 
 ## Goal

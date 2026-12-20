@@ -23,6 +23,8 @@ const KNOWN_REASONS = ['agent_replied', 'taken_over', 'auto_resume', 'member_rem
 export function reasonText(reason, t) {
   if (!reason) return null;
   if (reason.startsWith('keyword:')) return t('handoff.reason.keyword', { name: reason.slice(8) });
+  if (reason === 'ai:unsure') return t('handoff.reason.aiUnsure');
+  if (reason === 'ai:customer_asked') return t('handoff.reason.aiAsked');
   if (KNOWN_REASONS.includes(reason)) return t(`handoff.reason.${reason}`);
   return reason;
 }

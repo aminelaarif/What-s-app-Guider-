@@ -1,8 +1,11 @@
 # n8n workflows
 
-n8n is the automation engine. It decides how to answer incoming WhatsApp
-messages, and it asks the backend to send the replies. It never talks to
-WhatsApp, the session files or PostgreSQL directly.
+n8n is the automation engine. It reads every incoming WhatsApp message (with
+Google Gemini, or plain keywords when the AI isn't available), decides how to
+answer, and asks the backend to send the replies. The backend does no message
+analysis: it sends n8n the message together with **all the settings of the
+number** the customer wrote to, then stores what n8n understood and shows it in
+the dashboard. n8n never talks to WhatsApp, the session files or PostgreSQL directly.
 
 ## Opening the editor (development)
 
@@ -20,32 +23,47 @@ docker-compose passes these to n8n. Workflows read them with `{{ $env.NAME }}`:
 | Variable | Used for |
 |---|---|
 | `BACKEND_INTERNAL_URL` | Base URL of the backend internal API (`http://api:3001`) |
-| `N8N_WEBHOOK_SECRET` | Verifying the HMAC signature on every event the backend sends (M7) |
-| `N8N_INTERNAL_API_KEY` | `Authorization: Bearer ...` header when calling the backend (M7) |
+| `N8N_WEBHOOK_SECRET` | Verifying the HMAC signature on every event the backend sends |
+| `N8N_INTERNAL_API_KEY` | `Authorization: Bearer ...` header when calling the backend |
+| `GEMINI_API_KEY` | Google Gemini key (from Google AI Studio). Empty = the AI is off and the keywords answer. |
+| `GEMINI_MODEL` | Gemini model, default `gemini-3.5-flash-lite` |
+| `GEMINI_BASE_URL` | Only for tests (a fake Gemini). Leave empty. |
+
+The free Gemini plan is for development only: Google may use what is sent to
+improve its products. Customer names and phone numbers are never sent; the
+message text and the business's FAQ/rule texts are. Use a paid plan before real
+customers use the bot. Free limits are per Google project (shared by every
+business on this server) and reset at midnight Pacific time; AI Studio shows them.
 
 Quick check from inside n8n: an **HTTP Request** node with `GET {{ $env.BACKEND_INTERNAL_URL }}/internal/v1/health` should return `{"status":"ok"}`.
 
-## The workflows (M7 to M12)
+## The workflows
+
+The logic inside the Code nodes lives in `n8n/src/*.js` and is unit-tested
+(`cd n8n && npm test`). `scripts/build.mjs` pastes it into the workflow JSON.
+**Don't edit the Code nodes of 00, 15, 16 or 80 in the editor**: edit `n8n/src/`,
+then `node n8n/scripts/build.mjs && ./n8n/scripts/import.sh`.
 
 | File | What it does |
 |---|---|
-| `workflows/00-incoming-message-handler.json` | Webhook `POST /webhook/wa-incoming`. Checks the signature and timestamp (answers 401 if wrong, so the backend retries), answers 200, then: guard checks (a conversation a person took over stops here) → 10 (language) → 20 (welcome) → 50 (keyword rules) → 70 (handoff) → 40 (FAQs) → 30 (away) → a language confirmation, or `#ping` → "pong ✅". Every event is acked with what was sent, joined with `_`: e.g. `welcome_faq`, `keyword_away`, `faq`, `handoff`, `language`, `test` or `ignored`. |
-| `workflows/10-customer-identification.json` | **(M8)** Picks the reply language: a language the customer asks for ("français") → the one already saved → a guess from the message → the business default. Saves it through `POST /internal/v1/customer/language` (a guess never overwrites a choice). |
-| `workflows/20-welcome-message.json` | **(M8)** Follows `flags.welcome_step`: `ask_language` → sends the numbered language list (`POST /internal/v1/language-menu`); `welcome` → gets the welcome text (`GET /internal/v1/welcome?language=`) and sends it through 80 with `automation_source: "welcome"`. The backend lets only one welcome per customer through. |
-| `workflows/30-business-hours-away.json` | **(M9)** When `flags.away_allowed` (the number the customer wrote to is closed or on manual away, a text exists, none sent recently): gets the text (`GET /internal/v1/away?language=`, with `{{opens_at}}` / `{{away_until}}` filled in) and sends it through 80 with `automation_source: "away"`. The backend lets one through per conversation per interval (4 h by default) and answers `409 AWAY_ALREADY_SENT` to the rest. Waits while the language list is unanswered. |
-| `workflows/50-keyword-automation.json` | **(M10)** Asks the backend which keyword rule or FAQ answers (`POST /internal/v1/automation/match`, for the number the customer wrote to, in their language). If a rule wins, sends its reply through 80 with `automation_source: "keyword"` and `automation_ref` (the rule id). **(M12)** A rule whose action is "hand over to a person" sends nothing here: it passes `handoff_request` to 70. Keeps the match result for 40. Skips language choices, `#ping`, the message right after the language list, and closed numbers whose settings say not to answer (`flags.replies_allowed`). |
-| `workflows/70-human-handoff.json` | **(M12)** When 50 (later also 60, menus) asks for it: `POST /internal/v1/conversation/handoff` with `Idempotency-Key: <event_id>:handoff`. The backend sends the confirmation (the rule's own text, else the number's text from the **Human handoff** page, else a built-in sentence, in the customer's language) and switches the conversation to a person in the same step. The bot then stays quiet on that conversation until someone presses **Hand back to the bot** (or the number's auto-resume time passes). If the number is offline, it still hands over, without a message. |
-| `workflows/40-faq-automation.json` | **(M10)** When 50 sent nothing and an FAQ won, sends its answer through 80 with `automation_source: "faq"`. |
-| `workflows/80-send-message.json` | The only place that sends replies: `POST /internal/v1/messages/send` with the context token and `Idempotency-Key: <event_id>:<step>`. Retries 3 times on 5xx/503/429, stops quietly on 409 (a person took over), reports other failures to `/automation/errors`. |
-| `workflows/90-automation-error-handler.json` | n8n's error workflow for 00, 10, 20, 30, 40, 50, 70 and 80: reports the failed workflow and node to the backend logs. |
+| `workflows/00-incoming-message-handler.json` | Webhook `POST /webhook/wa-incoming`. Checks the signature and timestamp (401 if wrong, so the backend retries), answers 200, then runs **15 Decide** → **80 Act**, reports what it understood (`POST /internal/v1/ai/analysis`) and acks the event with what was sent, joined with `_`: `welcome_faq`, `keyword_away`, `handoff`, `language`, `test`, `ignored`... |
+| `workflows/15-decide.json` | **1. Fixed checks** (no AI): automation paused, blocked customer, a person handles the chat → stop. `#ping` → "pong ✅". The welcome step and the numbered language list, a language choice ("2", "français"), closed numbers that don't answer while closed. **2. Gemini**: one call per text message, with the number's FAQs, keyword rules, languages and AI settings; the answer must follow a JSON schema whose languages and ids are only this number's. Gemini only **picks** a rule or FAQ (with how sure it is); it never writes the reply. Timeout 8 s, one retry on a 5xx; on 429 (free limit) it pauses Gemini for a minute, or until the daily reset. Any failure → **the keyword fallback** (the same keyword matching and language guess as before the AI). **3. The plan**: welcome, then the rule/FAQ reply (if sure enough) or a handoff, then the away message. |
+| `workflows/16-test-a-message.json` | Webhook `POST /webhook/ai-test`, for the dashboard's **Test a message**. Runs 15 in dry run and answers what it understood and what it would send. Nothing is sent or saved. |
+| `workflows/80-act.json` | Runs the plan through the backend, in order: `POST /internal/v1/messages/send` (with `automation_source`, the rule/FAQ id as `automation_ref`, `Idempotency-Key: <event_id>:<step>`), `/conversation/handoff`, `/language-menu`. Retries on 5xx/429, stops quietly on 409 (a person took over, welcome or away already sent), reports other failures to `/automation/errors`. |
+| `workflows/90-automation-error-handler.json` | n8n's error workflow for the others: reports the failed workflow and node to the backend logs. |
 
-They contain no secrets: they read `BACKEND_INTERNAL_URL`, `N8N_WEBHOOK_SECRET` and `N8N_INTERNAL_API_KEY` from n8n's environment.
+The backend still checks what n8n asks for, on the data: one welcome per
+customer, one away message per interval, 409 while a person handles the chat,
+and a rule or FAQ id must belong to the number (422 otherwise).
+
+They contain no secrets: they read the variables above from n8n's environment.
 
 ## Import and export
 
 ```bash
-./n8n/scripts/import.sh   # imports the 9 workflows and publishes them (safe to run again)
-./n8n/scripts/export.sh   # after editing in n8n: writes them back to n8n/workflows/
+node n8n/scripts/build.mjs   # after changing n8n/src/: rebuilds the workflow JSON
+./n8n/scripts/import.sh      # imports the 5 workflows and publishes them (safe to run again)
+./n8n/scripts/export.sh      # only for 90 or new workflows edited in n8n: writes them back to n8n/workflows/
 ```
 
 n8n 3 calls activating a workflow **publishing** it. After changing a workflow in the editor, press *Publish* so the webhook uses the new version, then export and commit.
@@ -55,3 +73,5 @@ n8n 3 calls activating a workflow **publishing** it. After changing a workflow i
 ## Quick test
 
 With the stack running and the workflows imported, send `#ping` to the business number from another phone (or use "Simulate an incoming message" with `WA_PROVIDER=fake`). "pong ✅" comes back within a few seconds, and **Automation status** shows it as handed over.
+
+To try the AI without a phone: **AI assistant → Test a message** in the dashboard.

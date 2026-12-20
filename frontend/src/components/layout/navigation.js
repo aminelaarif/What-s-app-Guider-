@@ -2,7 +2,7 @@
 // `milestone` = when the page gets real content (see docs/04 roadmap).
 // `managers` = only owners and admins see it (M12: agents work in the inbox).
 import {
-  Activity, Bot, CircleHelp, Clock, Hand, Headset, LayoutDashboard, ListOrdered, MessagesSquare, Moon, Settings, Smartphone, Tag, UserCog, Users,
+  Activity, Bot, CircleHelp, Clock, Hand, Headset, LayoutDashboard, ListOrdered, MessagesSquare, Moon, Settings, Smartphone, Sparkles, Tag, UserCog, Users,
 } from 'lucide-react';
 
 export const NAV_GROUPS = [
@@ -17,6 +17,7 @@ export const NAV_GROUPS = [
   {
     key: 'automation',
     items: [
+      { key: 'aiAssistant', path: 'ai-assistant', icon: Sparkles, milestone: 'AI', managers: true },
       { key: 'automatedReplies', path: 'automated-replies', icon: Bot, milestone: 'M10', managers: true },
       { key: 'welcomeMessages', path: 'welcome-messages', icon: Hand, milestone: 'M8', managers: true },
       { key: 'faqs', path: 'faqs', icon: CircleHelp, milestone: 'M10', managers: true },

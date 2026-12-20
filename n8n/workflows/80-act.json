@@ -1,0 +1,57 @@
+{
+  "id": "waSendMessage080",
+  "name": "80 Act",
+  "active": false,
+  "nodes": [
+    {
+      "id": "e0000000-0000-4000-8000-000000000025",
+      "name": "When called by another workflow",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        300
+      ],
+      "parameters": {
+        "inputSource": "passthrough"
+      }
+    },
+    {
+      "id": "e0000000-0000-4000-8000-000000000024",
+      "name": "Run actions",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        300
+      ],
+      "parameters": {
+        "jsCode": "// Built from n8n/src/ by n8n/scripts/build.mjs. Do not edit here: edit n8n/src/ and rebuild.\n// ---- n8n/src/act.js ----\n// Workflow 80 \"Act\": runs the actions workflow 15 decided, one after the\n// other, through the backend. The ONLY place where n8n sends WhatsApp replies.\n//\n//   send           POST /internal/v1/messages/send, Idempotency-Key = event_id:step,\n//                  so a retried workflow never sends twice\n//   language_menu  POST /internal/v1/language-menu (records that a choice is\n//                  awaited), then sends the list it returns\n//   handoff        POST /internal/v1/conversation/handoff: the backend sends the\n//                  confirmation and gives the conversation to a person\n//\n//   409 (a person took over, the welcome or a recent away message was already\n//   sent): skip quietly; a person took over → stop everything after.\n//   5xx / 503 (number offline) / 429 / network error: retry 3 times (5 s, 15 s, 30 s).\n//   Anything else (e.g. 422, the backend refused a FAQ of another number): report\n//   to /automation/errors and go on with the next action.\nconst WAITS_MS = [5000, 15000, 30000];\n\n// call(method, path, body, headers) → { status, body, error? } (never throws).\nasync function runActions(call, event, actions, { waits = WAITS_MS, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {\n  const done = [];\n  const skipped = [];\n  const errors = [];\n\n  async function withRetries(path, body, headers) {\n    let res;\n    for (let attempt = 0; attempt <= waits.length; attempt++) {\n      res = await call('POST', path, body, headers);\n      const retryable = res.status === null || res.status === 429 || res.status >= 500;\n      if (!retryable || attempt === waits.length) break;\n      await sleep(waits[attempt]);\n    }\n    return res;\n  }\n\n  async function report(step, res) {\n    const code = (res.body && res.body.error && res.body.error.code) || (res.status ? `HTTP_${res.status}` : 'NETWORK_ERROR');\n    const message = res.error || (res.body && res.body.error && res.body.error.message) || `HTTP ${res.status}`;\n    errors.push({ step, code });\n    await call('POST', '/automation/errors', {\n      event_id: event.event_id,\n      workflow_name: '80 Act',\n      node_name: 'Run actions',\n      error_code: String(code).slice(0, 60).replace(/[^A-Za-z0-9_.-]/g, '_'),\n      message: String(message).slice(0, 2000),\n      severity: 'error',\n      details: { step, status: res.status },\n    });\n  }\n\n  async function send(step, source, text, ref) {\n    const body = { type: 'text', text, automation_source: source };\n    if (ref) body.automation_ref = ref;\n    const res = await withRetries('/messages/send', body, { 'Idempotency-Key': `${event.event_id}:${step}` });\n    const code = res.body && res.body.error && res.body.error.code;\n    if (res.status === 200 || res.status === 202) { done.push(step); return 'sent'; }\n    if (res.status === 409) { skipped.push({ step, reason: code || 'conflict' }); return code === 'CONVERSATION_IN_HUMAN_MODE' ? 'stop' : 'skipped'; }\n    await report(step, res);\n    return 'error';\n  }\n\n  for (const action of actions) {\n    let outcome;\n    if (action.type === 'send') {\n      outcome = await send(action.step, action.source, action.text, action.ref);\n    } else if (action.type === 'language_menu') {\n      const res = await withRetries('/language-menu', {}, {});\n      if (res.status === 200 && res.body && res.body.send) outcome = await send('language_menu', 'language_menu', res.body.text);\n      else if (res.status === 200) { skipped.push({ step: 'language_menu', reason: (res.body && res.body.reason) || 'not_sent' }); outcome = 'skipped'; }\n      else { await report('language_menu', res); outcome = 'error'; }\n    } else if (action.type === 'handoff') {\n      const res = await withRetries('/conversation/handoff', {\n        reason: action.reason, language: action.language || null, rule_id: action.rule_id || null, send_message: true,\n      }, { 'Idempotency-Key': `${event.event_id}:handoff` });\n      if (res.status === 200 && res.body && res.body.handed_off) { done.push('handoff'); outcome = 'stop'; }\n      else if (res.status === 200) { skipped.push({ step: 'handoff', reason: 'already_human' }); outcome = 'stop'; }\n      else { await report('handoff', res); outcome = 'error'; }\n    }\n    if (outcome === 'stop') break;\n  }\n  return { done, skipped, errors };\n}\n\n// Short result for the event's ack: \"welcome_faq\", \"keyword_away\", \"ignored\"...\nfunction resultTag(done) {\n  const tag = done.length ? done.join('_') : 'ignored';\n  return tag.slice(0, 40).replace(/_+$/, '');\n}\n\n\n// ---- node ----\nconst d = $input.first().json;\nconst event = d.event;\n\nasync function backend(method, path, body, headers = {}) {\n  try {\n    const res = await this.helpers.httpRequest({\n      method,\n      url: $env.BACKEND_INTERNAL_URL + '/internal/v1' + path,\n      headers: { Authorization: 'Bearer ' + $env.N8N_INTERNAL_API_KEY, 'X-Context-Token': event.context_token, ...headers },\n      body,\n      json: true,\n      timeout: 15000,\n      returnFullResponse: true,\n      ignoreHttpStatusErrors: true,\n    });\n    return { status: res.statusCode, body: res.body };\n  } catch (error) {\n    return { status: null, body: null, error: error.message };\n  }\n}\n\nif (d.stop) return [{ json: { ...d, done: [], skipped: [], errors: [] } }];\nconst result = await runActions((method, path, body, headers) => backend.call(this, method, path, body, headers), event, d.actions || []);\nreturn [{ json: { ...d, ...result } }];\n"
+      }
+    }
+  ],
+  "connections": {
+    "When called by another workflow": {
+      "main": [
+        [
+          {
+            "node": "Run actions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner",
+    "errorWorkflow": "waAutoErrors0090"
+  },
+  "pinData": {},
+  "tags": [],
+  "meta": {
+    "templateCredsSetupCompleted": true
+  }
+}

@@ -1,6 +1,7 @@
 // Automation status (first version, M7): is the automation engine (n8n)
 // reachable, how many customer messages it handled in the last 24 hours,
 // and the latest errors. Retry buttons and alerts come in M13.
+// The AI card: how many messages Gemini read, and how many fell back to keywords.
 import { Link, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { AlertTriangle, CheckCircle2, CircleSlash, Clock, PauseCircle, RefreshCw, Send, XCircle } from 'lucide-react';
@@ -12,7 +13,9 @@ import { Button } from '../../components/ui/Button.jsx';
 import { Spinner } from '../../components/ui/Spinner.jsx';
 import { useCurrentBusiness } from '../../features/businesses/useBusinesses.js';
 import { useAutomationStatus } from '../../features/automation/useAutomationStatus.js';
+import { useSelectedNumber } from '../../features/whatsapp/useSelectedNumber.js';
 import { errorMessage } from '../../lib/errors.js';
+import { AiHealthCard } from '../ai/AiHealthCard.jsx';
 
 function dateTime(value, lng) {
   if (!value) return null;
@@ -43,6 +46,7 @@ export function AutomationStatusPage() {
   const { businessId } = useParams();
   const { canManage, isPending: roleLoading } = useCurrentBusiness();
   const status = useAutomationStatus(businessId, { enabled: canManage });
+  const [accountId] = useSelectedNumber(businessId);
   const data = status.data;
 
   if (!roleLoading && !canManage) {
@@ -111,6 +115,8 @@ export function AutomationStatusPage() {
               <Count icon={PauseCircle} label={t('automation.skipped')} value={data.last24h.skipped} />
             </CardBody>
           </Card>
+
+          <AiHealthCard businessId={businessId} accountId={accountId} showLink />
 
           <Card>
             <CardHeader title={t('automation.errorsTitle')} description={t('automation.errorsHint')} />

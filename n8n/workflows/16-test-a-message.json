@@ -1,0 +1,224 @@
+{
+  "id": "waAiTestMsg00016",
+  "name": "16 Test a Message",
+  "active": false,
+  "nodes": [
+    {
+      "id": "b0000000-0000-4000-8000-000000000017",
+      "name": "Webhook: ai-test",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        300
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "ai-test",
+        "responseMode": "responseNode",
+        "options": {
+          "rawBody": true
+        }
+      },
+      "webhookId": "7d2f8b1a-3c4e-4f6a-9b8c-1d2e3f4a5b60"
+    },
+    {
+      "id": "b0000000-0000-4000-8000-000000000018",
+      "name": "Verify signature",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        300
+      ],
+      "parameters": {
+        "jsCode": "// Built from n8n/src/ by n8n/scripts/build.mjs. Do not edit here: edit n8n/src/ and rebuild.\n// Is this request really from our backend? (docs/03 section 10)\n// X-Signature = \"sha256=\" + HMAC-SHA256(N8N_WEBHOOK_SECRET, X-Timestamp + \".\" + raw body)\n// The timestamp must be less than 5 minutes old, so a recorded request can't be replayed.\nconst crypto = require('crypto');\nconst MAX_SKEW_SECONDS = 300;\n\nconst item = $input.first();\nconst headers = item.json.headers || {};\nlet raw = '';\ntry {\n  raw = (await this.helpers.getBinaryDataBuffer(0, 'data')).toString('utf8');\n} catch (error) {\n  raw = item.binary && item.binary.data && item.binary.data.data\n    ? Buffer.from(item.binary.data.data, 'base64').toString('utf8')\n    : '';\n}\n\nfunction check() {\n  const secret = $env.N8N_WEBHOOK_SECRET;\n  if (!secret) return 'n8n has no N8N_WEBHOOK_SECRET';\n  const timestamp = Number(headers['x-timestamp']);\n  if (!Number.isInteger(timestamp)) return 'missing timestamp';\n  if (Math.abs(Date.now() / 1000 - timestamp) > MAX_SKEW_SECONDS) return 'timestamp too old';\n  const expected = 'sha256=' + crypto.createHmac('sha256', secret).update(timestamp + '.' + raw).digest('hex');\n  const given = String(headers['x-signature'] || '');\n  const a = Buffer.from(given);\n  const b = Buffer.from(expected);\n  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return 'bad signature';\n  return null;\n}\n\nconst reason = check();\nlet event = null;\nif (!reason) {\n  try { event = JSON.parse(raw); } catch (error) { return [{ json: { valid: false, reason: 'invalid JSON' } }]; }\n}\nreturn [{ json: { valid: !reason, reason, event_id: headers['x-event-id'] || null, event } }];\n"
+      }
+    },
+    {
+      "id": "b0000000-0000-4000-8000-000000000019",
+      "name": "Valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        440,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "b0000000-0000-4000-8000-000000000020",
+              "leftValue": "={{ $json.valid && $json.event && $json.event.dry_run === true }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "b0000000-0000-4000-8000-000000000021",
+      "name": "Decide (15)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        660,
+        200
+      ],
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "value": "waDecideMsg00015",
+          "mode": "id"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      }
+    },
+    {
+      "id": "b0000000-0000-4000-8000-000000000016",
+      "name": "Preview",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        200
+      ],
+      "parameters": {
+        "jsCode": "// Built from n8n/src/ by n8n/scripts/build.mjs. Do not edit here: edit n8n/src/ and rebuild.\n// ---- node ----\n// The dashboard's \"Test a message\": what 15 understood and what 80 would send.\n// Nothing is sent and nothing is saved.\nconst d = $input.first().json;\nconst a = d.analysis || {};\nconst s = d.event.settings;\nlet label = null;\nif (a.match) {\n  const rule = a.match.kind === 'keyword' ? (s.keyword_rules || []).find((r) => r.id === a.match.id) : null;\n  const faq = a.match.kind === 'faq' ? (s.faqs || []).find((f) => f.id === a.match.id) : null;\n  const lang = a.language || s.languages.default;\n  label = rule ? rule.name : faq ? ((faq.texts[lang] || faq.texts[s.languages.default] || Object.values(faq.texts)[0] || {}).question || null) : null;\n}\nreturn [{ json: {\n  stop: d.stop, reason: d.reason,\n  source: a.source || null, language: a.language || null, languageSource: a.language_source || null,\n  intent: a.intent || null, match: a.match ? { ...a.match, label } : null, wantsHuman: Boolean(a.wants_human),\n  entities: a.entities || {}, sentiment: a.sentiment || null, urgent: Boolean(a.urgent), summary: a.summary || null,\n  model: a.model || null, latencyMs: a.latency_ms ?? null, error: a.error || null,\n  actions: (d.actions || []).map((x) => ({ type: x.type, source: x.source || null, text: x.text || null, ref: x.ref || x.rule_id || null })),\n} }];\n"
+      }
+    },
+    {
+      "id": "b0000000-0000-4000-8000-000000000022",
+      "name": "Respond",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1100,
+        200
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "responseCode": 200
+        }
+      }
+    },
+    {
+      "id": "b0000000-0000-4000-8000-000000000023",
+      "name": "Respond 401",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        660,
+        420
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={\"error\": \"invalid signature\"}",
+        "options": {
+          "responseCode": 401
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Webhook: ai-test": {
+      "main": [
+        [
+          {
+            "node": "Verify signature",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify signature": {
+      "main": [
+        [
+          {
+            "node": "Valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Valid?": {
+      "main": [
+        [
+          {
+            "node": "Decide (15)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond 401",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Decide (15)": {
+      "main": [
+        [
+          {
+            "node": "Preview",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preview": {
+      "main": [
+        [
+          {
+            "node": "Respond",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner",
+    "errorWorkflow": "waAutoErrors0090"
+  },
+  "pinData": {},
+  "tags": [],
+  "meta": {
+    "templateCredsSetupCompleted": true
+  }
+}

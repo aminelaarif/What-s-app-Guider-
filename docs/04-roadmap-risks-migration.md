@@ -36,10 +36,11 @@ Each milestone is small enough to finish and understand in a few sessions. Befor
 | # | Milestone | Done when (test) |
 |---|---|---|
 | **M8** ✅ | **Welcome messages** (multi-language, once per customer) + **Customer Identification** workflow (language selection). | First message → welcome; second message → no welcome; language honoured |
-| **M9** | **Working hours, holidays, away messages** + `is_open_now` calculator (timezone, split shifts, overnight) + throttle. | Unit tests for calculator across DST-free `Africa/Tunis` and a DST zone; out-of-hours message sent once per 4 h |
-| **M10** | **FAQs + keyword rules** with normalizer, priority/conflict handling, `automation/match`, `test-match` tool in dashboard, workflows 40 and 50. | Test-match shows chosen rule and reason; Arabizi + Arabic keywords both match |
-| **M11** | **Chat menus** (numbered), menu state, invalid input, back to main, workflow 60. | Walk through a 2-level menu from a phone; garbage input 3× → handoff offered |
-| **M12** ✅ | **Human handoff & assignments**: handling_mode, assign, statuses, resume automation, 409 guard, workflow 70, agent role. | Agent replies → bot stops; n8n send returns 409; resume → bot answers again |
+| **M9** ✅ | **Working hours, holidays, away messages** + `is_open_now` calculator (timezone, split shifts, overnight) + throttle. | Unit tests for calculator across DST-free `Africa/Tunis` and a DST zone; out-of-hours message sent once per 4 h |
+| **M10** ✅ | **FAQs + keyword rules** with normalizer, priority/conflict handling, `test-match` tool in dashboard (matching moved to n8n in the AI milestone). | Test-match shows chosen rule and reason; Arabizi + Arabic keywords both match |
+| **M11** | **Chat menus** (numbered), menu state, invalid input, back to main, decided in n8n's 15 Decide. | Walk through a 2-level menu from a phone; garbage input 3× → handoff offered |
+| **M12** ✅ | **Human handoff & assignments**: handling_mode, assign, statuses, resume automation, 409 guard, agent role. | Agent replies → bot stops; n8n send returns 409; resume → bot answers again |
+| **AI** ✅ | **Message analysis in n8n** (Dec 2026, see `milestones/AI-message-analysis.md`): the backend stops reading messages. The webhook carries every setting of the number; n8n decides with Google Gemini (intent, language, which FAQ/rule answers, details) and falls back to keywords. Replaces the backend matcher, the language guesser and workflows 10/20/30/40/50/70. | A message in Arabizi gets the right FAQ through Gemini; with no key the keywords answer; 429 → fallback; the dashboard shows what the bot understood |
 
 ### Phase 4: Product polish & production
 
@@ -47,9 +48,9 @@ Each milestone is small enough to finish and understand in a few sessions. Befor
 |---|---|---|
 | **M13** | **Overview, Automation Status, errors page**, retry dead events, Customers page (block, notes), "needs a person" notifications. | Kill n8n → error visible + retry button works |
 | **M14** | **Hardening**: rate limits everywhere, helmet/CORS/CSRF review, audit log coverage, log redaction, backups + restore drill, Caddy HTTPS, production compose. | Restore DB backup to a fresh machine; security checklist in 03 ticked |
-| **M15** | **Pilot** with 1–2 real businesses (e.g. a padel club) on dedicated numbers; monitor for 2–4 weeks. | Feedback list → next module plan (booking) |
+| **M15** | **Pilot** with 1–2 real businesses (e.g. a padel club) on dedicated numbers; monitor for 2–4 weeks. Move Gemini to a paid plan first (the free plan may use the data). | Feedback list → next module plan (booking) |
 
-Later modules: booking (Google Calendar), Google Sheets export, OpenAI-assisted FAQ answers, payments, industry templates, billing, Cloud API provider.
+Later modules: booking (Google Calendar), Google Sheets export, AI-written answers (today the AI only picks the business's own texts), payments, industry templates, billing, Cloud API provider.
 
 ---
 
@@ -66,7 +67,7 @@ Later modules: booking (Google Calendar), Google Sheets export, OpenAI-assisted 
 | D3 | DB access | Knex / **Prisma** / raw `pg` | **Prisma** since the switch after M7 (asked for by the owner). M0 to M7 were built with Knex. |
 | D4 | Dashboard realtime | **SSE** / Socket.IO | **SSE** (one-way is enough; no extra dependency) |
 | D5 | Dashboard auth | **Cookie session** / JWT | **Cookie session** (simpler revocation, safer storage) |
-| D6 | Matching logic location | n8n Code nodes / **backend `automation/match`, n8n orchestrates** | **Backend matching**: unit-testable, one normalizer, n8n stays readable |
+| D6 | Matching logic location | **n8n (Gemini + keyword fallback)** / backend matcher | **n8n**, changed on 2026-12-20 by Amine: all message analysis in n8n with Google Gemini; the logic lives in `n8n/src/` so it stays unit-testable. The backend matcher was removed. |
 | D7 | Groups & status broadcasts | **Ignore in v1** / support | **Ignore** |
 | D8 | Media in v1 | Store metadata only / **download + store images & voice notes** | **Metadata + download small media (≤ 16 MB) to a local volume**; S3 later |
 | D9 | One or many numbers per business in v1 | **One** / many | **Many** (up to `WA_MAX_NUMBERS_PER_BUSINESS`, default 5). Was one until Dec 2026 |
