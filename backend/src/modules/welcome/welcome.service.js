@@ -6,19 +6,13 @@
 // any other text that is switched on. So a customer always gets one welcome,
 // even if the business only wrote it in one language.
 
+import { fillTemplate } from '../../lib/template.js';
+
 export const PLACEHOLDERS = ['customer_name', 'business_name'];
 
-// "Hello {{customer_name}}, welcome to {{business_name}}!"
-// When the name is unknown, the placeholder disappears without leaving a gap:
-// "Hello, welcome to Padel Club!" (not "Hello , welcome…").
+// "Hello {{customer_name}}, welcome to {{business_name}}!" (see lib/template.js)
 export function fillPlaceholders(body, { customerName, businessName }) {
-  const values = { customer_name: customerName?.trim() || '', business_name: businessName?.trim() || '' };
-  return body
-    .replace(/\{\{\s*(customer_name|business_name)\s*\}\}/g, (_m, key) => values[key])
-    .split('\n')
-    .map((line) => line.replace(/[ \t]{2,}/g, ' ').replace(/[ \t]+([,،])/g, '$1').trim())
-    .join('\n')
-    .trim();
+  return fillTemplate(body, { customer_name: customerName, business_name: businessName });
 }
 
 // templates: rows from welcome_messages. Returns the row to use, or null.

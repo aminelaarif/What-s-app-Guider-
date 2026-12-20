@@ -27,7 +27,10 @@ export function createOutboundService({ outboundQueue, broker }) {
     // and is refused once a person has taken over the conversation.
     // claimWelcome (M8): marks the customer as welcomed in the same transaction,
     // and refuses with 409 ALREADY_WELCOMED if they already were.
-    async sendText(businessId, conversationId, { body, senderType, senderMemberId = null, automationSource = null, webhookEventId = null, idempotencyKey = null, claimWelcome = false }) {
+    // claimAwayMinutes (M9): records the away message on the conversation in the
+    // same transaction, and refuses with 409 AWAY_ALREADY_SENT if one went out
+    // less than that many minutes ago.
+    async sendText(businessId, conversationId, { body, senderType, senderMemberId = null, automationSource = null, webhookEventId = null, idempotencyKey = null, claimWelcome = false, claimAwayMinutes = null }) {
       if (idempotencyKey) {
         const existing = await messagesRepo.findByIdempotencyKey(businessId, idempotencyKey);
         if (existing) {
@@ -55,6 +58,13 @@ export function createOutboundService({ outboundQueue, broker }) {
             WHERE business_id = CAST(${businessId} AS uuid) AND id = CAST(${conversationId} AS uuid)
               AND automation_state->>'awaiting' = 'language_choice'`;
         }
+        if (claimAwayMinutes) {
+          const claimed = await trx.$executeRaw`
+            UPDATE conversations SET last_away_sent_at = now(), updated_at = now()
+            WHERE business_id = CAST(${businessId} AS uuid) AND id = CAST(${conversationId} AS uuid)
+              AND (last_away_sent_at IS NULL OR last_away_sent_at <= now() - make_interval(mins => ${claimAwayMinutes}::int))`;
+          if (!claimed) throw errors.conflict('AWAY_ALREADY_SENT', 'An away message was sent to this conversation recently.');
+        }
         const inserted = await messagesRepo.insertOutbound(
           businessId,
           { conversationId, accountId: conversation.whatsapp_account_id, senderType, senderMemberId, automationSource, webhookEventId, body, idempotencyKey },
@@ -74,7 +84,7 @@ export function createOutboundService({ outboundQueue, broker }) {
         message = await sendInTransaction();
       } catch (err) {
         // The same key may have just won the welcome: then it's a duplicate, not a conflict.
-        const winner = err.code === 'ALREADY_WELCOMED' && idempotencyKey
+        const winner = ['ALREADY_WELCOMED', 'AWAY_ALREADY_SENT'].includes(err.code) && idempotencyKey
           ? await messagesRepo.findByIdempotencyKey(businessId, idempotencyKey)
           : null;
         if (!winner) throw err;

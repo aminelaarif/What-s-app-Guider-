@@ -12,6 +12,7 @@ import { detectLanguage, languageRequest, parseLanguageChoice } from '../../lib/
 import * as businessesRepo from '../businesses/businesses.repository.js';
 import * as welcomeRepo from '../welcome/welcome.repository.js';
 import { welcomeStep } from '../welcome/welcome.service.js';
+import { availabilityFor, awayDecision } from '../availability/availability.service.js';
 import * as eventsRepo from './webhookEvents.repository.js';
 
 export const SCHEMA_VERSION = '1.0';
@@ -20,12 +21,29 @@ export const SCHEMA_VERSION = '1.0';
 // needs_welcome (M8): never welcomed on this number, and the business has a
 // welcome text switched on. welcome_step (M8): what to do about it now:
 // 'none', 'ask_language' (send the numbered language list) or 'welcome'.
-// Opening hours (M9) and fallback (M10) still hold values that make n8n do nothing extra.
-async function flagsFor({ business, customer, conversation, language = {} }, { trx } = {}) {
+// is_open_now / away_kind / away_allowed (M9): the opening hours of THIS
+// number (its own, or the shared ones), and whether an away message should go
+// out now (closed or manual away, a text exists, none sent recently).
+// fallback (M10) still holds a value that makes n8n do nothing extra.
+async function flagsFor({ business, account, customer, conversation, language = {}, availability }, { trx } = {}) {
   const templates = await welcomeRepo.listForBusiness(business.id, { trx });
   const step = welcomeStep({ business, customer, conversation, templates, languageRequest: language.request, languageChoice: language.choice });
   const needsWelcome = !customer.welcomed_at && templates.some((t) => t.is_enabled && t.body.trim());
-  return { needs_welcome: needsWelcome, welcome_step: step, is_open_now: true, away_allowed: false, fallback_allowed: false };
+  const away = awayDecision({
+    availability,
+    conversation,
+    language: language.request ?? language.choice ?? customer.language ?? language.detected ?? business.default_language,
+    defaultLanguage: business.default_language,
+  });
+  return {
+    needs_welcome: needsWelcome,
+    welcome_step: step,
+    is_open_now: availability.status.isOpen,
+    away_kind: away.kind,
+    away_allowed: away.allowed,
+    away_skip_reason: away.reason,
+    fallback_allowed: false,
+  };
 }
 
 // The language facts about a message (M8, for workflow 10). Each is one of the
@@ -47,6 +65,8 @@ function messageLanguage(business, conversation, body) {
 const iso = (value) => (value ? new Date(value).toISOString() : null);
 
 async function contextParts({ business, account, customer, conversation, isNewCustomer = false, language }, { trx } = {}) {
+  const availability = await availabilityFor(business, account.id, { trx });
+  const status = availability.status;
   return {
     business: {
       id: business.id,
@@ -55,6 +75,17 @@ async function contextParts({ business, account, customer, conversation, isNewCu
       default_language: business.default_language,
       enabled_languages: business.enabled_languages,
       automation_enabled: business.automation_enabled,
+    },
+    // M9: opening hours of this number (its own settings or the shared ones).
+    hours: {
+      state: status.state,
+      is_open: status.isOpen,
+      is_away: status.isAway,
+      closes_at: iso(status.closesAt),
+      next_open_at: iso(status.nextOpenAt),
+      away_until: iso(status.awayUntil),
+      holiday: status.holiday?.name ?? null,
+      uses_shared_settings: availability.usesShared,
     },
     whatsapp_account: {
       id: account.id,
@@ -76,7 +107,7 @@ async function contextParts({ business, account, customer, conversation, isNewCu
       assigned_member_id: conversation.assigned_member_id ?? null,
       automation_state: conversation.automation_state ?? {},
     },
-    flags: await flagsFor({ business, customer, conversation, language }, { trx }),
+    flags: await flagsFor({ business, account, customer, conversation, language, availability }, { trx }),
   };
 }
 

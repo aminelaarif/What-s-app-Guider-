@@ -17,6 +17,7 @@ import { overviewQuery } from '../messaging/conversations.schemas.js';
 import { conversationsRouter } from '../messaging/conversations.routes.js';
 import { automationRouter } from '../automation/automation.routes.js';
 import { welcomeRouter } from '../welcome/welcome.routes.js';
+import { availabilityRouter } from '../availability/availability.routes.js';
 
 export function businessesRouter({ limiters, whatsapp, broker, conversations, outbound, automation }) {
   const router = Router();
@@ -40,6 +41,7 @@ export function businessesRouter({ limiters, whatsapp, broker, conversations, ou
   router.use('/:businessId/conversations', requireMembership, conversationsRouter({ conversations, outbound, limiters }));
   router.use('/:businessId/automation', requireMembership, automationRouter(automation));
   router.use('/:businessId/welcome-messages', requireMembership, welcomeRouter());
+  router.use('/:businessId/availability', requireMembership, availabilityRouter());
 
   return router;
 }

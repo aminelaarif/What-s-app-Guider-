@@ -359,7 +359,8 @@
       "welcome": "Welcome",
       "language": "Language",
       "test": "Test",
-      "language_menu": "Language list"
+      "language_menu": "Language list",
+      "away": "Away"
     }
   },
   "automation": {
@@ -431,5 +432,97 @@
     "askStep2": "They answer with a number (or a language name).",
     "askStep3": "They get your welcome in that language, and later replies use it too. If the answer isn’t clear twice, the welcome is sent in your default language.",
     "askPreviewAfterSave": "Save to see the list."
+  },
+  "availability": {
+    "state": {
+      "open": "Open",
+      "always_open": "Always open",
+      "closed": "Closed",
+      "holiday": "Holiday",
+      "away": "Away"
+    },
+    "closesAt": "closes {{time}}",
+    "opensAt": "opens {{time}}",
+    "awayUntil": "until {{time}}",
+    "awayNoEnd": "until you switch it off",
+    "editingShared": "Editing: All numbers (shared settings)",
+    "editingOnly": "Your opening hours and away settings",
+    "editingNumber": "Editing: {{label}}",
+    "sharedHint": "Every number uses these settings, unless you give it its own.",
+    "onlyHint": "The bot uses them to know when you are open.",
+    "numberUsesShared": "This number uses the shared settings (All numbers).",
+    "numberHasOwn": "This number has its own settings. Changes here apply to this number only.",
+    "scopeLabel": "Settings for",
+    "timezone": "Times in {{timezone}}",
+    "changeTimezone": "change",
+    "useOwn": "Use its own settings",
+    "useShared": "Use the shared settings",
+    "useSharedTitle": "Use the shared settings again?",
+    "useSharedDescription": "{{label}} will follow the shared settings (All numbers). Its own hours, holidays and away messages will be deleted.",
+    "numbersTitle": "Your numbers right now",
+    "numbersDescription": "Each number follows the shared settings or has its own. Pick one to see or change its settings.",
+    "sharedBadge": "Shared settings",
+    "ownBadge": "Own settings",
+    "readOnlyShared": "This number follows the shared settings shown below. To change them for this number only, press “Use its own settings”. To change them for every number, pick “All numbers”."
+  },
+  "hours": {
+    "subtitle": "When you are open, for each day of the week, and the days you close. Outside these hours, customers get your away message.",
+    "weekTitle": "Opening hours",
+    "weekDescription": "Add several ranges for a lunch break. A range that ends before it starts goes past midnight.",
+    "alwaysOpen": "Off: the bot treats you as open all the time, so no out-of-hours message is sent.",
+    "enableLabel": "Use opening hours",
+    "copyMonday": "Copy Monday to Tuesday–Friday",
+    "opens": "{{day}} opens at",
+    "closes": "{{day}} closes at",
+    "nextDay": "(next day)",
+    "removeRange": "Remove these hours",
+    "closedDay": "Closed",
+    "addRange": "Add hours",
+    "openThisDay": "Open this day",
+    "holidaysTitle": "Holidays and closures",
+    "holidaysDescription": "Days you are closed, or open with different hours (e.g. Eid, Ramadan, vacation).",
+    "addHoliday": "Add a day",
+    "noHolidays": "No holidays yet.",
+    "holidaysNeedHours": "Holidays only count when opening hours are switched on.",
+    "holidayName": "Name",
+    "holidayNamePlaceholder": "e.g. Eid al-Fitr",
+    "from": "From",
+    "to": "To",
+    "removeHoliday": "Remove this holiday",
+    "closedAllDay": "Closed all day"
+  },
+  "away": {
+    "subtitle": "Automatic replies when a customer writes while you are closed or away. Each conversation gets one at most once in the interval you choose.",
+    "manualTitle": "I’m away",
+    "manualDescription": "Switch on when you can’t answer, even during opening hours. Customers get the “While you’re away” message.",
+    "until": "Until (your computer’s time)",
+    "untilHint": "It switches off by itself at that time.",
+    "untilEmpty": "No end time: it stays on until you switch it off.",
+    "manualNoText": "Write a “While you’re away” message below, or nothing will be sent.",
+    "intervalTitle": "Send at most once every",
+    "intervalDescription": "If the customer keeps writing, they won’t get the same message again before this time.",
+    "hours_one": "{{count}} hour",
+    "hours_other": "{{count}} hours",
+    "minutes_one": "{{count}} minute",
+    "minutes_other": "{{count}} minutes",
+    "kind": {
+      "out_of_hours": {
+        "title": "Outside opening hours",
+        "description": "Sent when a customer writes while you are closed, or on a holiday."
+      },
+      "manual_away": {
+        "title": "While you’re away",
+        "description": "Sent while “I’m away” is switched on."
+      }
+    },
+    "noHoursYet": "You haven’t set opening hours yet, so this message isn’t sent.",
+    "placeholders": {
+      "customer_name": "Customer name",
+      "business_name": "Business name",
+      "opens_at": "When you open",
+      "away_until": "When you’re back"
+    },
+    "emptyHint": "No message in this language yet.",
+    "activeHint": "On: customers who write in this language get it."
   }
 }

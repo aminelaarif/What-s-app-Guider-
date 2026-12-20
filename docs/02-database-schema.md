@@ -259,6 +259,11 @@ IX `(business_id, trigger_type, is_enabled, priority DESC)`; GIN on `keywords`. 
 `chat_menu_options`: id · business_id · menu_id FK `(business_id, menu_id)` · position int (1..9) · label · action_type (`reply_text`, `submenu`, `faq`, `handoff`, `booking` later) · action_payload jsonb · is_enabled
 **UQ** `(menu_id, position)`.
 
+#### `availability_profiles` (M9)
+| id · business_id · whatsapp_account_id null (null = shared "All numbers" settings, else one number's own) · hours_enabled · manual_away · manual_away_until · away_interval_minutes (default 240) |
+|---|
+One shared profile per business, at most one per number (partial unique indexes). `business_hours`, `business_holidays` and `away_messages` belong to a profile (`profile_id`, ON DELETE CASCADE), so all opening-hours settings are per number. **As built in M9**, holidays use `starts_on`/`ends_on` + optional `opens_at`/`closes_at`, and manual away lives on the profile.
+
 #### `business_hours`
 | id · business_id · day_of_week smallint (0=Sun … 6=Sat) · opens_at time · closes_at time · is_closed bool |
 |---|
