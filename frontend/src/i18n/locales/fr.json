@@ -361,6 +361,13 @@
       "test": "Test",
       "language_menu": "Liste des langues",
       "away": "Absence"
+    },
+    "numberFilter": "Numéro WhatsApp",
+    "emptyForNumber": {
+      "open": "Aucune conversation ouverte sur {{label}}. Les nouveaux messages reçus sur ce numéro apparaîtront ici.",
+      "pending": "Aucune conversation en attente sur {{label}}.",
+      "resolved": "Aucune conversation résolue sur {{label}} pour l’instant.",
+      "all": "Aucune conversation sur {{label}} pour l’instant. Les messages envoyés à ce numéro apparaîtront ici."
     }
   },
   "automation": {

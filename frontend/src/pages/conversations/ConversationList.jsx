@@ -12,6 +12,7 @@ import { useNow } from '../../lib/relativeTime.js';
 import { customerName, initials, numberLabel, previewText, shortTime } from './format.js';
 import { useWhatsAppAccounts } from '../../features/whatsapp/useWhatsApp.js';
 import { useSelectedNumber } from '../../features/whatsapp/useSelectedNumber.js';
+import { NumberFilter } from './NumberFilter.jsx';
 
 const TABS = ['open', 'pending', 'resolved', 'all'];
 
@@ -43,10 +44,12 @@ export function ConversationList({ businessId, selectedId }) {
   const list = useConversationList(businessId, { accountId, status, unread, q });
   const items = list.data?.pages.flatMap((p) => p.items) ?? [];
   const { data: accounts } = useWhatsAppAccounts(businessId);
+  const selectedAccount = accounts?.find((a) => a.id === accountId);
 
   return (
     <div className="flex h-full flex-col">
       <div className="space-y-3 border-b border-slate-200 p-3">
+        <NumberFilter businessId={businessId} />
         <div className="relative">
           <Search className="pointer-events-none absolute inset-y-0 start-3 my-auto size-4 text-slate-400" aria-hidden />
           <input
@@ -87,7 +90,9 @@ export function ConversationList({ businessId, selectedId }) {
         {!list.isPending && !list.error && items.length === 0 && (
           <div className="flex flex-col items-center gap-2 p-8 text-center text-sm text-slate-500">
             <Inbox className="size-8 text-slate-300" aria-hidden />
-            {q ? t('inbox.noResults') : t(`inbox.empty.${status}`)}
+            {q ? t('inbox.noResults') : selectedAccount
+              ? t(`inbox.emptyForNumber.${status}`, { label: selectedAccount.label })
+              : t(`inbox.empty.${status}`)}
           </div>
         )}
         <ul>
