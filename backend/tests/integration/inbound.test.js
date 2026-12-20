@@ -249,13 +249,16 @@ describe('overview numbers', () => {
 
     const res = await owner.agent.get(`/api/v1/businesses/${owner.businessId}/overview`);
     assert.equal(res.status, 200);
-    assert.deepEqual(res.body, { customers: 2, openConversations: 2, unreadMessages: 3 });
+    assert.deepEqual(res.body, {
+      customers: 2, openConversations: 2, unreadMessages: 3,
+      byNumber: [{ accountId: id, openConversations: 2, unreadMessages: 3 }],
+    });
 
     const stranger = await registerUser(t.app);
     const denied = await stranger.agent.get(`/api/v1/businesses/${owner.businessId}/overview`);
     assert.equal(denied.status, 404);
     const own = await stranger.agent.get(`/api/v1/businesses/${stranger.businessId}/overview`);
-    assert.deepEqual(own.body, { customers: 0, openConversations: 0, unreadMessages: 0 });
+    assert.deepEqual(own.body, { customers: 0, openConversations: 0, unreadMessages: 0, byNumber: [] });
   });
 
   it('the dev endpoint simulates a customer message (fake provider only)', async () => {
@@ -301,9 +304,19 @@ describe('several WhatsApp numbers', () => {
 
     const overview = async (accountId) =>
       (await owner.agent.get(`/api/v1/businesses/${owner.businessId}/overview${accountId ? `?accountId=${accountId}` : ''}`)).body;
-    assert.deepEqual(await overview(), { customers: 3, openConversations: 3, unreadMessages: 3 });
-    assert.deepEqual(await overview(main), { customers: 1, openConversations: 1, unreadMessages: 1 });
-    assert.deepEqual(await overview(shop), { customers: 2, openConversations: 2, unreadMessages: 2 });
+    const byNumber = [
+      { accountId: main, openConversations: 1, unreadMessages: 1 },
+      { accountId: shop, openConversations: 2, unreadMessages: 2 },
+    ].sort((a, b) => a.accountId.localeCompare(b.accountId));
+    const sorted = (body) => ({ ...body, byNumber: body.byNumber.sort((a, b) => a.accountId.localeCompare(b.accountId)) });
+    assert.deepEqual(sorted(await overview()), { customers: 3, openConversations: 3, unreadMessages: 3, byNumber });
+    assert.deepEqual(sorted(await overview(main)), { customers: 1, openConversations: 1, unreadMessages: 1, byNumber });
+    assert.deepEqual(sorted(await overview(shop)), { customers: 2, openConversations: 2, unreadMessages: 2, byNumber });
+
+    // A number of another business never shows this business's chats.
+    const stranger = await registerUser(t.app);
+    const foreign = (await stranger.agent.post(`${base(stranger)}/accounts`).set('X-CSRF-Token', stranger.csrf).send({ label: 'Other' })).body.account.id;
+    assert.equal((await inbox(foreign)).body.items.length, 0);
     assert.equal((await owner.agent.get(`/api/v1/businesses/${owner.businessId}/overview?accountId=nope`)).status, 422);
   });
 });

@@ -71,6 +71,18 @@ export async function overviewCounts(businessId, { accountId } = {}) {
   return { openConversations: row.open, unreadMessages: row.unread };
 }
 
+// Open conversations and unread messages for each WhatsApp number of the
+// business (numbers with nothing open are left out). Feeds the badges in the
+// inbox's number picker.
+export async function countsByNumber(businessId) {
+  const rows = await prisma.$queryRaw`
+    SELECT whatsapp_account_id AS account_id, count(*)::int AS open, coalesce(sum(unread_count), 0)::int AS unread
+    FROM conversations
+    WHERE business_id = CAST(${businessId} AS uuid) AND status <> 'resolved'
+    GROUP BY whatsapp_account_id`;
+  return rows.map((r) => ({ accountId: r.account_id, openConversations: r.open, unreadMessages: r.unread }));
+}
+
 // ------------------------------------------------------------------ M6 inbox
 
 // Conversations with the few customer fields the inbox needs.
