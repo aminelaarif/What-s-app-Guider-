@@ -104,15 +104,18 @@ services:
     build:
       context: ./backend
       target: api
-    # node runs directly (not through npm) so it receives SIGTERM and shuts down cleanly.
-    command: ["node", "--watch", "src/api.js"]
+    # Regenerates the Prisma Client from the mounted schema first, so pulling a
+    # change to schema.prisma works without rebuilding the image (otherwise new
+    # tables are "undefined" in the code). `exec` then hands over to node, so it
+    # still receives SIGTERM and shuts down cleanly.
+    command: ["sh", "-c", "npx prisma generate >/dev/null && exec node --watch src/api.js"]
     restart: unless-stopped
     environment: *backend-env
     volumes:
       # Live reload in development: your edits in ./backend/src restart the process.
       - ./backend/src:/app/src
-      # Migrations are read from here. After changing schema.prisma, rebuild
-      # the images (docker compose up --build) so the Prisma Client is regenerated.
+      # Migrations and the schema are read from here. The Prisma Client is
+      # regenerated from it at every start (see command above).
       - ./backend/prisma:/app/prisma
       - ./backend/tests:/app/tests
       # Photos, voice notes and documents downloaded by the gateway. Read-only here.
@@ -139,11 +142,11 @@ services:
       args:
         # Only needed for WA_PROVIDER=wwebjs (the old Chromium-based provider).
         INSTALL_CHROMIUM: ${WA_INSTALL_CHROMIUM:-false}
-    # node runs directly (not through npm) so it receives SIGTERM and shuts down cleanly.
+    # Same Prisma Client refresh as the api, then `exec node` (receives SIGTERM).
     # No --watch here (unlike the api): every saved file would disconnect and
     # reconnect every WhatsApp number. After editing gateway code run:
     #   docker compose restart wa-gateway
-    command: ["node", "src/gateway.js"]
+    command: ["sh", "-c", "npx prisma generate >/dev/null && exec node src/gateway.js"]
     restart: unless-stopped
     environment:
       <<: *backend-env
@@ -162,6 +165,8 @@ services:
     mem_limit: 2g
     volumes:
       - ./backend/src:/app/src
+      # The schema, for the Prisma Client refresh at start-up.
+      - ./backend/prisma:/app/prisma:ro
       # WhatsApp login files (baileys-<id>/ or, for wwebjs, session-<id>/). Only this service mounts it.
       - wa_auth:/data/wwebjs-auth
       # Media downloaded when messages arrive (WhatsApp's own links expire).
