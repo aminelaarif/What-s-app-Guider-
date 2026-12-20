@@ -10,9 +10,9 @@ docker compose exec -T n8n sh -c 'rm -rf /tmp/wa-import && mkdir -p /tmp/wa-impo
 docker compose cp n8n/workflows/. n8n:/tmp/wa-import/
 docker compose exec -T n8n n8n import:workflow --separate --input=/tmp/wa-import/
 
-# Publish (activate) them. 00 holds the webhook; 10, 20, 30, 80 and 90 are called by it,
-# so they go first.
-for id in waAutoErrors0090 waSendMessage080 waCustomerIdn010 waWelcomeMsg0020 waHoursAway0030 waIncomingMsg000; do
+# Publish (activate) them. 00 holds the webhook; 10, 20, 30, 40, 50, 80 and 90 are
+# called by it, so they go first.
+for id in waAutoErrors0090 waSendMessage080 waCustomerIdn010 waWelcomeMsg0020 waHoursAway0030 waFaqAutomat0040 waKeywordRul0050 waIncomingMsg000; do
   docker compose exec -T n8n n8n publish:workflow --id="$id"
 done
 

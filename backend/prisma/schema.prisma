@@ -101,6 +101,8 @@ model businesses {
   welcome_messages   welcome_messages[]
   whatsapp_accounts  whatsapp_accounts[]
   availability_profiles availability_profiles[]
+  faq_items          faq_items[]
+  keyword_rules      keyword_rules[]
 }
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
@@ -308,6 +310,8 @@ model whatsapp_accounts {
   whatsapp_connection_events whatsapp_connection_events[]
   whatsapp_sessions          whatsapp_sessions[]
   availability_profiles      availability_profiles[]
+  faq_items                  faq_items[]
+  keyword_rules              keyword_rules[]
 
   @@unique([business_id, id], map: "whatsapp_accounts_business_id_id_unique")
   @@index([business_id], map: "whatsapp_accounts_business_id_index")
@@ -365,6 +369,8 @@ model availability_profiles {
   manual_away           Boolean             @default(false)
   manual_away_until     DateTime?           @db.Timestamptz(6)
   away_interval_minutes Int                 @default(240)
+  /// M10: FAQs and keyword rules still answer while closed or away.
+  replies_when_closed   Boolean             @default(true)
   created_at            DateTime            @default(now()) @db.Timestamptz(6)
   updated_at            DateTime            @default(now()) @db.Timestamptz(6)
   businesses            businesses          @relation(fields: [business_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "availability_profiles_business_id_foreign")
@@ -423,4 +429,80 @@ model away_messages {
   availability_profiles availability_profiles @relation(fields: [business_id, profile_id], references: [business_id, id], onDelete: Cascade, onUpdate: NoAction, map: "away_messages_profile_foreign")
 
   @@unique([profile_id, kind, language], map: "away_messages_profile_kind_language_unique")
+}
+
+/// M10: one FAQ. whatsapp_account_id null = answers on every number.
+/// Keywords are shared by all languages; question + answer exist per language (faq_translations).
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model faq_items {
+  id                  String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  business_id         String             @db.Uuid
+  whatsapp_account_id String?            @db.Uuid
+  keywords            String[]           @default([])
+  keywords_normalized String[]           @default([])
+  match_type          String             @default("contains_any")
+  priority            Int                @default(0)
+  is_enabled          Boolean            @default(true)
+  hit_count           Int                @default(0)
+  last_hit_at         DateTime?          @db.Timestamptz(6)
+  created_at          DateTime           @default(now()) @db.Timestamptz(6)
+  updated_at          DateTime           @default(now()) @db.Timestamptz(6)
+  businesses          businesses         @relation(fields: [business_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "faq_items_business_id_foreign")
+  whatsapp_accounts   whatsapp_accounts? @relation(fields: [business_id, whatsapp_account_id], references: [business_id, id], onDelete: Cascade, onUpdate: NoAction, map: "faq_items_account_foreign")
+  faq_translations    faq_translations[]
+
+  @@unique([business_id, id], map: "faq_items_business_id_id_unique")
+  @@index([business_id, is_enabled], map: "faq_items_business_idx")
+}
+
+/// M10: an FAQ's question and answer in one language.
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model faq_translations {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  business_id String    @db.Uuid
+  faq_id      String    @db.Uuid
+  language    String
+  question    String
+  answer      String
+  faq_items   faq_items @relation(fields: [business_id, faq_id], references: [business_id, id], onDelete: Cascade, onUpdate: NoAction, map: "faq_translations_faq_foreign")
+
+  @@unique([faq_id, language], map: "faq_translations_faq_language_unique")
+}
+
+/// M10: a keyword rule. whatsapp_account_id null = applies on every number. action_type: reply_text (M11/M12 add more).
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model keyword_rules {
+  id                   String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  business_id          String                 @db.Uuid
+  whatsapp_account_id  String?                @db.Uuid
+  name                 String
+  keywords             String[]               @default([])
+  keywords_normalized  String[]               @default([])
+  match_type           String                 @default("contains_any")
+  priority             Int                    @default(0)
+  action_type          String                 @default("reply_text")
+  is_enabled           Boolean                @default(true)
+  hit_count            Int                    @default(0)
+  last_hit_at          DateTime?              @db.Timestamptz(6)
+  created_at           DateTime               @default(now()) @db.Timestamptz(6)
+  updated_at           DateTime               @default(now()) @db.Timestamptz(6)
+  businesses           businesses             @relation(fields: [business_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "keyword_rules_business_id_foreign")
+  whatsapp_accounts    whatsapp_accounts?     @relation(fields: [business_id, whatsapp_account_id], references: [business_id, id], onDelete: Cascade, onUpdate: NoAction, map: "keyword_rules_account_foreign")
+  keyword_rule_replies keyword_rule_replies[]
+
+  @@unique([business_id, id], map: "keyword_rules_business_id_id_unique")
+  @@index([business_id, is_enabled], map: "keyword_rules_business_idx")
+}
+
+/// M10: a keyword rule's reply text in one language.
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model keyword_rule_replies {
+  id            String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  business_id   String        @db.Uuid
+  rule_id       String        @db.Uuid
+  language      String
+  body          String
+  keyword_rules keyword_rules @relation(fields: [business_id, rule_id], references: [business_id, id], onDelete: Cascade, onUpdate: NoAction, map: "keyword_rule_replies_rule_foreign")
+
+  @@unique([rule_id, language], map: "keyword_rule_replies_rule_language_unique")
 }

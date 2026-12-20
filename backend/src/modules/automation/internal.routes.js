@@ -5,7 +5,7 @@ import { AppError, errors } from '../../lib/errors.js';
 import { validate } from '../../middleware/validate.js';
 import { requireContextToken, requireInternalKey } from './internal.auth.js';
 import {
-  ackBody, awayQuery, customerLanguageBody, errorBody, internalIdempotencyKey, sendBody, welcomeQuery, workflowErrorBody,
+  ackBody, awayQuery, customerLanguageBody, errorBody, faqsQuery, internalIdempotencyKey, matchBody, sendBody, welcomeQuery, workflowErrorBody,
 } from './internal.schemas.js';
 import { loadContext } from './events.service.js';
 import * as eventsRepo from './webhookEvents.repository.js';
@@ -14,6 +14,11 @@ import { prisma } from '../../lib/db.js';
 import * as welcomeRepo from '../welcome/welcome.repository.js';
 import { fillPlaceholders, menuLanguages, pickTemplate } from '../welcome/welcome.service.js';
 import { availabilityFor, awayDecision, fillAwayText } from '../availability/availability.service.js';
+import { loadMatchable, matchMessage, pickText } from '../replies/replies.service.js';
+import * as repliesRepo from '../replies/replies.repository.js';
+
+// automation_source of a reply → which counter its automation_ref belongs to (M10).
+const REF_KINDS = { faq: 'faq', keyword: 'keyword' };
 
 // The customer of the token's conversation (the token decides, never the body).
 async function tokenCustomer(ctx) {
@@ -96,6 +101,66 @@ export function internalRouter({ outbound, limiters, logger }) {
         business,
         customerName: customer?.display_name || customer?.profile_name,
         status: availability.status,
+      }),
+    });
+  });
+
+  // M10: which keyword rule or FAQ answers this message, on the number of the
+  // token's conversation, with the reply text in `language` (else the
+  // customer's saved language, else the business default) and placeholders filled.
+  // { matched: false } or { matched: true, kind: 'keyword' | 'faq', id, label,
+  //   keyword, action_type, reply: { language, text, fell_back } }.
+  // Rules beat FAQs; see replies/matcher.js for the full order. Nothing is counted
+  // here: the counter goes up when the reply is sent (automation_ref).
+  router.post('/automation/match', validate({ body: matchBody }), async (req, res) => {
+    const business = req.ctx.business;
+    const conversation = await prisma.conversations.findFirst({ where: { business_id: business.id, id: req.ctx.conversationId } });
+    if (!conversation) throw errors.notFound('Conversation');
+    const customer = await prisma.customers.findFirst({ where: { business_id: business.id, id: conversation.customer_id } });
+    const language = req.body.language ?? customer?.language ?? business.default_language;
+    const result = await matchMessage(business, {
+      accountId: conversation.whatsapp_account_id,
+      text: req.body.text,
+      language,
+      customerName: customer?.display_name || customer?.profile_name,
+    });
+    const w = result.winner;
+    if (!w || !w.reply) return res.json({ matched: false, text_normalized: result.textNormalized });
+    res.json({
+      matched: true,
+      kind: w.kind,
+      id: w.id,
+      label: w.label,
+      keyword: w.keyword,
+      action_type: w.kind === 'keyword' ? 'reply_text' : 'faq_answer',
+      reply: { language: w.reply.language, text: w.reply.text, fell_back: w.reply.fellBack },
+      other_matches: result.candidates.length - 1,
+      text_normalized: result.textNormalized,
+    });
+  });
+
+  // M10: every enabled FAQ that answers on this conversation's number, in
+  // `language` (else the customer's, else the default; each FAQ falls back to
+  // the languages it has). For workflows with their own logic, like the AI step later.
+  router.get('/faqs', validate({ query: faqsQuery }), async (req, res) => {
+    const business = req.ctx.business;
+    const conversation = await prisma.conversations.findFirst({ where: { business_id: business.id, id: req.ctx.conversationId } });
+    if (!conversation) throw errors.notFound('Conversation');
+    const customer = await prisma.customers.findFirst({ where: { business_id: business.id, id: conversation.customer_id } });
+    const language = req.validatedQuery.language ?? customer?.language ?? business.default_language;
+    const items = (await loadMatchable(business.id, conversation.whatsapp_account_id)).filter((i) => i.kind === 'faq');
+    res.json({
+      language,
+      faqs: items.map((item) => {
+        const picked = pickText(item, { language, defaultLanguage: business.default_language });
+        return {
+          id: item.id,
+          language: picked?.language ?? null,
+          question: picked?.label ?? '',
+          answer: picked?.text ?? '',
+          keywords: item.keywords,
+          for_this_number_only: item.accountId !== null,
+        };
       }),
     });
   });
@@ -194,6 +259,11 @@ export function internalRouter({ outbound, limiters, logger }) {
           // Namespaced, so an n8n key can never collide with a dashboard key.
           idempotencyKey: `n8n:${parsedKey.data}`,
         });
+        // M10: one more "times sent" for the FAQ or rule behind this reply (not for retries).
+        const refKind = REF_KINDS[req.body.automation_source];
+        if (created && refKind && req.body.automation_ref) {
+          await repliesRepo.recordHit(refKind, req.ctx.businessId, req.body.automation_ref);
+        }
         res.status(created ? 202 : 200).json({ message_id: message.id, status: message.status, duplicate: !created });
       } catch (err) {
         // For n8n, an offline number is "try again later", not a conflict.

@@ -51,6 +51,7 @@ export async function ensureProfile(businessId, accountId, { trx }) {
       manual_away: shared?.manual_away ?? false,
       manual_away_until: shared?.manual_away_until ?? null,
       away_interval_minutes: shared?.away_interval_minutes ?? 240,
+      replies_when_closed: shared?.replies_when_closed ?? true,
     },
   });
   if (shared) {
@@ -90,7 +91,7 @@ export async function replaceHours(businessId, profileId, { hoursEnabled, weekly
 }
 
 // Saves the "Away messages" page: the manual switch, the interval and the texts.
-export async function replaceAway(businessId, profileId, { manualAway, awayIntervalMinutes, messages }, { trx }) {
+export async function replaceAway(businessId, profileId, { manualAway, awayIntervalMinutes, repliesWhenClosed, messages }, { trx }) {
   const base = { business_id: businessId, profile_id: profileId };
   await trx.availability_profiles.updateMany({
     where: { business_id: businessId, id: profileId },
@@ -98,6 +99,8 @@ export async function replaceAway(businessId, profileId, { manualAway, awayInter
       manual_away: manualAway.on,
       manual_away_until: manualAway.on && manualAway.until ? new Date(manualAway.until) : null,
       away_interval_minutes: awayIntervalMinutes,
+      // M10: left as it is when the request doesn't say.
+      ...(repliesWhenClosed === undefined ? {} : { replies_when_closed: repliesWhenClosed }),
       updated_at: new Date(),
     },
   });

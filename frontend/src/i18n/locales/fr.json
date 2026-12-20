@@ -157,7 +157,8 @@
     "WHATSAPP_NOT_CONNECTED": "WhatsApp n’est pas connecté. Reconnectez-le dans Connexions WhatsApp, puis réessayez.",
     "ALREADY_OPEN": "Ce client a déjà une autre conversation ouverte. Continuez-la plutôt.",
     "NOT_RETRYABLE": "Seules les réponses non envoyées peuvent être renvoyées.",
-    "ACCOUNT_LIMIT_REACHED": "Vous avez atteint le nombre maximum de numéros WhatsApp pour cette entreprise. Supprimez-en un pour en ajouter un autre."
+    "ACCOUNT_LIMIT_REACHED": "Vous avez atteint le nombre maximum de numéros WhatsApp pour cette entreprise. Supprimez-en un pour en ajouter un autre.",
+    "REPLIES_LIMIT_REACHED": "Vous avez atteint le nombre maximum d’éléments ici. Supprimez-en pour en ajouter."
   },
   "connections": {
     "title": "Connexions WhatsApp",
@@ -360,7 +361,9 @@
       "language": "Langue",
       "test": "Test",
       "language_menu": "Liste des langues",
-      "away": "Absence"
+      "away": "Absence",
+      "faq": "FAQ",
+      "keyword": "Règle par mots-clés"
     },
     "numberFilter": "Numéro WhatsApp",
     "emptyForNumber": {
@@ -530,6 +533,157 @@
       "away_until": "Heure de retour"
     },
     "emptyHint": "Pas encore de message dans cette langue.",
-    "activeHint": "Activé : les clients qui écrivent dans cette langue le reçoivent."
+    "activeHint": "Activé : les clients qui écrivent dans cette langue le reçoivent.",
+    "repliesTitle": "Continuer à répondre aux FAQ et règles",
+    "repliesOn": "Activé : fermé ou absent, le client reçoit quand même la réponse à sa question, puis le message d’absence.",
+    "repliesOff": "Désactivé : fermé ou absent, le client reçoit seulement le message d’absence."
+  },
+  "replies": {
+    "numberFilter": "Afficher les réponses de",
+    "allNumbersBadge": "Tous les numéros",
+    "removedNumber": "Numéro supprimé",
+    "removeKeyword": "Retirer {{keyword}}",
+    "keywordsPlaceholder": "Tapez un mot puis Entrée : prix, 9adeh, قداش…",
+    "keywords": "Mots-clés",
+    "keywordsHint": "Ajoutez toutes les façons dont vos clients l’écrivent : français, anglais, arabe et arabizi (9adeh, soum). Majuscules, accents, voyelles arabes et ponctuation ne comptent pas.",
+    "answersOn": "Répond sur",
+    "answersOnAllHint": "Tous les numéros WhatsApp de l’entreprise l’utilisent.",
+    "answersOnNumberHint": "Seul ce numéro l’utilise. Sur ce numéro, elle passe avant une réponse « Tous les numéros » de même priorité.",
+    "missingLanguages": "Pas encore de texte en {{languages}}. Ces clients reçoivent le texte en {{fallback}}.",
+    "advanced": "Correspondance et priorité",
+    "matchType": "Comment les mots-clés correspondent",
+    "matchTypes": {
+      "contains_any": {
+        "label": "N’importe où dans le message",
+        "hint": "« prix » correspond à « Bonjour, le prix svp ? ». Mots entiers seulement."
+      },
+      "starts_with": {
+        "label": "Au début du message",
+        "hint": "« menu » correspond à « menu svp » mais pas à « le menu »."
+      },
+      "exact": {
+        "label": "Le message entier",
+        "hint": "« 1 » ne correspond qu’à un message qui est juste « 1 »."
+      }
+    },
+    "priority": "Priorité (0–100)",
+    "priorityHint": "Si plusieurs réponses correspondent, la plus haute priorité répond.",
+    "priorityValue": "Priorité {{value}}",
+    "enabled": "Activée",
+    "enabledOn": "Activée : les clients reçoivent cette réponse",
+    "enabledOff": "Désactivée : gardée, mais jamais envoyée",
+    "errors": {
+      "name": "Donnez un nom à la règle.",
+      "keywords": "Ajoutez au moins un mot-clé.",
+      "questionAndAnswer": "Écrivez la question et la réponse en {{language}}, ou laissez les deux vides.",
+      "reply": "Écrivez la réponse en {{language}}.",
+      "oneFaqLanguage": "Écrivez la question et la réponse dans au moins une langue.",
+      "oneReplyLanguage": "Écrivez la réponse dans au moins une langue."
+    },
+    "faq": {
+      "subtitle": "Les questions fréquentes de vos clients, les mots-clés qui les déclenchent et la réponse dans chaque langue.",
+      "add": "Ajouter une FAQ",
+      "addTitle": "Nouvelle FAQ",
+      "editTitle": "Modifier la FAQ",
+      "texts": "Question et réponse",
+      "question": "Question",
+      "questionPlaceholder": "Quels sont vos prix ?",
+      "answer": "Réponse",
+      "answerPlaceholder": "Un terrain coûte 40 DT l’heure, 60 DT avec l’éclairage.",
+      "how": "Quand le message d’un client contient un des mots-clés, le bot envoie la réponse dans la langue du client. Les règles par mots-clés passent en premier.",
+      "emptyTitle": "Pas encore de FAQ",
+      "emptyDescription": "Commencez par les questions auxquelles vous répondez chaque jour : prix, adresse, horaires, comment réserver.",
+      "deleteTitle": "Supprimer cette FAQ ?"
+    },
+    "rule": {
+      "subtitle": "Vos propres ordres au bot : quand un message contient un de ces mots, envoyer cette réponse.",
+      "add": "Ajouter une règle",
+      "addTitle": "Nouvelle règle par mots-clés",
+      "editTitle": "Modifier la règle",
+      "name": "Nom",
+      "nameHint": "Visible par vous seulement.",
+      "namePlaceholder": "Promo Ramadan",
+      "texts": "Réponse",
+      "reply": "Réponse",
+      "replyPlaceholder": "Ce mois-ci : -20 % sur toutes les réservations après 22h !",
+      "how": "Les règles sont vérifiées avant les FAQ et passent avant elles. Utilisez-les pour les promos, les commandes courtes ou tout ce qui doit toujours recevoir la même réponse.",
+      "emptyTitle": "Pas encore de règle",
+      "emptyDescription": "Ajoutez une règle quand un mot doit toujours recevoir une réponse précise, même si une FAQ correspond aussi.",
+      "deleteTitle": "Supprimer cette règle ?"
+    },
+    "kind": {
+      "keyword": "Règle par mots-clés",
+      "faq": "FAQ"
+    },
+    "howLink": "Comment la réponse est choisie",
+    "search": "Rechercher",
+    "noResults": "Rien ne correspond à votre recherche.",
+    "noneForNumber": "Rien ne répond encore sur ce numéro.",
+    "off": "Désactivée",
+    "missingShort": "Manque : {{languages}}",
+    "hits_one": "Envoyée {{count}} fois",
+    "hits_other": "Envoyée {{count}} fois",
+    "conflict": "Même mot-clé « {{keyword}} » et même priorité que {{others}} : celle au mot-clé le plus long, puis la plus ancienne, répond. Changez une priorité pour choisir.",
+    "toggleLabel": "Activer ou désactiver « {{title}} »",
+    "edit": "Modifier « {{title}} »",
+    "deleteNamed": "Supprimer « {{title}} »",
+    "delete": "Supprimer",
+    "deleteDescription": "« {{title}} » sera supprimée pour tous les numéros où elle répond. Impossible d’annuler.",
+    "test": {
+      "title": "Tester un message",
+      "description": "Tapez ce qu’un client pourrait écrire et voyez quelle réponse serait envoyée. Rien n’est envoyé.",
+      "message": "Message du client",
+      "placeholder": "Bonjour, c’est combien le terrain ?",
+      "number": "Numéro",
+      "sharedOnly": "Tous les numéros seulement",
+      "language": "Langue de la réponse",
+      "autoLanguage": "Automatique",
+      "run": "Tester",
+      "languageSource": {
+        "chosen": "Langue de la réponse : {{language}}",
+        "detected": "Langue de la réponse : {{language}} (devinée d’après les mots)",
+        "default": "Langue de la réponse : {{language}} (langue par défaut, les mots ne suffisent pas)"
+      },
+      "normalized": "Lu comme",
+      "because": "A trouvé le mot-clé « {{keyword}} »",
+      "fellBack": "Il n’y a pas de texte en {{asked}}, le texte en {{used}} est envoyé.",
+      "noMatch": "Aucune règle ni FAQ ne correspond. Le client ne reçoit pas de réponse automatique à ce message.",
+      "othersTitle": "Correspondent aussi, mais n’ont pas répondu",
+      "lost": {
+        "rule_beats_faq": "une règle par mots-clés répond d’abord",
+        "lower_priority": "priorité plus basse",
+        "number_specific_first": "la réponse propre à ce numéro passe avant",
+        "shorter_keyword": "mot-clé plus court « {{keyword}} » (moins précis)",
+        "newer": "même priorité, ajoutée plus tard"
+      },
+      "alsoNote": "Un nouveau client reçoit aussi le message de bienvenue, et quand vous êtes fermé le message d’absence suit.",
+      "ownersOnly": "Seuls les propriétaires et administrateurs peuvent utiliser « Tester un message »."
+    },
+    "overview": {
+      "subtitle": "Ce que le bot envoie quand un client écrit, et l’outil pour l’essayer.",
+      "orderTitle": "Comment la réponse est choisie",
+      "orderDescription": "Pour chaque message, dans cet ordre. Chaque étape utilise le numéro auquel le client a écrit et répond dans sa langue.",
+      "steps": {
+        "welcome": {
+          "title": "Message de bienvenue",
+          "description": "Seulement la première fois qu’un client écrit à un numéro."
+        },
+        "keyword": {
+          "title": "Règles par mots-clés",
+          "description": "Vos propres règles. Si une correspond, elle répond et les FAQ sont ignorées."
+        },
+        "faq": {
+          "title": "FAQ",
+          "description": "La FAQ dont les mots-clés correspondent le mieux répond."
+        },
+        "away": {
+          "title": "Message d’absence",
+          "description": "Quand vous êtes fermé ou absent, après la réponse. Sur la page Messages d’absence, vous choisissez si les règles et FAQ répondent encore à ce moment-là."
+        }
+      },
+      "activeCount_one": "{{count}} activée",
+      "activeCount_other": "{{count}} activées",
+      "later": "Bientôt : menus de discussion (M11) et passage de la conversation à une personne (M12)."
+    }
   }
 }

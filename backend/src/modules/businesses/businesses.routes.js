@@ -18,6 +18,7 @@ import { conversationsRouter } from '../messaging/conversations.routes.js';
 import { automationRouter } from '../automation/automation.routes.js';
 import { welcomeRouter } from '../welcome/welcome.routes.js';
 import { availabilityRouter } from '../availability/availability.routes.js';
+import { itemsRouter, testMatchHandler } from '../replies/replies.routes.js';
 
 export function businessesRouter({ limiters, whatsapp, broker, conversations, outbound, automation }) {
   const router = Router();
@@ -39,9 +40,13 @@ export function businessesRouter({ limiters, whatsapp, broker, conversations, ou
   router.get('/:businessId/stream', requireMembership, streamHandler(broker));
   router.use('/:businessId/whatsapp', requireMembership, whatsappRouter({ whatsapp }));
   router.use('/:businessId/conversations', requireMembership, conversationsRouter({ conversations, outbound, limiters }));
+  // M10: before the Automation status router, which is for owners and admins only.
+  router.post('/:businessId/automation/test-match', requireMembership, requireRole('owner', 'admin'), ...testMatchHandler());
   router.use('/:businessId/automation', requireMembership, automationRouter(automation));
   router.use('/:businessId/welcome-messages', requireMembership, welcomeRouter());
   router.use('/:businessId/availability', requireMembership, availabilityRouter());
+  router.use('/:businessId/faqs', requireMembership, itemsRouter('faq'));
+  router.use('/:businessId/keyword-rules', requireMembership, itemsRouter('keyword'));
 
   return router;
 }

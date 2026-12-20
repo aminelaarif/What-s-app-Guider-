@@ -12,6 +12,9 @@ export const sendBody = z.object({
   text: z.string().trim().min(1).max(4096),
   automation_source: automationSource,
   reply_to_message_id: z.string().max(200).nullish(), // accepted for the contract, quoting comes later
+  // M10: the FAQ or keyword rule that produced this reply (automation_source
+  // "faq" / "keyword"), so its "times sent" counter goes up once it's stored.
+  automation_ref: z.uuid().nullish(),
 }).strict();
 
 export const errorBody = z.object({
@@ -58,5 +61,17 @@ export const customerLanguageBody = z.object({
 
 // GET /away?language=fr (M9)
 export const awayQuery = z.object({
+  language: z.enum(LANGUAGES).optional(),
+});
+
+// POST /automation/match (M10, workflows 50 and 40)
+export const matchBody = z.object({
+  text: z.string().max(4096).nullish().transform((v) => v ?? ''),
+  language: z.enum(LANGUAGES).nullish().transform((v) => v ?? null),
+}).strict();
+
+// GET /faqs?language=fr (M10): every FAQ for the conversation's number, for
+// workflows that want their own logic (the AI step later).
+export const faqsQuery = z.object({
   language: z.enum(LANGUAGES).optional(),
 });

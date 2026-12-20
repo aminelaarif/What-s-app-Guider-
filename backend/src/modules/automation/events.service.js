@@ -24,6 +24,8 @@ export const SCHEMA_VERSION = '1.0';
 // is_open_now / away_kind / away_allowed (M9): the opening hours of THIS
 // number (its own, or the shared ones), and whether an away message should go
 // out now (closed or manual away, a text exists, none sent recently).
+// replies_allowed (M10): FAQs and keyword rules may answer now: the number is
+// open, or its settings say to keep answering while closed or away.
 // fallback (M10) still holds a value that makes n8n do nothing extra.
 async function flagsFor({ business, account, customer, conversation, language = {}, availability }, { trx } = {}) {
   const templates = await welcomeRepo.listForBusiness(business.id, { trx });
@@ -42,6 +44,7 @@ async function flagsFor({ business, account, customer, conversation, language = 
     away_kind: away.kind,
     away_allowed: away.allowed,
     away_skip_reason: away.reason,
+    replies_allowed: !availability.status.awayKind || availability.settings.repliesWhenClosed,
     fallback_allowed: false,
   };
 }

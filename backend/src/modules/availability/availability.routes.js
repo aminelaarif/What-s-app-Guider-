@@ -89,7 +89,7 @@ export function availabilityRouter() {
         targetId: accountId ?? req.business.id,
         changes: part === 'hours'
           ? { hoursEnabled: req.body.hoursEnabled, ranges: req.body.weekly.length, holidays: req.body.holidays.length }
-          : { manualAway: req.body.manualAway, awayIntervalMinutes: req.body.awayIntervalMinutes, messages: req.body.messages.map((m) => `${m.kind}:${m.language}:${m.isEnabled ? 'on' : 'off'}`) },
+          : { manualAway: req.body.manualAway, awayIntervalMinutes: req.body.awayIntervalMinutes, repliesWhenClosed: req.body.repliesWhenClosed, messages: req.body.messages.map((m) => `${m.kind}:${m.language}:${m.isEnabled ? 'on' : 'off'}`) },
         req,
       }, { trx });
     });
