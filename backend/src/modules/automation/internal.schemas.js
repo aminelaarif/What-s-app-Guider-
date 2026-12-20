@@ -55,3 +55,8 @@ export const customerLanguageBody = z.object({
   language: z.enum(LANGUAGES),
   only_if_empty: z.boolean().default(false),
 }).strict();
+
+// GET /away?language=fr (M9)
+export const awayQuery = z.object({
+  language: z.enum(LANGUAGES).optional(),
+});

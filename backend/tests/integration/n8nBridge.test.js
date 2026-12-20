@@ -73,7 +73,7 @@ describe('events to n8n', () => {
     assert.equal(body.message.id, r.message.id);
     assert.equal(body.message.text, 'Aslema, 9adeh soum terrain?');
     assert.equal(body.message.text_normalized, 'aslema 9adeh soum terrain');
-    assert.deepEqual(Object.keys(body.flags).sort(), ['away_allowed', 'fallback_allowed', 'is_open_now', 'needs_welcome', 'welcome_step']);
+    assert.deepEqual(Object.keys(body.flags).sort(), ['away_allowed', 'away_kind', 'away_skip_reason', 'fallback_allowed', 'is_open_now', 'needs_welcome', 'welcome_step']);
     // Nothing about sessions or other customers.
     assert.doesNotMatch(req.rawBody, /auth|session|storage/i);
 

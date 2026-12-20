@@ -90,7 +90,11 @@ Roles: **O** owner, **A** admin, **G** agent. Lists use **cursor pagination** (`
 | POST | `.../automation/test-match` | `{ text, language }` → which welcome/FAQ/rule/menu would fire and why (great for debugging and for teaching businesses) | O A |
 | GET / POST | `/businesses/:businessId/menus` | | read G · write O A |
 | GET / PUT / DELETE | `.../menus/:menuId` | Menu + options in one document | O A |
-| GET / PUT | `/businesses/:businessId/business-hours` | Full weekly schedule in one document | read G · write O A |
+| GET | `/businesses/:businessId/availability?accountId=` | **(M9)** Hours, holidays, away settings and live status of the shared settings (no `accountId`) or of one number (its own, or the shared ones it follows) | G |
+| GET | `/businesses/:businessId/availability/numbers` | **(M9)** Every number's live status and whether it uses the shared settings | G |
+| PUT | `.../availability/hours?accountId=` · `.../availability/away?accountId=` | **(M9)** Save hours + holidays, or manual away + interval + texts. A number without its own settings gets them (copied from the shared ones) | O A |
+| POST / DELETE | `.../availability/own?accountId=` | **(M9)** Give a number its own settings / send it back to the shared ones | O A |
+| ~~GET / PUT~~ | ~~`/businesses/:businessId/business-hours`~~ | Replaced in M9 by `/availability` (per number) | |
 | GET / POST | `/businesses/:businessId/holidays` | | O A |
 | PUT / DELETE | `.../holidays/:holidayId` | | O A |
 | GET | `/businesses/:businessId/business-hours/status` | `{ is_open, opens_next_at, closes_at }` computed in business timezone | G |
@@ -118,7 +122,7 @@ Every call needs `Authorization: Bearer <N8N_INTERNAL_API_KEY>` **and** `X-Conte
 | POST | `/internal/v1/automation/match` | `{ text }` → `{ faq?, keyword_rule?, menu_selection? }` using the shared normalizer and priority rules. *n8n decides what to do; the backend does the deterministic matching so it can be unit-tested.* |
 | GET | `/internal/v1/faqs?language=` | Enabled FAQs (if a workflow wants to do its own logic, e.g. send to OpenAI later) |
 | GET | `/internal/v1/menus/main?language=` · `/internal/v1/menus/:menuId` | Menu with options, pre-rendered text |
-| GET | `/internal/v1/welcome?language=` · `/internal/v1/away?kind=` | Templates with placeholders already filled |
+| GET | `/internal/v1/welcome?language=` · `/internal/v1/away?language=` | Templates with placeholders already filled. **(M9)** `/away` answers `{ send, kind, language, text }` or `{ send: false, kind, reason }` (`open`, `no_text`, `recently_sent`); sending with `automation_source=away` answers `409 AWAY_ALREADY_SENT` inside the interval |
 | PATCH | `/internal/v1/conversation/automation-state` | Set menu position / counters (`{ automation_state }`) |
 | POST | `/internal/v1/conversation/handoff` | `{ reason }`: switch to human, notify dashboard |
 | POST | `/internal/v1/language-menu` | **(M8)** Numbered language list for a new customer; remembers it's waiting for the answer. `{ send, text, options }` or `{ send: false, reason }` |

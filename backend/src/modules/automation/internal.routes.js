@@ -5,7 +5,7 @@ import { AppError, errors } from '../../lib/errors.js';
 import { validate } from '../../middleware/validate.js';
 import { requireContextToken, requireInternalKey } from './internal.auth.js';
 import {
-  ackBody, customerLanguageBody, errorBody, internalIdempotencyKey, sendBody, welcomeQuery, workflowErrorBody,
+  ackBody, awayQuery, customerLanguageBody, errorBody, internalIdempotencyKey, sendBody, welcomeQuery, workflowErrorBody,
 } from './internal.schemas.js';
 import { loadContext } from './events.service.js';
 import * as eventsRepo from './webhookEvents.repository.js';
@@ -13,6 +13,7 @@ import { botText, languageMenuText } from './botTexts.js';
 import { prisma } from '../../lib/db.js';
 import * as welcomeRepo from '../welcome/welcome.repository.js';
 import { fillPlaceholders, menuLanguages, pickTemplate } from '../welcome/welcome.service.js';
+import { availabilityFor, awayDecision, fillAwayText } from '../availability/availability.service.js';
 
 // The customer of the token's conversation (the token decides, never the body).
 async function tokenCustomer(ctx) {
@@ -22,6 +23,17 @@ async function tokenCustomer(ctx) {
   });
   if (!conversation) throw errors.notFound('Conversation');
   return prisma.customers.findFirst({ where: { business_id: ctx.businessId, id: conversation.customer_id } });
+}
+
+// The token's conversation with its customer, and the opening hours of its number (M9).
+async function tokenConversationAvailability(ctx) {
+  const conversation = await prisma.conversations.findFirst({ where: { business_id: ctx.businessId, id: ctx.conversationId } });
+  if (!conversation) throw errors.notFound('Conversation');
+  const [customer, availability] = await Promise.all([
+    prisma.customers.findFirst({ where: { business_id: ctx.businessId, id: conversation.customer_id } }),
+    availabilityFor(ctx.business, conversation.whatsapp_account_id),
+  ]);
+  return { conversation, customer, availability };
 }
 
 export function internalRouter({ outbound, limiters, logger }) {
@@ -63,6 +75,28 @@ export function internalRouter({ outbound, limiters, logger }) {
         businessName: business.name,
       }),
       already_welcomed: Boolean(customer?.welcomed_at),
+    });
+  });
+
+  // M9: the away message to send now, for the number of the token's conversation.
+  // { send: true, kind, language, text } or { send: false, kind, reason }
+  // (reason: 'open', 'no_text' or 'recently_sent').
+  router.get('/away', validate({ query: awayQuery }), async (req, res) => {
+    const business = req.ctx.business;
+    const { conversation, customer, availability } = await tokenConversationAvailability(req.ctx);
+    const language = req.validatedQuery.language ?? customer?.language ?? business.default_language;
+    const decision = awayDecision({ availability, conversation, language, defaultLanguage: business.default_language });
+    if (!decision.allowed) return res.json({ send: false, kind: decision.kind, reason: decision.reason });
+    res.json({
+      send: true,
+      kind: decision.kind,
+      language: decision.message.language,
+      text: fillAwayText(decision.message.body, {
+        language: decision.message.language,
+        business,
+        customerName: customer?.display_name || customer?.profile_name,
+        status: availability.status,
+      }),
     });
   });
 
@@ -142,6 +176,11 @@ export function internalRouter({ outbound, limiters, logger }) {
       if (!parsedKey.success) {
         throw new AppError(400, 'IDEMPOTENCY_KEY_REQUIRED', 'Header Idempotency-Key is required (8-200 characters: letters, digits, "_", ".", ":", "-").');
       }
+      // M9: an away message goes out at most once per conversation in the
+      // number's interval (default 4 h), even if two events ask at once.
+      const claimAwayMinutes = req.body.automation_source === 'away'
+        ? (await tokenConversationAvailability(req.ctx)).availability.settings.awayIntervalMinutes
+        : null;
       try {
         const { message, created } = await outbound.sendText(req.ctx.businessId, req.ctx.conversationId, {
           body: req.body.text,
@@ -151,6 +190,7 @@ export function internalRouter({ outbound, limiters, logger }) {
           // A welcome is sent at most once per customer, even if two events ask
           // for it at the same moment (two quick first messages): 409 ALREADY_WELCOMED.
           claimWelcome: req.body.automation_source === 'welcome',
+          claimAwayMinutes,
           // Namespaced, so an n8n key can never collide with a dashboard key.
           idempotencyKey: `n8n:${parsedKey.data}`,
         });

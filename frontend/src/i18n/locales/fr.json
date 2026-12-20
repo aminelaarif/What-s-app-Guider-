@@ -359,7 +359,8 @@
       "welcome": "Bienvenue",
       "language": "Langue",
       "test": "Test",
-      "language_menu": "Liste des langues"
+      "language_menu": "Liste des langues",
+      "away": "Absence"
     }
   },
   "automation": {
@@ -431,5 +432,97 @@
     "askStep2": "Il répond avec un numéro (ou le nom d’une langue).",
     "askStep3": "Il reçoit votre bienvenue dans cette langue, et les réponses suivantes l’utilisent aussi. Après deux réponses pas claires, la bienvenue part dans votre langue par défaut.",
     "askPreviewAfterSave": "Enregistrez pour voir la liste."
+  },
+  "availability": {
+    "state": {
+      "open": "Ouvert",
+      "always_open": "Toujours ouvert",
+      "closed": "Fermé",
+      "holiday": "Jour férié",
+      "away": "Absent"
+    },
+    "closesAt": "ferme {{time}}",
+    "opensAt": "ouvre {{time}}",
+    "awayUntil": "jusqu’à {{time}}",
+    "awayNoEnd": "jusqu’à ce que vous le désactiviez",
+    "editingShared": "Réglages : tous les numéros (partagés)",
+    "editingOnly": "Vos horaires et votre absence",
+    "editingNumber": "Réglages : {{label}}",
+    "sharedHint": "Tous les numéros utilisent ces réglages, sauf ceux qui ont les leurs.",
+    "onlyHint": "Le bot s’en sert pour savoir quand vous êtes ouvert.",
+    "numberUsesShared": "Ce numéro utilise les réglages partagés (tous les numéros).",
+    "numberHasOwn": "Ce numéro a ses propres réglages. Les changements ici ne concernent que lui.",
+    "scopeLabel": "Réglages de",
+    "timezone": "Heures en {{timezone}}",
+    "changeTimezone": "modifier",
+    "useOwn": "Lui donner ses propres réglages",
+    "useShared": "Utiliser les réglages partagés",
+    "useSharedTitle": "Revenir aux réglages partagés ?",
+    "useSharedDescription": "{{label}} suivra les réglages partagés (tous les numéros). Ses propres horaires, jours fériés et messages d’absence seront supprimés.",
+    "numbersTitle": "Vos numéros en ce moment",
+    "numbersDescription": "Chaque numéro suit les réglages partagés ou a les siens. Choisissez-en un pour voir ou modifier ses réglages.",
+    "sharedBadge": "Réglages partagés",
+    "ownBadge": "Réglages propres",
+    "readOnlyShared": "Ce numéro suit les réglages partagés ci-dessous. Pour les changer pour ce numéro seulement, cliquez sur « Lui donner ses propres réglages ». Pour tous les numéros, choisissez « Tous les numéros »."
+  },
+  "hours": {
+    "subtitle": "Quand vous êtes ouvert, jour par jour, et les jours de fermeture. En dehors de ces horaires, les clients reçoivent votre message d’absence.",
+    "weekTitle": "Horaires d’ouverture",
+    "weekDescription": "Ajoutez plusieurs plages pour une pause déjeuner. Une plage qui finit avant de commencer passe minuit.",
+    "alwaysOpen": "Désactivé : le bot vous considère toujours ouvert, aucun message hors horaires n’est envoyé.",
+    "enableLabel": "Utiliser des horaires",
+    "copyMonday": "Copier lundi sur mardi–vendredi",
+    "opens": "{{day}} ouvre à",
+    "closes": "{{day}} ferme à",
+    "nextDay": "(lendemain)",
+    "removeRange": "Supprimer cette plage",
+    "closedDay": "Fermé",
+    "addRange": "Ajouter une plage",
+    "openThisDay": "Ouvrir ce jour",
+    "holidaysTitle": "Jours fériés et fermetures",
+    "holidaysDescription": "Les jours où vous êtes fermé, ou ouvert avec d’autres horaires (Aïd, Ramadan, vacances…).",
+    "addHoliday": "Ajouter un jour",
+    "noHolidays": "Aucun jour férié pour l’instant.",
+    "holidaysNeedHours": "Les jours fériés ne comptent que si les horaires sont activés.",
+    "holidayName": "Nom",
+    "holidayNamePlaceholder": "ex. Aïd el-Fitr",
+    "from": "Du",
+    "to": "Au",
+    "removeHoliday": "Supprimer ce jour",
+    "closedAllDay": "Fermé toute la journée"
+  },
+  "away": {
+    "subtitle": "Réponses automatiques quand un client écrit pendant que vous êtes fermé ou absent. Une conversation en reçoit au plus une par intervalle choisi.",
+    "manualTitle": "Je suis absent",
+    "manualDescription": "Activez-le quand vous ne pouvez pas répondre, même pendant les horaires. Les clients reçoivent le message « Pendant votre absence ».",
+    "until": "Jusqu’à (heure de votre ordinateur)",
+    "untilHint": "Il se désactive tout seul à cette heure.",
+    "untilEmpty": "Sans fin : il reste actif jusqu’à ce que vous le désactiviez.",
+    "manualNoText": "Écrivez un message « Pendant votre absence » ci-dessous, sinon rien ne sera envoyé.",
+    "intervalTitle": "Envoyer au plus une fois toutes les",
+    "intervalDescription": "Si le client continue d’écrire, il ne reçoit pas le même message avant ce délai.",
+    "hours_one": "{{count}} heure",
+    "hours_other": "{{count}} heures",
+    "minutes_one": "{{count}} minute",
+    "minutes_other": "{{count}} minutes",
+    "kind": {
+      "out_of_hours": {
+        "title": "En dehors des horaires",
+        "description": "Envoyé quand un client écrit pendant la fermeture ou un jour férié."
+      },
+      "manual_away": {
+        "title": "Pendant votre absence",
+        "description": "Envoyé tant que « Je suis absent » est activé."
+      }
+    },
+    "noHoursYet": "Vous n’avez pas encore d’horaires, ce message n’est donc pas envoyé.",
+    "placeholders": {
+      "customer_name": "Nom du client",
+      "business_name": "Nom de l’entreprise",
+      "opens_at": "Heure d’ouverture",
+      "away_until": "Heure de retour"
+    },
+    "emptyHint": "Pas encore de message dans cette langue.",
+    "activeHint": "Activé : les clients qui écrivent dans cette langue le reçoivent."
   }
 }
