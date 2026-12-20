@@ -69,7 +69,9 @@
     "awayMessages": "Messages d'absence",
     "connections": "Connexions WhatsApp",
     "automationStatus": "État de l'automatisation",
-    "settings": "Paramètres"
+    "settings": "Paramètres",
+    "handoff": "Relais humain",
+    "team": "Équipe"
   },
   "placeholder": {
     "overview": "L'état de la connexion, les conversations, les messages non lus et l'activité de l'automatisation en un coup d'œil.",
@@ -158,7 +160,9 @@
     "ALREADY_OPEN": "Ce client a déjà une autre conversation ouverte. Continuez-la plutôt.",
     "NOT_RETRYABLE": "Seules les réponses non envoyées peuvent être renvoyées.",
     "ACCOUNT_LIMIT_REACHED": "Vous avez atteint le nombre maximum de numéros WhatsApp pour cette entreprise. Supprimez-en un pour en ajouter un autre.",
-    "REPLIES_LIMIT_REACHED": "Vous avez atteint le nombre maximum d’éléments ici. Supprimez-en pour en ajouter."
+    "REPLIES_LIMIT_REACHED": "Vous avez atteint le nombre maximum d’éléments ici. Supprimez-en pour en ajouter.",
+    "CONVERSATION_RESOLVED": "Cette conversation est résolue. Rouvrez-la d’abord.",
+    "ALREADY_MEMBER": "Cette personne fait déjà partie de l’équipe."
   },
   "connections": {
     "title": "Connexions WhatsApp",
@@ -363,7 +367,8 @@
       "language_menu": "Liste des langues",
       "away": "Absence",
       "faq": "FAQ",
-      "keyword": "Règle par mots-clés"
+      "keyword": "Règle par mots-clés",
+      "handoff": "relais humain"
     },
     "numberFilter": "Numéro WhatsApp",
     "emptyForNumber": {
@@ -609,7 +614,22 @@
       "how": "Les règles sont vérifiées avant les FAQ et passent avant elles. Utilisez-les pour les promos, les commandes courtes ou tout ce qui doit toujours recevoir la même réponse.",
       "emptyTitle": "Pas encore de règle",
       "emptyDescription": "Ajoutez une règle quand un mot doit toujours recevoir une réponse précise, même si une FAQ correspond aussi.",
-      "deleteTitle": "Supprimer cette règle ?"
+      "deleteTitle": "Supprimer cette règle ?",
+      "action": "Quand elle correspond",
+      "actions": {
+        "reply_text": {
+          "label": "Répondre par un texte",
+          "hint": "Le bot répond avec le texte ci-dessous."
+        },
+        "handoff": {
+          "label": "Passer à une personne",
+          "hint": "Le bot s’arrête et la discussion apparaît dans « Attendent une personne » dans Conversations."
+        }
+      },
+      "handoffTexts": "Message au client (facultatif)",
+      "handoffTextsHint": "Vide : le message de la page Relais humain est envoyé.",
+      "handoffBadge": "Passe la main",
+      "usesHandoffText": "Utilise le message du relais humain"
     },
     "kind": {
       "keyword": "Règle par mots-clés",
@@ -657,7 +677,8 @@
         "newer": "même priorité, ajoutée plus tard"
       },
       "alsoNote": "Un nouveau client reçoit aussi le message de bienvenue, et quand vous êtes fermé le message d’absence suit.",
-      "ownersOnly": "Seuls les propriétaires et administrateurs peuvent utiliser « Tester un message »."
+      "ownersOnly": "Seuls les propriétaires et administrateurs peuvent utiliser « Tester un message ».",
+      "handsOver": "Passe la discussion à une personne."
     },
     "overview": {
       "subtitle": "Ce que le bot envoie quand un client écrit, et l’outil pour l’essayer.",
@@ -685,5 +706,110 @@
       "activeCount_other": "{{count}} activées",
       "later": "Bientôt : menus de discussion (M11) et passage de la conversation à une personne (M12)."
     }
+  },
+  "handoff": {
+    "botMode": "Le bot répond",
+    "humanMode": "Une personne s’occupe de cette discussion",
+    "takeOver": "Prendre la main",
+    "resume": "Rendre au bot",
+    "resumesAt": "le bot reprend {{time}} si personne ne répond",
+    "assignLabel": "Attribuée à",
+    "assignedToYou": "Vous",
+    "unassigned": "Personne",
+    "assignToMe": "Moi",
+    "unassign": "Personne",
+    "history": "Historique",
+    "historyEmpty": "Rien pour l’instant : le bot a géré cette discussion.",
+    "replyStopsBot": "Répondre arrête le bot pour cette discussion.",
+    "needsPersonTag": "Attend une personne",
+    "filterLabel": "Qui répond",
+    "filter": {
+      "all": "Toutes",
+      "needs": "Attendent une personne",
+      "mine": "Les miennes"
+    },
+    "empty": {
+      "needs": "Aucune discussion n’attend une personne. 🎉",
+      "mine": "Aucune discussion ouverte ne vous est attribuée."
+    },
+    "reason": {
+      "agent_replied": "un membre de l’équipe a répondu",
+      "taken_over": "prise en main depuis la boîte de réception",
+      "keyword": "règle « {{name}} »",
+      "auto_resume": "personne n’a répondu à temps",
+      "member_removed": "le membre a été retiré"
+    },
+    "actor": {
+      "automation": "Le bot",
+      "system": "Le système",
+      "someone": "Quelqu’un"
+    },
+    "event": {
+      "handoff": "{{who}} a passé la discussion à une personne",
+      "returned": "{{who}} a rendu la discussion au bot",
+      "assigned": "{{who}} l’a attribuée à {{member}}",
+      "unassigned": "{{who}} a retiré l’attribution",
+      "status": "{{who}} l’a marquée {{status}}"
+    }
+  },
+  "handoffPage": {
+    "title": "Relais humain",
+    "description": "Ce qui se passe quand le bot passe une discussion à une personne de l’équipe.",
+    "how1": "Tant qu’une personne s’occupe d’une discussion, le bot n’y répond plus du tout.",
+    "how2": "Une discussion passe à une personne quand quelqu’un clique sur « Prendre la main » ou répond dans Conversations, ou quand un client écrit un mot-clé d’une règle « passer à une personne ».",
+    "how2Link": "Ajoutez une règle pour des mots comme « conseiller » ou « humain »",
+    "how3": "Cliquez sur « Rendre au bot » quand vous avez fini, ou laissez le bot la reprendre tout seul (ci-dessous). Une discussion résolue repart aussi avec le bot.",
+    "sharedHint": "Les numéros sans réglages propres utilisent ceux-ci.",
+    "numberUsesShared": "Ce numéro utilise les réglages de tous les numéros (ci-dessous).",
+    "numberHasOwn": "Ce numéro a ses propres réglages.",
+    "useSharedDescription": "{{label}} utilisera de nouveau les réglages de tous les numéros. Ses réglages propres seront supprimés.",
+    "numbersTitle": "Vos numéros",
+    "numbersDescription": "Cliquez sur un numéro pour voir ou changer ses réglages.",
+    "readOnlyShared": "Ce numéro utilise les réglages partagés. Cliquez sur « Utiliser ses propres réglages » pour les changer pour ce numéro seulement.",
+    "messageTitle": "Message au client",
+    "messageDescription": "Envoyé quand le bot passe la main (pas quand vous prenez la main vous-même). Le texte propre d’une règle est utilisé à la place, s’il existe.",
+    "sendMessage": "Envoyer un message au moment du relais",
+    "defaultLanguage": "langue par défaut",
+    "usesDefault": "Vide : le texte en gris est envoyé.",
+    "resumeTitle": "Le bot reprend après",
+    "resumeDescription": "Si personne de l’équipe ne répond pendant ce temps, le bot reprend la discussion. Chaque réponse relance le compteur.",
+    "resumeNever": "Jamais (seulement quand quelqu’un la rend)",
+    "resumeAfter_one": "{{count}} heure sans réponse",
+    "resumeAfter_other": "{{count}} heures sans réponse"
+  },
+  "team": {
+    "title": "Équipe",
+    "description": "Les personnes qui répondent à vos clients, et ce que chacune peut faire.",
+    "add": "Ajouter un membre",
+    "rolesTitle": "Membres",
+    "rolesDescription": "Propriétaire : tout. Admin : réglages, numéros et automatisations. Agent : conversations seulement.",
+    "you": "(vous)",
+    "removed": "Retiré",
+    "lastLogin": "dernière connexion {{when}}",
+    "neverLoggedIn": "jamais connecté",
+    "openChats_one": "{{count}} discussion ouverte",
+    "openChats_other": "{{count}} discussions ouvertes",
+    "roleFor": "Rôle de {{name}}",
+    "remove": "Retirer",
+    "restore": "Réintégrer",
+    "removeTitle": "Retirer {{name}} ?",
+    "removeDescription_one": "Son accès est coupé tout de suite. Sa discussion ouverte repasse à « Personne ».",
+    "removeDescription_other": "Son accès est coupé tout de suite. Ses {{count}} discussions ouvertes repassent à « Personne ».",
+    "addTitle": "Ajouter un membre",
+    "addHint": "S’il a déjà un compte, il rejoint avec. Sinon, choisissez un premier mot de passe et donnez-le-lui en personne ; il pourra le changer dans Paramètres.",
+    "email": "E-mail",
+    "name": "Nom",
+    "password": "Premier mot de passe",
+    "ifNew": "pour un nouveau compte",
+    "passwordHint": "Au moins 10 caractères.",
+    "role": "Rôle",
+    "roleHint": {
+      "agent": "Répond aux conversations, prend la main et la rend. Pas de réglages.",
+      "admin": "Tout sauf supprimer l’entreprise et gérer les admins."
+    },
+    "addButton": "Ajouter",
+    "done": "Terminé",
+    "addedNew": "Compte créé pour {{email}}. Donnez-lui le mot de passe choisi ; il se connecte à cette même adresse.",
+    "addedExisting": "{{name}} a rejoint l’équipe avec son compte."
   }
 }

@@ -1,7 +1,8 @@
 // The form to add or edit an FAQ or a keyword rule (M10), in a dialog.
 //
 //   FAQ:  keywords + a question and its answer in each language
-//   Rule: a name + keywords + the reply in each language
+//   Rule: a name + keywords + what it does: reply with a text in each language,
+//         or (M12) hand the conversation to a person (its text is optional)
 // Both: which number it answers on, how keywords match, priority, on/off.
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -24,7 +25,7 @@ const PLACEHOLDERS = ['customer_name', 'business_name'];
 function emptyForm(kind, business, accountId) {
   const texts = {};
   for (const lng of languagesFor(business)) texts[lng] = kind === 'faqs' ? { question: '', answer: '' } : { body: '' };
-  return { name: '', keywords: [], accountId: accountId ?? '', matchType: 'contains_any', priority: 0, isEnabled: true, texts };
+  return { name: '', keywords: [], accountId: accountId ?? '', matchType: 'contains_any', priority: 0, isEnabled: true, actionType: 'reply_text', texts };
 }
 
 function toForm(kind, business, item) {
@@ -34,7 +35,7 @@ function toForm(kind, business, item) {
     const c = children.find((x) => x.language === lng);
     form.texts[lng] = kind === 'faqs' ? { question: c?.question ?? '', answer: c?.answer ?? '' } : { body: c?.body ?? '' };
   }
-  return { ...form, name: item.name ?? '', keywords: item.keywords, matchType: item.matchType, priority: item.priority, isEnabled: item.isEnabled };
+  return { ...form, name: item.name ?? '', keywords: item.keywords, matchType: item.matchType, priority: item.priority, isEnabled: item.isEnabled, actionType: item.actionType ?? 'reply_text' };
 }
 
 // item = the FAQ/rule to edit, or null to add one. defaultAccountId = the number picked on the page.
@@ -62,6 +63,7 @@ export function ReplyEditor({ kind, open, onClose, item, business, accounts, def
   const filled = (v) => (isFaq ? v.question.trim() || v.answer.trim() : v.body.trim());
   const complete = (v) => (isFaq ? v.question.trim() && v.answer.trim() : v.body.trim());
   const languages = Object.keys(form.texts);
+  const isHandoff = !isFaq && form.actionType === 'handoff';
   const missing = languages.filter((l) => business.enabledLanguages.includes(l) && !complete(form.texts[l]));
 
   const submit = (e) => {
@@ -71,7 +73,7 @@ export function ReplyEditor({ kind, open, onClose, item, business, accounts, def
     if (!form.keywords.length) found.keywords = t('replies.errors.keywords');
     const half = languages.find((l) => filled(form.texts[l]) && !complete(form.texts[l]));
     if (half) { found.texts = t(isFaq ? 'replies.errors.questionAndAnswer' : 'replies.errors.reply', { language: t(`languages.${half}`) }); setTab(half); }
-    else if (!languages.some((l) => complete(form.texts[l]))) found.texts = t(isFaq ? 'replies.errors.oneFaqLanguage' : 'replies.errors.oneReplyLanguage');
+    else if (!isHandoff && !languages.some((l) => complete(form.texts[l]))) found.texts = t(isFaq ? 'replies.errors.oneFaqLanguage' : 'replies.errors.oneReplyLanguage');
     setProblems(found);
     if (Object.keys(found).length) return;
 
@@ -80,7 +82,7 @@ export function ReplyEditor({ kind, open, onClose, item, business, accounts, def
       : { language, body: form.texts[language].body.trim() }));
     onSave({
       id: item?.id,
-      ...(isFaq ? { translations: children } : { name: form.name.trim(), replies: children }),
+      ...(isFaq ? { translations: children } : { name: form.name.trim(), replies: children, actionType: form.actionType }),
       keywords: form.keywords,
       accountId: form.accountId || null,
       matchType: form.matchType,
@@ -123,9 +125,18 @@ export function ReplyEditor({ kind, open, onClose, item, business, accounts, def
           </FormField>
         )}
 
+        {!isFaq && (
+          <FormField label={t('replies.rule.action')} hint={t(`replies.rule.actions.${form.actionType}.hint`)}>
+            <Select value={form.actionType} onChange={(e) => set({ actionType: e.target.value })}>
+              {['reply_text', 'handoff'].map((a) => <option key={a} value={a}>{t(`replies.rule.actions.${a}.label`)}</option>)}
+            </Select>
+          </FormField>
+        )}
+
         {/* Texts, one tab per language */}
         <div>
-          <p className="mb-1.5 text-sm font-medium text-slate-700">{t(isFaq ? 'replies.faq.texts' : 'replies.rule.texts')}</p>
+          <p className="mb-1.5 text-sm font-medium text-slate-700">{t(isFaq ? 'replies.faq.texts' : isHandoff ? 'replies.rule.handoffTexts' : 'replies.rule.texts')}</p>
+          {isHandoff && <p className="mb-2 text-xs text-slate-500">{t('replies.rule.handoffTextsHint')}</p>}
           <div role="tablist" className="flex flex-wrap gap-1 border-b border-slate-200">
             {languages.map((lng) => (
               <button
@@ -181,7 +192,7 @@ export function ReplyEditor({ kind, open, onClose, item, business, accounts, def
             </div>
             {preview && <Bubble text={preview} language={tab} />}
             {problems.texts && <p className="text-xs text-red-600">{problems.texts}</p>}
-            {!problems.texts && missing.length > 0 && missing.length < languages.length && (
+            {!problems.texts && !isHandoff && missing.length > 0 && missing.length < languages.length && (
               <p className="text-xs text-slate-500">
                 {t('replies.missingLanguages', { languages: missing.map((l) => t(`languages.${l}`)).join(', '), fallback: t(`languages.${business.defaultLanguage}`) })}
               </p>

@@ -17,6 +17,9 @@ export const listQuery = z.object({
   status: z.enum(['open', 'pending', 'resolved', 'all']).default('open'),
   unread: z.enum(['true', 'false']).optional().transform((v) => v === 'true'),
   q: z.string().trim().max(100).optional().transform((v) => v || undefined),
+  // M12: who answers. mode: bot / human. assigned: me / none / a member id.
+  mode: z.enum(['bot', 'human']).optional(),
+  assigned: z.union([z.enum(['me', 'none']), z.uuid()], { error: 'Use me, none or a member id' }).optional(),
   cursor,
   limit: z.coerce.number().int().min(1).max(100).default(30),
 });
@@ -40,3 +43,13 @@ export const idempotencyKey = z.string().regex(/^[A-Za-z0-9_-]{8,128}$/, 'Invali
 export const overviewQuery = z.object({
   accountId: z.uuid({ error: 'Invalid account id' }).optional(),
 });
+
+// M12
+export const handoffBody = z.object({
+  reason: z.string().trim().max(200).optional(),
+  assignToMe: z.boolean().default(true),
+}).strict();
+
+export const assignBody = z.object({
+  memberId: z.uuid({ error: 'Invalid member id' }).nullable(),
+}).strict();

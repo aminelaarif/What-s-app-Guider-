@@ -5,7 +5,7 @@ import { AppError, errors } from '../../lib/errors.js';
 import { validate } from '../../middleware/validate.js';
 import { requireContextToken, requireInternalKey } from './internal.auth.js';
 import {
-  ackBody, awayQuery, customerLanguageBody, errorBody, faqsQuery, internalIdempotencyKey, matchBody, sendBody, welcomeQuery, workflowErrorBody,
+  ackBody, awayQuery, customerLanguageBody, errorBody, faqsQuery, handoffBody, internalIdempotencyKey, matchBody, sendBody, welcomeQuery, workflowErrorBody,
 } from './internal.schemas.js';
 import { loadContext } from './events.service.js';
 import * as eventsRepo from './webhookEvents.repository.js';
@@ -14,8 +14,14 @@ import { prisma } from '../../lib/db.js';
 import * as welcomeRepo from '../welcome/welcome.repository.js';
 import { fillPlaceholders, menuLanguages, pickTemplate } from '../welcome/welcome.service.js';
 import { availabilityFor, awayDecision, fillAwayText } from '../availability/availability.service.js';
-import { loadMatchable, matchMessage, pickText } from '../replies/replies.service.js';
+import { loadMatchable, matchMessage, pickText, toItem } from '../replies/replies.service.js';
 import * as repliesRepo from '../replies/replies.repository.js';
+import { transaction } from '../../lib/db.js';
+import * as handoffRepo from '../handoff/handoff.repository.js';
+import { handoffText, settingsFor, toHuman } from '../handoff/handoff.service.js';
+import * as messagesRepo from '../messaging/messages.repository.js';
+import { publishConversation } from '../messaging/realtime.js';
+import { fillTemplate } from '../../lib/template.js';
 
 // automation_source of a reply → which counter its automation_ref belongs to (M10).
 const REF_KINDS = { faq: 'faq', keyword: 'keyword' };
@@ -41,7 +47,7 @@ async function tokenConversationAvailability(ctx) {
   return { conversation, customer, availability };
 }
 
-export function internalRouter({ outbound, limiters, logger }) {
+export function internalRouter({ outbound, limiters, logger, broker }) {
   const router = Router();
 
   // No token: lets n8n check the backend is up.
@@ -125,15 +131,16 @@ export function internalRouter({ outbound, limiters, logger }) {
       customerName: customer?.display_name || customer?.profile_name,
     });
     const w = result.winner;
-    if (!w || !w.reply) return res.json({ matched: false, text_normalized: result.textNormalized });
+    // A handoff rule (M12) may have no text of its own: it still wins.
+    if (!w || (!w.reply && w.actionType !== 'handoff')) return res.json({ matched: false, text_normalized: result.textNormalized });
     res.json({
       matched: true,
       kind: w.kind,
       id: w.id,
       label: w.label,
       keyword: w.keyword,
-      action_type: w.kind === 'keyword' ? 'reply_text' : 'faq_answer',
-      reply: { language: w.reply.language, text: w.reply.text, fell_back: w.reply.fellBack },
+      action_type: w.kind === 'keyword' ? w.actionType : 'faq_answer',
+      reply: w.reply ? { language: w.reply.language, text: w.reply.text, fell_back: w.reply.fellBack } : null,
       other_matches: result.candidates.length - 1,
       text_normalized: result.textNormalized,
     });
@@ -278,6 +285,77 @@ export function internalRouter({ outbound, limiters, logger }) {
       }
     },
   );
+
+  // M12 (workflow 70): hand the conversation to a person. The bot stops
+  // answering it; the dashboard shows it under "Needs a person".
+  // Sends the confirmation first (the rule's own reply, else the number's
+  // handoff text in the customer's language, else the platform's), and
+  // switches in the same transaction. Header Idempotency-Key, like /messages/send.
+  // Answers { handed_off, already_human, message_sent, message_id, duplicate }.
+  // If the number is offline, the switch still happens without a message.
+  router.post('/conversation/handoff', validate({ body: handoffBody }), async (req, res) => {
+    const parsedKey = internalIdempotencyKey.safeParse(req.get('Idempotency-Key') ?? '');
+    if (!parsedKey.success) {
+      throw new AppError(400, 'IDEMPOTENCY_KEY_REQUIRED', 'Header Idempotency-Key is required (8-200 characters: letters, digits, "_", ".", ":", "-").');
+    }
+    const key = `n8n:${parsedKey.data}`;
+    const business = req.ctx.business;
+    const { reason, rule_id: ruleId, send_message: sendMessage } = req.body;
+
+    // Same request again (n8n retried): the first answer, nothing new.
+    const earlier = await messagesRepo.findByIdempotencyKey(business.id, key);
+    if (earlier) return res.json({ handed_off: true, already_human: false, message_sent: true, message_id: earlier.id, duplicate: true });
+
+    const conversation = await prisma.conversations.findFirst({ where: { business_id: business.id, id: req.ctx.conversationId } });
+    if (!conversation) throw errors.notFound('Conversation');
+    if (conversation.handling_mode === 'human') {
+      return res.json({ handed_off: false, already_human: true, message_sent: false, message_id: null, duplicate: false });
+    }
+    const customer = await prisma.customers.findFirst({ where: { business_id: business.id, id: conversation.customer_id } });
+    const language = req.body.language ?? customer?.language ?? business.default_language;
+
+    let text = null;
+    if (sendMessage) {
+      const rule = ruleId ? await repliesRepo.find('keyword', business.id, ruleId) : null;
+      const own = rule ? pickText(toItem('keyword', rule), { language, defaultLanguage: business.default_language }) : null;
+      if (own) {
+        text = fillTemplate(own.text, { customer_name: customer?.display_name || customer?.profile_name, business_name: business.name });
+      } else {
+        const { settings } = await settingsFor(business.id, conversation.whatsapp_account_id);
+        text = handoffText(settings, { language, defaultLanguage: business.default_language })?.text ?? null;
+      }
+    }
+
+    // Without a message (none to send, or the number is offline): just switch.
+    const switchOnly = async (why) => {
+      const row = await transaction(async (trx) => {
+        const locked = await handoffRepo.lockConversation(trx, business.id, conversation.id);
+        return toHuman(trx, business.id, locked, { reason, actorType: 'automation' });
+      });
+      if (row) await publishConversation(broker, business.id, conversation.id);
+      return res.json({ handed_off: Boolean(row), already_human: !row, message_sent: false, message_id: null, duplicate: false, ...(why ? { note: why } : {}) });
+    };
+    if (!text) return switchOnly(null);
+
+    try {
+      const { message, created } = await outbound.sendText(business.id, conversation.id, {
+        body: text,
+        senderType: 'automation',
+        automationSource: 'handoff',
+        webhookEventId: req.ctx.eventId,
+        idempotencyKey: key,
+        claimHandoff: { reason },
+      });
+      if (created && ruleId) await repliesRepo.recordHit('keyword', business.id, ruleId);
+      return res.json({ handed_off: true, already_human: false, message_sent: true, message_id: message.id, duplicate: !created });
+    } catch (err) {
+      if (err instanceof AppError && err.code === 'CONVERSATION_IN_HUMAN_MODE') {
+        return res.json({ handed_off: false, already_human: true, message_sent: false, message_id: null, duplicate: false });
+      }
+      if (err instanceof AppError && err.code === 'WHATSAPP_NOT_CONNECTED') return switchOnly('whatsapp_not_connected');
+      throw err;
+    }
+  });
 
   router.post('/automation/errors', validate({ body: errorBody }), async (req, res) => {
     const b = req.body;

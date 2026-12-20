@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { NavLink } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Search, Inbox } from 'lucide-react';
+import { Search, Inbox, UserRound } from 'lucide-react';
 import { useConversationList } from '../../features/conversations/useConversations.js';
 import { Button } from '../../components/ui/Button.jsx';
 import { Spinner } from '../../components/ui/Spinner.jsx';
@@ -15,6 +15,12 @@ import { useSelectedNumber } from '../../features/whatsapp/useSelectedNumber.js'
 import { NumberFilter } from './NumberFilter.jsx';
 
 const TABS = ['open', 'pending', 'resolved', 'all'];
+// M12: who answers. needs = a person must answer and nobody has it yet.
+const WHO = {
+  all: {},
+  needs: { mode: 'human', assigned: 'none' },
+  mine: { assigned: 'me' },
+};
 
 function useDebounced(value, ms) {
   const [debounced, setDebounced] = useState(value);
@@ -38,11 +44,13 @@ export function ConversationList({ businessId, selectedId }) {
   useNow(60_000); // keeps "14:05" / "Mon" labels fresh
   const [status, setStatus] = useState('open');
   const [unread, setUnread] = useState(false);
+  const [who, setWho] = useState('all');
   const [search, setSearch] = useState('');
   const q = useDebounced(search.trim(), 300);
   const [accountId] = useSelectedNumber(businessId);
-  const list = useConversationList(businessId, { accountId, status, unread, q });
+  const list = useConversationList(businessId, { accountId, status, unread, q, ...WHO[who] });
   const items = list.data?.pages.flatMap((p) => p.items) ?? [];
+  const counts = list.data?.pages[0]?.counts;
   const { data: accounts } = useWhatsAppAccounts(businessId);
   const selectedAccount = accounts?.find((a) => a.id === accountId);
 
@@ -78,6 +86,28 @@ export function ConversationList({ businessId, selectedId }) {
             </button>
           ))}
         </div>
+        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={t('handoff.filterLabel')}>
+          {Object.keys(WHO).map((key) => {
+            const count = key === 'needs' ? counts?.needsPerson : key === 'mine' ? counts?.mine : null;
+            return (
+              <button
+                key={key}
+                type="button"
+                aria-pressed={who === key}
+                onClick={() => setWho(key)}
+                className={cn(
+                  'flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs',
+                  who === key ? 'border-emerald-600 bg-emerald-50 font-medium text-emerald-800' : 'border-slate-200 text-slate-600 hover:bg-slate-50',
+                )}
+              >
+                {t(`handoff.filter.${key}`)}
+                {count > 0 && (
+                  <span className={cn('rounded-full px-1.5 text-[11px] font-semibold', key === 'needs' ? 'bg-amber-500 text-white' : 'bg-slate-200 text-slate-700')}>{count}</span>
+                )}
+              </button>
+            );
+          })}
+        </div>
         <label className="flex items-center gap-2 text-sm text-slate-600">
           <input type="checkbox" checked={unread} onChange={(e) => setUnread(e.target.checked)} className="size-4 rounded border-slate-300 accent-emerald-600" />
           {t('inbox.unreadOnly')}
@@ -90,7 +120,7 @@ export function ConversationList({ businessId, selectedId }) {
         {!list.isPending && !list.error && items.length === 0 && (
           <div className="flex flex-col items-center gap-2 p-8 text-center text-sm text-slate-500">
             <Inbox className="size-8 text-slate-300" aria-hidden />
-            {q ? t('inbox.noResults') : selectedAccount
+            {q ? t('inbox.noResults') : who !== 'all' ? t(`handoff.empty.${who}`) : selectedAccount
               ? t(`inbox.emptyForNumber.${status}`, { label: selectedAccount.label })
               : t(`inbox.empty.${status}`)}
           </div>
@@ -127,6 +157,8 @@ export function ConversationList({ businessId, selectedId }) {
                     <ConversationTags
                       number={accountId ? null : numberLabel(accounts, c.whatsappAccountId, t)}
                       status={status === 'all' && c.status !== 'open' ? t(`inbox.status.${c.status}`) : null}
+                      person={c.handlingMode === 'human' ? (c.assigneeName ?? t('handoff.needsPersonTag')) : null}
+                      waiting={c.handlingMode === 'human' && !c.assignedMemberId}
                     />
                   </div>
                 </NavLink>
@@ -147,11 +179,18 @@ export function ConversationList({ businessId, selectedId }) {
 }
 
 // Small grey line under the preview: which number it came in on, and the status in "All".
-function ConversationTags({ number, status }) {
+// M12: person = who handles it when the bot doesn't ("Needs a person" when nobody does yet).
+function ConversationTags({ number, status, person, waiting }) {
   const { t } = useTranslation();
-  if (!number && !status) return null;
+  if (!number && !status && !person) return null;
   return (
     <p className="mt-1 flex items-center gap-1.5 text-xs text-slate-400">
+      {person && (
+        <span className={cn('flex min-w-0 items-center gap-1 rounded px-1.5 py-0.5', waiting ? 'bg-amber-100 text-amber-800' : 'bg-sky-50 text-sky-700')}>
+          <UserRound className="size-3 shrink-0" aria-hidden />
+          <span className="truncate">{person}</span>
+        </span>
+      )}
       {number && (
         <span className="truncate rounded bg-slate-100 px-1.5 py-0.5 text-slate-600" title={t('inbox.receivedOn', { label: number })}>
           {number}

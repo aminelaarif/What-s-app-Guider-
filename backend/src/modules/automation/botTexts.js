@@ -9,6 +9,14 @@ const TEXTS = {
     ar: 'حسنًا، سأجيبك باللغة العربية من الآن فصاعدًا.',
     'ar-TN': 'باهي، من توّا نجاوبك بالتونسي.',
   },
+  // M12: sent when the bot hands a conversation to a person, unless the
+  // business wrote its own text (Human handoff page) or the rule has one.
+  handoffConfirm: {
+    en: 'Thanks! A member of our team will answer you here shortly.',
+    fr: 'Merci ! Un membre de notre équipe va vous répondre ici très bientôt.',
+    ar: 'شكرًا لك! سيرد عليك أحد أعضاء فريقنا هنا قريبًا.',
+    'ar-TN': 'يعيشك! واحد من الفريق متاعنا باش يجاوبك هنا عن قريب.',
+  },
 };
 
 export function botText(key, language) {

@@ -83,6 +83,7 @@ export function TestMatchCard({ businessId, business }) {
                   {t('replies.test.because', { keyword: r.winner.keyword })}
                   {r.winner.priority > 0 && ` · ${t('replies.priorityValue', { value: r.winner.priority })}`}
                 </p>
+                {r.winner.actionType === 'handoff' && <p className="text-sm font-medium text-amber-800">{t('replies.test.handsOver')}</p>}
                 {r.winner.reply && <Bubble text={r.winner.reply.text} language={r.winner.reply.language} />}
                 {r.winner.reply?.fellBack && (
                   <p className="text-xs text-amber-800">

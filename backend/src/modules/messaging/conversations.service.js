@@ -2,7 +2,8 @@
 import fs from 'node:fs/promises';
 import { env } from '../../config/env.js';
 import { errors, AppError } from '../../lib/errors.js';
-import { isUniqueViolation } from '../../lib/db.js';
+import { isUniqueViolation, transaction } from '../../lib/db.js';
+import * as handoffRepo from '../handoff/handoff.repository.js';
 import { decodeCursor, encodeCursor } from '../../lib/cursor.js';
 import { mediaPath } from '../../providers/mediaStore.js';
 import * as conversationsRepo from './conversations.repository.js';
@@ -44,10 +45,15 @@ export function createConversationsService({ broker }) {
   }
 
   return {
-    async list(businessId, query) {
-      const rows = await conversationsRepo.listInbox(businessId, { ...query, before: cursorFrom(query) });
+    // memberId: the member asking (for assigned=me and the "mine" count).
+    async list(businessId, query, { memberId } = {}) {
+      const rows = await conversationsRepo.listInbox(businessId, { ...query, memberId, before: cursorFrom(query) });
       const result = page(rows, query.limit);
-      return { ...result, unreadTotal: await conversationsRepo.unreadTotal(businessId) };
+      const [unreadTotal, counts] = await Promise.all([
+        conversationsRepo.unreadTotal(businessId),
+        conversationsRepo.handoffCounts(businessId, { accountId: query.accountId, memberId }),
+      ]);
+      return { ...result, unreadTotal, counts };
     },
 
     get: getOrThrow,
@@ -66,10 +72,18 @@ export function createConversationsService({ broker }) {
       return getOrThrow(businessId, conversationId);
     },
 
-    async setStatus(businessId, conversationId, status) {
-      await getOrThrow(businessId, conversationId);
+    // memberId (M12): who changed it, for the conversation's history.
+    async setStatus(businessId, conversationId, status, { memberId = null } = {}) {
+      const current = await getOrThrow(businessId, conversationId);
       try {
-        await conversationsRepo.setStatus(businessId, conversationId, status);
+        await transaction(async (trx) => {
+          await conversationsRepo.setStatus(businessId, conversationId, status, { trx });
+          if (current.status !== status) {
+            await handoffRepo.addHistory(trx, businessId, conversationId, {
+              action: 'status_changed', from: current.status, to: status, actorType: 'member', actorMemberId: memberId,
+            });
+          }
+        });
       } catch (err) {
         if (!isUniqueViolation(err)) throw err;
         throw errors.conflict('ALREADY_OPEN', 'This customer already has another open conversation. Continue there instead.');

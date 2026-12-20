@@ -16,6 +16,7 @@ import { errorMessage } from '../../lib/errors.js';
 import { formatDateTime } from '../../lib/relativeTime.js';
 import { MessageBubble } from './MessageBubble.jsx';
 import { Composer } from './Composer.jsx';
+import { HandlingBar } from './HandlingBar.jsx';
 import { Avatar } from './ConversationList.jsx';
 import { customerName, dayLabel, numberLabel } from './format.js';
 
@@ -104,13 +105,14 @@ export function Thread({ businessId, conversationId }) {
           )}
         >
           {['open', 'pending', 'resolved'].map((s) => (
-            <MenuItem key={s} active={conv.status === s} onClick={() => setStatus.mutate({ conversationId, status: s })}>
+            <MenuItem key={s} active={conv.status === s} onClick={() => conv.status !== s && setStatus.mutate({ conversationId, status: s })}>
               {t(`inbox.statusAction.${s}`)}
             </MenuItem>
           ))}
         </Menu>
       </div>
       {setStatus.error && <p className="bg-red-50 px-4 py-2 text-sm text-red-700">{errorMessage(t, setStatus.error)}</p>}
+      <HandlingBar businessId={businessId} conv={conv} />
 
       <div
         ref={scroller}
@@ -143,7 +145,7 @@ export function Thread({ businessId, conversationId }) {
         })}
       </div>
       {retry.error && <p className="bg-red-50 px-4 py-2 text-sm text-red-700">{errorMessage(t, retry.error)}</p>}
-      <Composer businessId={businessId} conversationId={conversationId} connected={connected} />
+      <Composer businessId={businessId} conversationId={conversationId} connected={connected} botAnswering={conv.handlingMode === 'bot'} />
     </div>
   );
 }

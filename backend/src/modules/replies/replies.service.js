@@ -85,6 +85,8 @@ export async function matchMessage(business, { accountId, text, language, custom
     matchType: c.matchType,
     priority: c.priority,
     accountId: c.accountId,
+    // M12: what a keyword rule does: reply_text or handoff.
+    actionType: c.kind === 'keyword' ? c.actionType : null,
     lostBecause: c.lostBecause ?? null,
   });
   let winner = null;

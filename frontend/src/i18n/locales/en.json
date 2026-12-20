@@ -69,7 +69,9 @@
     "awayMessages": "Away messages",
     "connections": "WhatsApp connections",
     "automationStatus": "Automation status",
-    "settings": "Settings"
+    "settings": "Settings",
+    "handoff": "Human handoff",
+    "team": "Team"
   },
   "placeholder": {
     "overview": "Connection status, conversations, unread messages and automation activity at a glance.",
@@ -158,7 +160,9 @@
     "ALREADY_OPEN": "This customer already has another open conversation. Continue there instead.",
     "NOT_RETRYABLE": "Only replies that failed to send can be retried.",
     "ACCOUNT_LIMIT_REACHED": "You've reached the maximum number of WhatsApp numbers for this business. Remove one to add another.",
-    "REPLIES_LIMIT_REACHED": "You've reached the maximum number of items here. Delete some to add more."
+    "REPLIES_LIMIT_REACHED": "You've reached the maximum number of items here. Delete some to add more.",
+    "CONVERSATION_RESOLVED": "This conversation is resolved. Reopen it first.",
+    "ALREADY_MEMBER": "This person is already in the team."
   },
   "connections": {
     "title": "WhatsApp connections",
@@ -363,7 +367,8 @@
       "language_menu": "Language list",
       "away": "Away",
       "faq": "FAQ",
-      "keyword": "Keyword rule"
+      "keyword": "Keyword rule",
+      "handoff": "handed to a person"
     },
     "numberFilter": "WhatsApp number",
     "emptyForNumber": {
@@ -609,7 +614,22 @@
       "how": "Rules are checked before FAQs and win over them. Use them for promotions, short commands or anything that must always get the same reply.",
       "emptyTitle": "No keyword rules yet",
       "emptyDescription": "Add a rule when a word must always get a precise reply, even if an FAQ also matches it.",
-      "deleteTitle": "Delete this rule?"
+      "deleteTitle": "Delete this rule?",
+      "action": "When it matches",
+      "actions": {
+        "reply_text": {
+          "label": "Reply with a text",
+          "hint": "The bot answers with the text below."
+        },
+        "handoff": {
+          "label": "Hand over to a person",
+          "hint": "The bot stops and the chat shows under “Needs a person” in Conversations."
+        }
+      },
+      "handoffTexts": "Message to the customer (optional)",
+      "handoffTextsHint": "Empty: the message from the Human handoff page is sent.",
+      "handoffBadge": "Hands over",
+      "usesHandoffText": "Uses the Human handoff message"
     },
     "kind": {
       "keyword": "Keyword rule",
@@ -657,7 +677,8 @@
         "newer": "same priority, added later"
       },
       "alsoNote": "A new customer also gets the welcome message, and while you are closed the away message follows.",
-      "ownersOnly": "Only owners and admins can use “Test a message”."
+      "ownersOnly": "Only owners and admins can use “Test a message”.",
+      "handsOver": "Hands the chat over to a person."
     },
     "overview": {
       "subtitle": "What the bot sends when a customer writes, and the tool to try it.",
@@ -685,5 +706,110 @@
       "activeCount_other": "{{count}} on",
       "later": "Coming next: chat menus (M11) and handing the conversation to a person (M12)."
     }
+  },
+  "handoff": {
+    "botMode": "The bot is answering",
+    "humanMode": "A person is handling this chat",
+    "takeOver": "Take over",
+    "resume": "Hand back to the bot",
+    "resumesAt": "the bot answers again {{time}} if nobody replies",
+    "assignLabel": "Assigned to",
+    "assignedToYou": "You",
+    "unassigned": "Nobody yet",
+    "assignToMe": "Me",
+    "unassign": "Nobody",
+    "history": "History",
+    "historyEmpty": "Nothing yet: the bot has handled this chat so far.",
+    "replyStopsBot": "Replying stops the bot for this chat.",
+    "needsPersonTag": "Needs a person",
+    "filterLabel": "Who answers",
+    "filter": {
+      "all": "All",
+      "needs": "Needs a person",
+      "mine": "Mine"
+    },
+    "empty": {
+      "needs": "No chat is waiting for a person. 🎉",
+      "mine": "No open chat is assigned to you."
+    },
+    "reason": {
+      "agent_replied": "a team member replied",
+      "taken_over": "taken over from the inbox",
+      "keyword": "rule “{{name}}”",
+      "auto_resume": "nobody replied in time",
+      "member_removed": "the member was removed"
+    },
+    "actor": {
+      "automation": "The bot",
+      "system": "The system",
+      "someone": "Someone"
+    },
+    "event": {
+      "handoff": "{{who}} handed the chat to a person",
+      "returned": "{{who}} gave the chat back to the bot",
+      "assigned": "{{who}} assigned it to {{member}}",
+      "unassigned": "{{who}} unassigned it",
+      "status": "{{who}} marked it {{status}}"
+    }
+  },
+  "handoffPage": {
+    "title": "Human handoff",
+    "description": "What happens when the bot hands a chat to a person on your team.",
+    "how1": "While a person handles a chat, the bot stays completely quiet in it.",
+    "how2": "A chat goes to a person when someone presses “Take over” or replies in Conversations, or when a customer writes a keyword of a “hand over” rule.",
+    "how2Link": "Add a rule for words like “employee” or “agent”",
+    "how3": "Press “Hand back to the bot” when you’re done, or let the bot take it back by itself below. A resolved chat also starts again with the bot.",
+    "sharedHint": "Numbers without their own settings use these.",
+    "numberUsesShared": "This number uses the settings for all numbers (shown below).",
+    "numberHasOwn": "This number has its own settings.",
+    "useSharedDescription": "{{label}} will use the settings for all numbers again. Its own settings will be deleted.",
+    "numbersTitle": "Your numbers",
+    "numbersDescription": "Click a number to see or change its settings.",
+    "readOnlyShared": "This number uses the shared settings. Press “Use its own settings” to change them for this number only.",
+    "messageTitle": "Message to the customer",
+    "messageDescription": "Sent when the bot hands the chat over (not when you take over yourself). A rule’s own text is used instead, when it has one.",
+    "sendMessage": "Send a message when handing over",
+    "defaultLanguage": "default language",
+    "usesDefault": "Empty: the text shown in grey is sent.",
+    "resumeTitle": "Bot answers again after",
+    "resumeDescription": "If nobody from the team replies for this long, the bot takes the chat back. Each reply restarts the clock.",
+    "resumeNever": "Never (only when someone hands it back)",
+    "resumeAfter_one": "{{count}} hour without a reply",
+    "resumeAfter_other": "{{count}} hours without a reply"
+  },
+  "team": {
+    "title": "Team",
+    "description": "The people who answer your customers, and what each one can do.",
+    "add": "Add a member",
+    "rolesTitle": "Members",
+    "rolesDescription": "Owner: everything. Admin: settings, numbers and automations. Agent: conversations only.",
+    "you": "(you)",
+    "removed": "Removed",
+    "lastLogin": "last login {{when}}",
+    "neverLoggedIn": "never logged in",
+    "openChats_one": "{{count}} open chat",
+    "openChats_other": "{{count}} open chats",
+    "roleFor": "Role of {{name}}",
+    "remove": "Remove",
+    "restore": "Bring back",
+    "removeTitle": "Remove {{name}}?",
+    "removeDescription_one": "They lose access right away. Their {{count}} open chat goes back to “Nobody yet”.",
+    "removeDescription_other": "They lose access right away. Their {{count}} open chats go back to “Nobody yet”.",
+    "addTitle": "Add a team member",
+    "addHint": "If they already have an account, they join with it. Otherwise, choose a first password and give it to them in person; they can change it in Settings.",
+    "email": "Email",
+    "name": "Name",
+    "password": "First password",
+    "ifNew": "for a new account",
+    "passwordHint": "At least 10 characters.",
+    "role": "Role",
+    "roleHint": {
+      "agent": "Answers conversations, takes over and hands back. No settings.",
+      "admin": "Everything except deleting the business and managing admins."
+    },
+    "addButton": "Add",
+    "done": "Done",
+    "addedNew": "Account created for {{email}}. Give them the password you chose; they log in at this same address.",
+    "addedExisting": "{{name}} joined the team with their account."
   }
 }

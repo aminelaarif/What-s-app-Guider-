@@ -75,3 +75,14 @@ export const matchBody = z.object({
 export const faqsQuery = z.object({
   language: z.enum(LANGUAGES).optional(),
 });
+
+// POST /conversation/handoff (M12, workflow 70): the automation hands the
+// conversation to a person. reason: why ("keyword:Talk to someone", "menu",
+// "error"...). rule_id: the keyword rule that asked for it; its own reply (if
+// it has one) is sent instead of the number's handoff text.
+export const handoffBody = z.object({
+  reason: z.string().trim().min(1).max(200),
+  language: z.enum(LANGUAGES).nullish().transform((v) => v ?? null),
+  rule_id: z.uuid().nullish().transform((v) => v ?? null),
+  send_message: z.boolean().default(true),
+}).strict();

@@ -242,6 +242,35 @@
         "source": "database",
         "workflowId": {
           "__rl": true,
+          "value": "waHumanHandof070",
+          "mode": "id"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "a0000000-0000-4000-8000-000000000070",
+      "name": "Human Handoff (70)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        1980,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
           "value": "waFaqAutomat0040",
           "mode": "id"
         },
@@ -262,7 +291,7 @@
       "type": "n8n-nodes-base.executeWorkflow",
       "typeVersion": 1.2,
       "position": [
-        1980,
+        2200,
         100
       ]
     },
@@ -291,20 +320,20 @@
       "type": "n8n-nodes-base.executeWorkflow",
       "typeVersion": 1.2,
       "position": [
-        2200,
+        2420,
         100
       ]
     },
     {
       "parameters": {
-        "jsCode": "// Which branches answered, now that 10 (language), 20 (welcome), 50 (keyword\n// rules), 40 (FAQs) and 30 (away) ran? The ack result joins them with \"_\":\n//   welcome / language_menu   20 sent the welcome / the numbered language list\n//   keyword / faq             50 sent a rule's reply / 40 sent an FAQ answer (M10)\n//   language  the message was only a language choice: confirm it (nothing else sent)\n//   test      \"#ping\" gets \"pong ✅\" (M7's end-to-end check, nothing else sent)\n//   away      30 sent the away message (closed / manual away)\n//   ignored   nothing was sent (menus M11 and the fallback come here later)\n// Examples: \"welcome_faq\", \"keyword_away\", \"faq\".\nconst d = $input.first().json;\nconst e = d.event;\nconst reply = (step, text, source) => ({ context_token: e.context_token, event_id: e.event_id, step, text, automation_source: source });\n\nconst parts = [];\nlet out = null;\nif (d.welcome_handled) parts.push(d.welcome_result === 'language_menu' ? 'language_menu' : 'welcome');\nif (d.keyword_sent) parts.push('keyword');\nif (d.faq_sent) parts.push('faq');\nif (!parts.length && d.language_requested && d.confirmation_text) { parts.push('language'); out = reply('language', d.confirmation_text, 'language'); }\nelse if (!parts.length && String(e.message.text || '').trim().toLowerCase() === '#ping') { parts.push('test'); out = reply('test', 'pong ✅', 'test'); }\nif (d.away_sent) parts.push('away');\nconst branch = parts.length ? parts.join('_') : 'ignored';\n\nreturn [{ json: { branch, language: d.language, event_id: e.event_id, context_token: e.context_token, reply: out } }];\n"
+        "jsCode": "// Which branches answered, now that 10 (language), 20 (welcome), 50 (keyword\n// rules), 70 (handoff), 40 (FAQs) and 30 (away) ran? The ack result joins them with \"_\":\n//   welcome / language_menu   20 sent the welcome / the numbered language list\n//   keyword / faq             50 sent a rule's reply / 40 sent an FAQ answer (M10)\n//   handoff   70 handed the conversation to a person (M12)\n//   language  the message was only a language choice: confirm it (nothing else sent)\n//   test      \"#ping\" gets \"pong ✅\" (M7's end-to-end check, nothing else sent)\n//   away      30 sent the away message (closed / manual away)\n//   ignored   nothing was sent (menus M11 and the fallback come here later)\n// Examples: \"welcome_faq\", \"keyword_away\", \"faq\".\nconst d = $input.first().json;\nconst e = d.event;\nconst reply = (step, text, source) => ({ context_token: e.context_token, event_id: e.event_id, step, text, automation_source: source });\n\nconst parts = [];\nlet out = null;\nif (d.welcome_handled) parts.push(d.welcome_result === 'language_menu' ? 'language_menu' : 'welcome');\nif (d.keyword_sent) parts.push('keyword');\nif (d.handoff_done) parts.push('handoff');\nif (d.faq_sent) parts.push('faq');\nif (!parts.length && d.language_requested && d.confirmation_text) { parts.push('language'); out = reply('language', d.confirmation_text, 'language'); }\nelse if (!parts.length && String(e.message.text || '').trim().toLowerCase() === '#ping') { parts.push('test'); out = reply('test', 'pong ✅', 'test'); }\nif (d.away_sent) parts.push('away');\nconst branch = parts.length ? parts.join('_') : 'ignored';\n\nreturn [{ json: { branch, language: d.language, event_id: e.event_id, context_token: e.context_token, reply: out } }];\n"
       },
       "id": "a0000000-0000-4000-8000-000000000006",
       "name": "Decide",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2420,
+        2640,
         100
       ]
     },
@@ -338,7 +367,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        2640,
+        2860,
         100
       ]
     },
@@ -351,7 +380,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2860,
+        3080,
         0
       ]
     },
@@ -380,7 +409,7 @@
       "type": "n8n-nodes-base.executeWorkflow",
       "typeVersion": 1.2,
       "position": [
-        3080,
+        3300,
         0
       ]
     },
@@ -393,7 +422,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        3300,
+        3520,
         120
       ]
     },
@@ -580,7 +609,7 @@
       "main": [
         [
           {
-            "node": "FAQ Automation (40)",
+            "node": "Human Handoff (70)",
             "type": "main",
             "index": 0
           }
@@ -592,6 +621,17 @@
         [
           {
             "node": "Business Hours / Away (30)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Human Handoff (70)": {
+      "main": [
+        [
+          {
+            "node": "FAQ Automation (40)",
             "type": "main",
             "index": 0
           }

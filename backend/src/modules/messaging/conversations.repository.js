@@ -96,9 +96,12 @@ const WITH_CUSTOMER = Prisma.sql`
          cu.first_contact_at AS customer_first_contact_at,
          cu.language AS customer_language,
          cu.welcomed_at AS customer_welcomed_at,
+         COALESCE(am.display_name, au.full_name) AS assignee_name,
          ${Prisma.raw(isoMicros('c.last_message_at'))} AS sort_key
   FROM conversations c
-  JOIN customers cu ON cu.business_id = c.business_id AND cu.id = c.customer_id`;
+  JOIN customers cu ON cu.business_id = c.business_id AND cu.id = c.customer_id
+  LEFT JOIN business_members am ON am.business_id = c.business_id AND am.id = c.assigned_member_id
+  LEFT JOIN users au ON au.id = am.user_id`;
 
 export async function findWithCustomer(businessId, conversationId, { trx } = {}) {
   const rows = await (trx ?? prisma).$queryRaw`
@@ -110,11 +113,19 @@ export async function findWithCustomer(businessId, conversationId, { trx } = {})
 const escapeLike = (text) => text.replace(/[\\%_]/g, (ch) => `\\${ch}`);
 
 // The inbox: newest activity first. `before` is a decoded cursor.
-export function listInbox(businessId, { accountId, status, unread, q, before, limit }) {
+// M12: mode = 'bot' | 'human'; assigned = 'me' | 'none' | <member id>
+// (me = memberId, the member asking).
+export function listInbox(businessId, { accountId, status, unread, q, mode, assigned, memberId, before, limit }) {
   const where = [Prisma.sql`c.business_id = CAST(${businessId} AS uuid)`, Prisma.sql`c.last_message_at IS NOT NULL`];
   if (accountId) where.push(Prisma.sql`c.whatsapp_account_id = CAST(${accountId} AS uuid)`);
   if (status && status !== 'all') where.push(Prisma.sql`c.status = ${status}`);
   if (unread) where.push(Prisma.sql`c.unread_count > 0`);
+  if (mode) where.push(Prisma.sql`c.handling_mode = ${mode}`);
+  if (assigned === 'none') where.push(Prisma.sql`c.assigned_member_id IS NULL`);
+  else if (assigned) {
+    const who = assigned === 'me' ? memberId : assigned;
+    where.push(Prisma.sql`c.assigned_member_id = CAST(${who} AS uuid)`);
+  }
   if (q) {
     const pattern = `%${escapeLike(q)}%`;
     const digits = q.replace(/\D/g, '');
@@ -146,12 +157,25 @@ export async function markRead(businessId, conversationId) {
 }
 
 // Throws a unique-violation error if reopening would make a second active conversation.
-export async function setStatus(businessId, conversationId, status) {
-  const { count } = await prisma.conversations.updateMany({
+export async function setStatus(businessId, conversationId, status, { trx } = {}) {
+  const { count } = await (trx ?? prisma).conversations.updateMany({
     where: { business_id: businessId, id: conversationId },
     data: { status, resolved_at: status === 'resolved' ? new Date() : null },
   });
   return count ? { id: conversationId } : null;
+}
+
+// M12: badges on the inbox filters. needsPerson = a person must answer and
+// nobody has it yet; mine = open conversations assigned to this member.
+export async function handoffCounts(businessId, { accountId, memberId } = {}) {
+  const forNumber = accountId ? Prisma.sql`AND whatsapp_account_id = CAST(${accountId} AS uuid)` : Prisma.empty;
+  const [row] = await prisma.$queryRaw`
+    SELECT count(*) FILTER (WHERE handling_mode = 'human' AND assigned_member_id IS NULL)::int AS needs_person,
+           count(*) FILTER (WHERE handling_mode = 'human')::int AS human,
+           count(*) FILTER (WHERE assigned_member_id = CAST(${memberId} AS uuid))::int AS mine
+    FROM conversations
+    WHERE business_id = CAST(${businessId} AS uuid) AND status <> 'resolved' AND last_message_at IS NOT NULL ${forNumber}`;
+  return { needsPerson: row.needs_person, human: row.human, mine: row.mine };
 }
 
 export async function unreadTotal(businessId) {

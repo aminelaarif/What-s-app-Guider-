@@ -39,13 +39,13 @@ Each milestone is small enough to finish and understand in a few sessions. Befor
 | **M9** | **Working hours, holidays, away messages** + `is_open_now` calculator (timezone, split shifts, overnight) + throttle. | Unit tests for calculator across DST-free `Africa/Tunis` and a DST zone; out-of-hours message sent once per 4 h |
 | **M10** | **FAQs + keyword rules** with normalizer, priority/conflict handling, `automation/match`, `test-match` tool in dashboard, workflows 40 and 50. | Test-match shows chosen rule and reason; Arabizi + Arabic keywords both match |
 | **M11** | **Chat menus** (numbered), menu state, invalid input, back to main, workflow 60. | Walk through a 2-level menu from a phone; garbage input 3× → handoff offered |
-| **M12** | **Human handoff & assignments**: handling_mode, assign, statuses, resume automation, 409 guard, workflow 70, agent role. | Agent replies → bot stops; n8n send returns 409; resume → bot answers again |
+| **M12** ✅ | **Human handoff & assignments**: handling_mode, assign, statuses, resume automation, 409 guard, workflow 70, agent role. | Agent replies → bot stops; n8n send returns 409; resume → bot answers again |
 
 ### Phase 4: Product polish & production
 
 | # | Milestone | Done when (test) |
 |---|---|---|
-| **M13** | **Overview, Automation Status, errors page**, retry dead events. | Kill n8n → error visible + retry button works |
+| **M13** | **Overview, Automation Status, errors page**, retry dead events, Customers page (block, notes), "needs a person" notifications. | Kill n8n → error visible + retry button works |
 | **M14** | **Hardening**: rate limits everywhere, helmet/CORS/CSRF review, audit log coverage, log redaction, backups + restore drill, Caddy HTTPS, production compose. | Restore DB backup to a fresh machine; security checklist in 03 ticked |
 | **M15** | **Pilot** with 1–2 real businesses (e.g. a padel club) on dedicated numbers; monitor for 2–4 weeks. | Feedback list → next module plan (booking) |
 

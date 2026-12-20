@@ -19,6 +19,9 @@ export function useConversationList(businessId, filters) {
       if (filters.accountId) params.set('accountId', filters.accountId);
       if (filters.unread) params.set('unread', 'true');
       if (filters.q) params.set('q', filters.q);
+      // M12: who answers / who has it.
+      if (filters.mode) params.set('mode', filters.mode);
+      if (filters.assigned) params.set('assigned', filters.assigned);
       if (pageParam) params.set('cursor', pageParam);
       return api(`${base(businessId)}?${params}`);
     },
@@ -85,6 +88,7 @@ export function applyStreamEvent(queryClient, businessId, name, data) {
     case 'conversation.updated':
       queryClient.setQueryData(conversationKey(data.id), data);
       queryClient.invalidateQueries({ queryKey: listKeyPrefix(businessId) });
+      queryClient.invalidateQueries({ queryKey: historyKey(data.id) });
       break;
     case 'message.created':
       addToThread(queryClient, data);
@@ -154,6 +158,35 @@ export function useSetStatus(businessId) {
       queryClient.setQueryData(conversationKey(data.conversation.id), data.conversation);
       queryClient.invalidateQueries({ queryKey: listKeyPrefix(businessId) });
     },
+  });
+}
+
+// ------------------------------------------------------------ M12 handoff
+
+export const historyKey = (conversationId) => ['conversation-history', conversationId];
+
+// Take over / hand back to the bot / assign: all answer with the updated conversation.
+function useConversationAction(businessId, path, toBody = (v) => v ?? {}) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ conversationId, ...vars }) => api(`${base(businessId)}/${conversationId}/${path}`, { method: 'POST', body: toBody(vars) }),
+    onSuccess: (data) => {
+      queryClient.setQueryData(conversationKey(data.conversation.id), data.conversation);
+      queryClient.invalidateQueries({ queryKey: listKeyPrefix(businessId) });
+      queryClient.invalidateQueries({ queryKey: historyKey(data.conversation.id) });
+    },
+  });
+}
+
+export const useTakeOver = (businessId) => useConversationAction(businessId, 'handoff');
+export const useResumeBot = (businessId) => useConversationAction(businessId, 'resume-automation', () => ({}));
+export const useAssign = (businessId) => useConversationAction(businessId, 'assign', ({ memberId }) => ({ memberId }));
+
+export function useConversationHistory(businessId, conversationId, enabled) {
+  return useQuery({
+    queryKey: historyKey(conversationId),
+    queryFn: async () => (await api(`${base(businessId)}/${conversationId}/history`)).items,
+    enabled: Boolean(conversationId) && enabled,
   });
 }
 
