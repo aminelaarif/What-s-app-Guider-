@@ -5,7 +5,7 @@ import { describe, it, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import request from 'supertest';
 import { setupTestApp, registerUser, uniqueEmail, waitFor, STRONG_PASSWORD } from '../helpers/testApp.js';
-import { connectedAccount, customer, gatewayMessage, inboundService, inboxBase } from '../helpers/whatsapp.js';
+import { connectedAccount, customer, deliveredPayload, gatewayMessage, inboundService, inboxBase } from '../helpers/whatsapp.js';
 import { env } from '../../src/config/env.js';
 import { issueContextToken } from '../../src/lib/contextToken.js';
 import { resumeDueConversations } from '../../src/modules/handoff/handoff.service.js';
@@ -264,7 +264,7 @@ describe('handoff: the automation hands over (workflow 70)', () => {
     assert.equal(listed.body.items.length, 1);
   });
 
-  it('a handoff keyword rule: matched with action handoff, its own text is sent and counted', async () => {
+  it('a handoff keyword rule: n8n gets it with action handoff; its own text is sent and counted', async () => {
     const { owner, accountId, r, token } = await setup();
     const rule = await post(owner, `/api/v1/businesses/${owner.businessId}/keyword-rules`, {
       name: 'Talk to someone', keywords: ['employee', 'موظف', 'conseiller'], actionType: 'handoff',
@@ -276,21 +276,19 @@ describe('handoff: the automation hands over (workflow 70)', () => {
     });
     assert.equal(silent.status, 201, 'a handoff rule needs no text');
 
-    const match = await internal('/automation/match', token).send({ text: 'nheb nahki m3a employee', language: 'ar-TN' });
-    assert.equal(match.body.matched, true);
-    assert.equal(match.body.action_type, 'handoff');
-    assert.equal(match.body.id, rule.body.id);
+    const { settings } = await deliveredPayload(r.event);
+    const inSettings = settings.keyword_rules.find((x) => x.id === rule.body.id);
+    assert.equal(inSettings.action, 'handoff');
+    assert.deepEqual(inSettings.replies, { 'ar-TN': 'باهي Sami، واحد من الفريق باش يجاوبك.' });
+    assert.equal(settings.keyword_rules.find((x) => x.id === silent.body.id).own_number, true);
 
     const res = await handoff(token, 'evt-j:handoff', { reason: 'keyword:Talk to someone', rule_id: rule.body.id, language: 'ar-TN' });
     const msg = await t.prisma.messages.findFirst({ where: { id: res.body.message_id } });
     assert.equal(msg.body, 'باهي Sami، واحد من الفريق باش يجاوبك.');
     assert.equal((await t.prisma.keyword_rules.findFirst({ where: { id: rule.body.id } })).hit_count, 1);
 
-    // The rule without text: matched (no reply), and the number's handoff text is used.
+    // The rule without text: the number's handoff text is used.
     await post(owner, `${conv(owner, r)}/resume-automation`);
-    const m2 = await internal('/automation/match', token).send({ text: 'agent', language: 'en' });
-    assert.equal(m2.body.matched, true);
-    assert.equal(m2.body.reply, null);
     const res2 = await handoff(token, 'evt-k:handoff', { reason: 'keyword:Agent please', rule_id: silent.body.id, language: 'en' });
     const msg2 = await t.prisma.messages.findFirst({ where: { id: res2.body.message_id } });
     assert.match(msg2.body, /A member of our team/);

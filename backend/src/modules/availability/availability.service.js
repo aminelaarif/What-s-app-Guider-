@@ -1,5 +1,5 @@
 // Opening hours and away messages (M9): turning database rows into what the
-// dashboard and n8n need, and deciding whether an away message goes out.
+// dashboard and n8n need. n8n decides whether an away message goes out.
 import { fillTemplate } from '../../lib/template.js';
 import { computeAvailability, formatMoment, zonedParts, zonedToUtc } from './hours.calc.js';
 import * as repo from './availability.repository.js';
@@ -58,12 +58,6 @@ export async function availabilityFor(business, accountId, { trx, now = Date.now
   return { settings, usesShared, hasOwn: Boolean(accountId) && !usesShared, status: statusFor(business, settings, now) };
 }
 
-// Same order as welcome texts: the customer's language, the business default, any text that is on.
-export function pickAwayMessage(messages, { kind, language, defaultLanguage }) {
-  const enabled = messages.filter((m) => m.kind === kind && m.isEnabled && m.body.trim());
-  return enabled.find((m) => m.language === language) ?? enabled.find((m) => m.language === defaultLanguage) ?? enabled[0] ?? null;
-}
-
 // {{opens_at}} = when the business opens next, {{away_until}} = when manual away ends,
 // both in the text's language and the business's timezone ("demain à 09:00").
 export function fillAwayText(body, { language, business, customerName, status, now = Date.now() }) {
@@ -80,16 +74,6 @@ export function fillAwayText(body, { language, business, customerName, status, n
 export function awayRecentlySent(conversation, minutes, now = Date.now()) {
   const last = conversation?.last_away_sent_at;
   return Boolean(last) && new Date(last).getTime() > now - minutes * 60_000;
-}
-
-// Should this message get an away message? (→ flags.away_allowed). Returns the reason when not.
-export function awayDecision({ availability, conversation, language, defaultLanguage, now = Date.now() }) {
-  const kind = availability.status.awayKind;
-  if (!kind) return { allowed: false, kind: null, reason: 'open' };
-  const message = pickAwayMessage(availability.settings.awayMessages, { kind, language, defaultLanguage });
-  if (!message) return { allowed: false, kind, reason: 'no_text' };
-  if (awayRecentlySent(conversation, availability.settings.awayIntervalMinutes, now)) return { allowed: false, kind, reason: 'recently_sent' };
-  return { allowed: true, kind, reason: null, message };
 }
 
 // Example values for the dashboard preview: the real next opening when known,

@@ -73,6 +73,8 @@ export function toConversationDto(row) {
     handoffAt: row.handoff_at ?? null,
     handoffReason: row.handoff_reason ?? null,
     botResumeAt: row.handling_mode === 'human' ? row.bot_resume_at ?? null : null,
+    // What n8n understood from the latest customer message (null = not analysed yet).
+    ai: row.ai_intent ? { intent: row.ai_intent, urgent: Boolean(row.ai_urgent) } : null,
     customer: {
       id: row.customer_id,
       name: row.customer_display_name || row.customer_profile_name || null,

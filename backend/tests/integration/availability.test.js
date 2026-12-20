@@ -5,7 +5,7 @@ import { describe, it, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import request from 'supertest';
 import { registerUser, setupTestApp } from '../helpers/testApp.js';
-import { connectedAccount, customer, gatewayMessage, inboundService } from '../helpers/whatsapp.js';
+import { connectedAccount, customer, deliveredPayload, gatewayMessage, inboundService } from '../helpers/whatsapp.js';
 import { env } from '../../src/config/env.js';
 import { issueContextToken } from '../../src/lib/contextToken.js';
 
@@ -162,19 +162,20 @@ describe('availability: per WhatsApp number', () => {
     await owner.agent.post(scoped(owner, '/own', numberB)).set('X-CSRF-Token', owner.csrf).send({});
     await put(owner, '/hours', NO_HOURS, numberB);
 
-    const toA = (await write(numberA)).event.payload;
+    const toA = (await deliveredPayload((await write(numberA)).event)).settings;
     assert.equal(toA.hours.state, 'closed');
     assert.equal(toA.hours.uses_shared_settings, true);
-    assert.equal(toA.flags.is_open_now, false);
-    assert.equal(toA.flags.away_kind, 'out_of_hours');
-    assert.equal(toA.flags.away_allowed, true);
+    assert.equal(toA.hours.is_open, false);
+    assert.equal(toA.away.kind, 'out_of_hours');
+    assert.equal(toA.away.recently_sent, false);
+    assert.deepEqual(toA.away.texts, { fr: 'Bonjour Sami, Padel Club est fermé.' });
 
-    const toB = (await write(numberB)).event.payload;
+    const toB = (await deliveredPayload((await write(numberB)).event)).settings;
     assert.equal(toB.hours.state, 'always_open');
     assert.equal(toB.hours.uses_shared_settings, false);
-    assert.equal(toB.flags.is_open_now, true);
-    assert.equal(toB.flags.away_allowed, false);
-    assert.equal(toB.flags.away_skip_reason, 'open');
+    assert.equal(toB.hours.is_open, true);
+    assert.equal(toB.away.kind, null);
+    assert.deepEqual(toB.away.texts, {});
   });
 });
 
@@ -185,10 +186,8 @@ describe('availability: sending the away message (n8n)', () => {
     await put(owner, '/away', AWAY_TEXTS);
 
     const first = await write(numberA, 'Bonjour, vous êtes ouverts ?');
-    const token = tokenFor(first);
-    const away = await internal('get', '/away?language=fr', token);
-    assert.equal(away.status, 200);
-    assert.deepEqual(away.body, { send: true, kind: 'out_of_hours', language: 'fr', text: 'Bonjour Sami, Padel Club est fermé.' });
+    const away = (await deliveredPayload(first.event)).settings.away;
+    assert.deepEqual(away, { kind: 'out_of_hours', interval_minutes: 240, recently_sent: false, texts: { fr: 'Bonjour Sami, Padel Club est fermé.' } });
 
     const send = (r, key) => internal('post', '/messages/send', tokenFor(r)).set('Idempotency-Key', key)
       .send({ type: 'text', text: 'Fermé', automation_source: 'away' });
@@ -202,9 +201,7 @@ describe('availability: sending the away message (n8n)', () => {
 
     // The next message: no second away message within 4 hours.
     const second = await write(numberA, 'Allô ?');
-    assert.equal(second.event.payload.flags.away_allowed, false);
-    assert.equal(second.event.payload.flags.away_skip_reason, 'recently_sent');
-    assert.deepEqual((await internal('get', '/away', tokenFor(second))).body, { send: false, kind: 'out_of_hours', reason: 'recently_sent' });
+    assert.equal((await deliveredPayload(second.event)).settings.away.recently_sent, true);
     const again = await send(second, `${second.event.id}:away`);
     assert.equal(again.status, 409);
     assert.equal(again.body.error.code, 'AWAY_ALREADY_SENT');
@@ -212,7 +209,7 @@ describe('availability: sending the away message (n8n)', () => {
     // 5 hours later it can go out again.
     await t.prisma.conversations.update({ where: { id: first.conversation.id }, data: { last_away_sent_at: new Date(Date.now() - 5 * 3600_000) } });
     const later = await write(numberA, 'Re-bonjour');
-    assert.equal(later.event.payload.flags.away_allowed, true);
+    assert.equal((await deliveredPayload(later.event)).settings.away.recently_sent, false);
     assert.equal((await send(later, `${later.event.id}:away`)).status, 202);
     assert.equal(await t.prisma.messages.count({ where: { automation_source: 'away' } }), 2);
   });
@@ -225,16 +222,15 @@ describe('availability: sending the away message (n8n)', () => {
     assert.equal(saved.body.status.awayKind, 'manual_away');
 
     const r = await write(numberA);
-    assert.equal(r.event.payload.hours.state, 'away');
-    assert.equal(r.event.payload.flags.away_kind, 'manual_away');
-    const away = await internal('get', '/away', tokenFor(r));
-    assert.equal(away.body.kind, 'manual_away');
-    assert.match(away.body.text, /^Nous sommes absents jusqu’à aujourd’hui à \d\d:\d\d\.$|^Nous sommes absents jusqu’à demain à \d\d:\d\d\.$/);
+    const settings = (await deliveredPayload(r.event)).settings;
+    assert.equal(settings.hours.state, 'away');
+    assert.equal(settings.away.kind, 'manual_away');
+    assert.match(settings.away.texts.fr, /^Nous sommes absents jusqu’à aujourd’hui à \d\d:\d\d\.$|^Nous sommes absents jusqu’à demain à \d\d:\d\d\.$/);
 
     await put(owner, '/away', { ...AWAY_TEXTS, manualAway: { on: true, until }, messages: [AWAY_TEXTS.messages[0]] });
     const noText = await write(numberA, 'Hello?', customer(2, 'Lina'));
-    assert.equal(noText.event.payload.flags.away_allowed, false);
-    assert.equal(noText.event.payload.flags.away_skip_reason, 'no_text');
-    assert.deepEqual((await internal('get', '/away', tokenFor(noText))).body, { send: false, kind: 'manual_away', reason: 'no_text' });
+    const noTextAway = (await deliveredPayload(noText.event)).settings.away;
+    assert.equal(noTextAway.kind, 'manual_away');
+    assert.deepEqual(noTextAway.texts, {}, 'n8n has nothing to send');
   });
 });

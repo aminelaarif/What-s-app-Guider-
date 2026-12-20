@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { LANGUAGES } from '../../lib/languages.js';
 import { normalize } from '../../lib/textNormalize.js';
-import { MATCH_TYPES } from './matcher.js';
+import { MATCH_TYPES } from './keywords.js';
 
 const MAX_KEYWORDS = 30;
 const uniqueLanguages = (items) => new Set(items.map((i) => i.language)).size === items.length;
@@ -63,10 +63,3 @@ export const idParams = z.looseObject({
 export const listQuery = z.object({
   accountId: z.uuid({ error: 'Invalid account id' }).optional(),
 });
-
-// POST /automation/test-match
-export const testMatchBody = z.object({
-  text: z.string().trim().min(1, 'Write a message to test.').max(1000),
-  accountId: z.uuid({ error: 'Invalid account id' }).nullish().transform((v) => v ?? null),
-  language: z.enum(LANGUAGES).nullish().transform((v) => v ?? null),
-}).strict();

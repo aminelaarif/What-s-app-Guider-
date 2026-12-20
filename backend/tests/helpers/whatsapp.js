@@ -45,3 +45,10 @@ export function customer(n, name) {
 export function inboundService(t) {
   return createInboundService({ broker: t.broker, logger: createLogger('test'), deliveryQueue: t.deliveryQueue });
 }
+
+// What n8n receives for an event: the stored payload + the number's settings
+// and the last messages, which the delivery worker adds when it sends.
+export async function deliveredPayload(event) {
+  const { decisionPartsForEvent } = await import('../../src/modules/automation/decisionSettings.js');
+  return { ...event.payload, ...(await decisionPartsForEvent(event)) };
+}
