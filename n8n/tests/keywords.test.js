@@ -1,7 +1,8 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { normalize } from '../src/normalize.js';
-import { findKeywordMatch, keywordMatches } from '../src/keywords.js';
+import { load } from './load.js';
+
+const { normalize, findKeywordMatch, keywordMatches } = load('15-decide.json', 'Prepare');
 
 const m = (text, keyword, type) => keywordMatches(normalize(text), normalize(keyword), type);
 

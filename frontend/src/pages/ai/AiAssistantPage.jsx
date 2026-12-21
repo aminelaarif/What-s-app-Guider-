@@ -1,10 +1,10 @@
 // AI assistant: how n8n reads customer messages with Google Gemini.
 //
-// For every text message, n8n asks Gemini what the customer wants (intent),
-// which language they write in, which of your keyword rules or FAQs answers
-// it, and a few details (date, time, number of people...). The bot only ever
-// sends your own texts: Gemini picks one, it never writes an answer. When
-// Gemini is off, slow or out of free quota, n8n falls back to plain keywords.
+// For every text message, n8n's Gemini node reads what the customer wants
+// (intent), which language they write in, and writes the reply itself from
+// the number's FAQs, keyword rules, business description and opening hours
+// (all sent in the webhook). A keyword rule's own text is sent word for word.
+// When Gemini is off, slow or out of free quota, n8n falls back to keywords.
 //
 // Settings are per WhatsApp number, like the other automation pages: the
 // shared settings ("All numbers") apply to every number without its own.

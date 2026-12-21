@@ -13,8 +13,9 @@ export const sendBody = z.object({
   text: z.string().trim().min(1).max(4096),
   automation_source: automationSource,
   reply_to_message_id: z.string().max(200).nullish(), // accepted for the contract, quoting comes later
-  // M10: the FAQ or keyword rule that produced this reply (automation_source
-  // "faq" / "keyword"), so its "times sent" counter goes up once it's stored.
+  // The FAQ or keyword rule behind this reply (automation_source "faq" /
+  // "keyword", or "ai" = Gemini's own reply based on an FAQ), so its "times
+  // sent" counter goes up once it's stored.
   automation_ref: z.uuid().nullish(),
 }).strict();
 

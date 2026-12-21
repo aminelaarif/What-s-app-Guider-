@@ -25,7 +25,7 @@ import { publishConversation } from '../messaging/realtime.js';
 import { fillTemplate } from '../../lib/template.js';
 
 // automation_source of a reply → which counter its automation_ref belongs to (M10).
-const REF_KINDS = { faq: 'faq', keyword: 'keyword' };
+const REF_KINDS = { faq: 'faq', keyword: 'keyword', ai: 'faq' }; // ai = Gemini's reply based on an FAQ
 
 // The token's conversation (the token decides, never the body).
 async function tokenConversation(ctx) {

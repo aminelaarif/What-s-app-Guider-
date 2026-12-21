@@ -369,7 +369,8 @@
       "away": "Absence",
       "faq": "FAQ",
       "keyword": "Règle par mots-clés",
-      "handoff": "relais humain"
+      "handoff": "relais humain",
+      "ai": "IA (Gemini)"
     },
     "numberFilter": "Numéro WhatsApp",
     "emptyForNumber": {
@@ -596,7 +597,7 @@
       "questionPlaceholder": "Quels sont vos prix ?",
       "answer": "Réponse",
       "answerPlaceholder": "Un terrain coûte 40 DT l’heure, 60 DT avec l’éclairage.",
-      "how": "L’IA lit chaque message et envoie la réponse de la FAQ qui convient, dans la langue du client. Les mots-clés l’aident, et servent seuls quand l’IA est coupée.",
+      "how": "Gemini lit chaque message et écrit la réponse à partir de la FAQ qui convient, dans la langue du client. Les mots-clés l’aident, et servent seuls (avec la réponse mot pour mot) quand l’IA est coupée.",
       "emptyTitle": "Pas encore de FAQ",
       "emptyDescription": "Commencez par les questions auxquelles vous répondez chaque jour : prix, adresse, horaires, comment réserver.",
       "deleteTitle": "Supprimer cette FAQ ?"
@@ -680,7 +681,8 @@
         "keyword": "Réponse d’une règle",
         "language": "Confirmation de langue",
         "away": "Message d’absence",
-        "test": "Réponse de test"
+        "test": "Réponse de test",
+        "ai": "Réponse de Gemini"
       }
     },
     "overview": {
@@ -705,8 +707,8 @@
           "description": "Quand vous êtes fermé ou absent, après la réponse. Sur la page Messages d’absence, vous choisissez si les règles et FAQ répondent encore à ce moment-là."
         },
         "ai": {
-          "title": "L’IA lit le message",
-          "description": "Elle trouve ce que veut le client, sa langue et la règle ou la FAQ qui répond. Les mots-clés servent si l’IA est coupée."
+          "title": "Gemini lit le message et répond",
+          "description": "Il trouve ce que veut le client et sa langue, et écrit la réponse à partir de vos FAQ, règles et horaires. Les mots-clés servent si l’IA est coupée."
         }
       },
       "activeCount_one": "{{count}} activée",
@@ -850,7 +852,7 @@
       "detected": "{{language}} (d’après le message)",
       "default": "{{language}} (langue par défaut)"
     },
-    "matchLabel": "Réponse",
+    "matchLabel": "D’après",
     "noMatch": "Aucune règle ni FAQ",
     "confidenceValue": "sûre à {{value}} %",
     "wantsHumanLabel": "Personne",
@@ -877,7 +879,8 @@
       "away": "envoyé le message d’absence",
       "handoff": "passé la main à une personne",
       "language_menu": "envoyé la liste des langues",
-      "test": "répondu au test"
+      "test": "répondu au test",
+      "ai": "envoyé la réponse de Gemini"
     },
     "when": "Quand",
     "health": {
@@ -895,10 +898,10 @@
     "title": "Assistant IA",
     "description": "Comment le bot lit les messages des clients avec l’IA (Google Gemini), pour chaque numéro.",
     "managersOnly": "Seuls les propriétaires et les admins voient les réglages IA.",
-    "how1": "Pour chaque message texte, l’IA comprend ce que veut le client, la langue qu’il utilise et laquelle de vos règles ou FAQ y répond.",
-    "how2": "Le bot n’envoie que vos propres textes. L’IA en choisit un ; elle n’écrit jamais de réponse elle-même. Si elle n’est pas assez sûre, rien n’est envoyé (ou une personne prend le relais, si vous le choisissez plus bas).",
+    "how1": "Pour chaque message texte, Gemini (dans n8n) comprend ce que veut le client et sa langue, puis écrit lui-même la réponse à partir de vos FAQ, règles par mots-clés, description et horaires.",
+    "how2": "Il n’utilise que ce que vous avez écrit : si vos informations ne répondent pas à la question, rien n’est envoyé (ou une personne prend le relais, si vous le choisissez plus bas). Le texte d’une règle par mots-clés est toujours envoyé mot pour mot, et les règles « passer à une personne » passent la discussion à votre équipe.",
     "how3": "Quand l’IA est coupée, trop lente ou au-delà de sa limite gratuite, le bot utilise vos mots-clés, comme avant.",
-    "privacy": "Le forfait gratuit de Gemini sert seulement aux tests : Google peut utiliser ce qui est envoyé pour améliorer ses produits. Les noms et numéros des clients ne sont jamais envoyés, mais le texte du message l’est. Passez à un forfait Gemini payant avant que de vrais clients utilisent le bot.",
+    "privacy": "Le forfait gratuit de Gemini sert seulement aux tests : Google peut utiliser ce qui est envoyé pour améliorer ses produits. Les noms et numéros des clients ne sont jamais envoyés, mais les messages et vos FAQ le sont. Passez à un forfait Gemini payant avant que de vrais clients utilisent le bot.",
     "numberUsesShared": "Ce numéro utilise les réglages IA de tous les numéros (affichés plus bas).",
     "numberHasOwn": "Ce numéro a ses propres réglages IA.",
     "sharedHint": "Les numéros sans réglages propres utilisent ceux-ci.",
@@ -911,17 +914,17 @@
     "settingsTitle": "Réglages IA",
     "settingsDescription": "Ce que l’IA sait de vous et à quel point elle est prudente.",
     "enabled": "Lire les messages avec l’IA",
-    "enabledHint": "Gemini lit chaque message. Les mots-clés servent seulement en cas d’échec.",
+    "enabledHint": "Gemini lit chaque message et écrit la réponse. Les mots-clés servent seulement en cas d’échec.",
     "disabledHint": "Désactivée : seuls vos mots-clés choisissent la réponse.",
     "businessDescription": "À propos de votre entreprise",
     "businessDescriptionPlaceholder": "Terrains de foot à 5 à La Marsa, ouverts de 9 h à minuit. Réservation à l’heure.",
-    "businessDescriptionHint": "Quelques lignes qui aident l’IA à comprendre vos clients. Jamais envoyées aux clients.",
+    "businessDescriptionHint": "Gemini s’en sert pour répondre aux clients : n’écrivez que des informations vraies (adresse, prix, ce que vous proposez).",
     "instructions": "Consignes supplémentaires",
     "instructionsPlaceholder": "Les clients écrivent souvent en tunisien avec des lettres latines. « terrain » veut dire un terrain de foot.",
-    "instructionsHint": "Comment écrivent vos clients, ou à quoi faire attention. L’IA choisit toujours uniquement vos propres textes.",
+    "instructionsHint": "Comment écrivent vos clients, le ton à employer, ou à quoi faire attention. Gemini n’invente jamais d’informations.",
     "minConfidence": "À quel point l’IA doit être sûre",
     "confidenceOption": "{{value}} % ou plus",
-    "minConfidenceHint": "En dessous, le bot n’envoie pas la règle ou la FAQ choisie. Plus haut = moins de mauvaises réponses, mais plus de messages sans réponse.",
+    "minConfidenceHint": "En dessous, le bot n’envoie pas la réponse de Gemini. Plus haut = moins de mauvaises réponses, mais plus de messages sans réponse.",
     "handoffWhenUnsure": "Passer à une personne quand l’IA n’est pas sûre",
     "handoffWhenUnsureHint": "Quand un client demande quelque chose et qu’aucune règle ni FAQ ne convient assez, la discussion va à votre équipe au lieu de rester sans réponse.",
     "extractFields": "Détails à relever",

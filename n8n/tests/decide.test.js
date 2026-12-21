@@ -1,6 +1,10 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildPrompt, fallbackAnalysis, fixedChecks, parseGeminiAnswer, planActions, responseSchema, welcomeStep } from '../src/decide.js';
+import { load } from './load.js';
+
+const { buildPrompt, fallbackAnalysis, fixedChecks, planActions, welcomeStep } = load('15-decide.json', 'Prepare');
+// The node after Gemini has its own copy of the decision code: test that one.
+const { parseGeminiAnswer, geminiError, pausedUntil, nextDailyReset, planActions: planAfterGemini } = load('15-decide.json', 'Decide');
 
 const FAQ = 'f0000000-0000-4000-8000-000000000001';
 const RULE = 'r0000000-0000-4000-8000-000000000002';
@@ -101,65 +105,72 @@ describe('welcomeStep', () => {
 });
 
 describe('planActions: what gets sent, in order', () => {
-  it('a sure FAQ answer in the customer language; unsure → nothing', () => {
+  it('Gemini\'s own reply when it is sure; unsure → nothing', () => {
     const e = event();
-    assert.deepEqual(planActions(e, ai({ language: 'en', match: { kind: 'faq', id: FAQ, confidence: 0.9 } })), [{ type: 'send', step: 'faq', source: 'faq', text: '40 TND', ref: FAQ }]);
-    assert.deepEqual(planActions(e, ai({ match: { kind: 'faq', id: FAQ, confidence: 0.4 } })), []);
-    // ar-TN has no text: the default language is used.
-    assert.equal(planActions(e, ai({ language: 'ar-TN', match: { kind: 'faq', id: FAQ, confidence: 0.9 } }))[0].text, '40 DT');
+    assert.deepEqual(planActions(e, ai({ language: 'en', confidence: 0.9, reply: 'A court is 40 TND per hour.', match: { kind: 'faq', id: FAQ, confidence: 0.9 } })),
+      [{ type: 'send', step: 'ai', source: 'ai', text: 'A court is 40 TND per hour.', ref: FAQ }]);
+    assert.deepEqual(planActions(e, ai({ confidence: 0.4, reply: 'Peut-être 40 DT ?' })), []);
+    assert.deepEqual(planActions(e, ai({ confidence: 0.9, reply: '' })), [], 'no reply written → nothing');
   });
-  it('rules: reply or hand over; a customer asking for a person is handed over', () => {
+  it('the keyword fallback sends the FAQ\'s own answer in the customer language', () => {
     const e = event();
-    assert.deepEqual(planActions(e, ai({ match: { kind: 'keyword', id: RULE, confidence: 1 } })), [{ type: 'send', step: 'keyword', source: 'keyword', text: 'Promo -20%', ref: RULE }]);
+    const fb = (over) => ({ ...ai(over), source: 'fallback' });
+    assert.deepEqual(planActions(e, fb({ language: 'en', match: { kind: 'faq', id: FAQ, confidence: 1 } })), [{ type: 'send', step: 'faq', source: 'faq', text: '40 TND', ref: FAQ }]);
+    assert.equal(planActions(e, fb({ language: 'ar-TN', match: { kind: 'faq', id: FAQ, confidence: 1 } }))[0].text, '40 DT', 'no ar-TN text: default language');
+  });
+  it('rules: their own text, word for word, or hand over; a customer asking for a person is handed over', () => {
+    const e = event();
+    assert.deepEqual(planActions(e, ai({ confidence: 1, reply: 'something else', match: { kind: 'keyword', id: RULE, confidence: 1 } })), [{ type: 'send', step: 'keyword', source: 'keyword', text: 'Promo -20%', ref: RULE }]);
     assert.deepEqual(planActions(e, ai({ match: { kind: 'keyword', id: HANDOFF_RULE, confidence: 1 } })), [{ type: 'handoff', reason: 'keyword:Talk to someone', rule_id: HANDOFF_RULE, language: 'fr' }]);
-    assert.deepEqual(planActions(e, ai({ wants_human: true })), [{ type: 'handoff', reason: 'ai:customer_asked', rule_id: null, language: 'fr' }]);
+    assert.deepEqual(planActions(e, ai({ wants_human: true, reply: 'Bien sûr' })), [{ type: 'handoff', reason: 'ai:customer_asked', rule_id: null, language: 'fr' }]);
   });
   it('the setting "hand over when unsure" only acts on real questions answered by Gemini', () => {
     const e = event({ ai: { handoff_when_unsure: true } });
-    assert.equal(planActions(e, ai({ intent: 'booking_request' }))[0].reason, 'ai:unsure');
+    assert.equal(planActions(e, ai({ intent: 'booking_request', confidence: 0.2 }))[0].reason, 'ai:unsure');
     assert.deepEqual(planActions(e, ai({ intent: 'thanks_bye' })), []);
     assert.deepEqual(planActions(e, { ...ai({ intent: 'question' }), source: 'fallback' }), [], 'not on the fallback');
   });
   it('welcome first, then the answer, then the away message (not after a handoff)', () => {
     const e = event({ hours: { away_kind: 'out_of_hours' }, away: { kind: 'out_of_hours', texts: { fr: 'Fermé' } } });
-    const actions = planActions(e, ai({ match: { kind: 'faq', id: FAQ, confidence: 0.9 } }), { step: 'welcome' });
-    assert.deepEqual(actions.map((a) => a.step), ['welcome', 'faq', 'away']);
+    const actions = planActions(e, ai({ confidence: 0.9, reply: '40 DT de l’heure.' }), { step: 'welcome' });
+    assert.deepEqual(actions.map((a) => a.step), ['welcome', 'ai', 'away']);
     assert.deepEqual(planActions(e, ai({ wants_human: true })).map((a) => a.type), ['handoff']);
+  });
+  it('both copies of the decision code are the same', () => {
+    assert.equal(planActions.toString(), planAfterGemini.toString());
   });
 });
 
-describe('Gemini: prompt, schema and checking the answer', () => {
-  it('the schema only allows this number\'s languages and ids', () => {
-    const schema = responseSchema(event());
-    assert.deepEqual(schema.properties.language.enum, ['fr', 'en', 'ar-TN']);
-    assert.deepEqual(schema.properties.match_id.enum, [RULE, HANDOFF_RULE, FAQ]);
-    assert.deepEqual(Object.keys(schema.properties.entities.properties), ['date', 'time', 'party_size']);
-  });
-  it('the prompt has the knowledge and the message, but no customer name or phone number', () => {
+describe('Gemini node: prompt and checking its answer', () => {
+  it('the prompt has the knowledge, the hours and the message, but no customer name or phone number', () => {
     const body = buildPrompt(event({ recent_messages: [{ from: 'customer', text: 'Bonjour', at: 'x' }] }), { now: new Date('2026-12-20T10:00:00Z') });
     const all = JSON.stringify(body);
     assert.match(all, /Padel club/);
-    assert.match(all, /Prix \?/);
+    assert.match(all, /40 DT/);
     assert.match(all, /quel est le prix/);
     assert.match(all, /2026-12-20/);
+    assert.match(all, /open_now/);
     assert.doesNotMatch(all, /Sami|21655123456/);
-    assert.equal(body.generationConfig.responseMimeType, 'application/json');
+    assert.equal(typeof body.system, 'string');
+    assert.equal(JSON.parse(body.prompt).newest_message, 'Bonjour, quel est le prix ?');
   });
-  it('accepts a good answer, keeps only known ids and wanted details', () => {
-    const a = parseGeminiAnswer(event(), JSON.stringify({
-      language: 'en', intent: 'booking_request', match_kind: 'faq', match_id: FAQ, confidence: 1.4, wants_human: false,
+  it('accepts a good answer (also wrapped in "output"), keeps only known ids and wanted details', () => {
+    const a = parseGeminiAnswer(event(), { output: {
+      language: 'en', intent: 'booking_request', reply: ' A court is 40 TND. ', match_kind: 'faq', match_id: FAQ, confidence: 1.4, wants_human: false,
       sentiment: 'neutral', urgent: false, summary: ' Wants a court ', entities: { date: '2026-12-24', party_size: '4', customer_name: 'Sami' },
-    }));
+    } });
     assert.equal(a.source, 'ai');
     assert.equal(a.language, 'en');
     assert.equal(a.language_source, 'detected');
+    assert.equal(a.reply, 'A court is 40 TND.');
     assert.deepEqual(a.match, { kind: 'faq', id: FAQ, confidence: 1 });
     assert.deepEqual(a.entities, { date: '2026-12-24', party_size: 4 }, 'customer_name is not asked for');
     assert.equal(a.summary, 'Wants a court');
   });
-  it('a saved language wins over a guess; a request wins over both', () => {
+  it('the language of the message wins over the saved one; a request wins over both', () => {
     const e = event({ customer: { language: 'fr' } });
-    assert.equal(parseGeminiAnswer(e, { language: 'en', intent: 'question', match_kind: 'none', confidence: 0 }).language, 'fr');
+    assert.equal(parseGeminiAnswer(e, { language: 'en', intent: 'question', match_kind: 'none', confidence: 0 }).language, 'en');
+    assert.equal(parseGeminiAnswer(e, { language: '', intent: 'question', match_kind: 'none', confidence: 0 }).language, 'fr');
     const req = parseGeminiAnswer(e, { language: 'fr', language_request: 'en', intent: 'other', match_kind: 'none', confidence: 0 });
     assert.deepEqual([req.language, req.language_source, req.intent], ['en', 'request', 'language_change']);
   });
@@ -167,6 +178,18 @@ describe('Gemini: prompt, schema and checking the answer', () => {
     assert.throws(() => parseGeminiAnswer(event(), '{oops'), /INVALID_JSON/);
     assert.throws(() => parseGeminiAnswer(event(), { intent: 'spam' }), /INVALID_INTENT/);
     assert.throws(() => parseGeminiAnswer(event(), { intent: 'question', match_kind: 'faq', match_id: 'someone-else' }), /UNKNOWN_MATCH_ID/);
+  });
+  it('turns the node\'s errors into short codes and pauses Gemini on a 429', () => {
+    const now = Date.UTC(2026, 11, 20, 10, 0, 0);
+    assert.deepEqual(geminiError('[GoogleGenerativeAI Error]: [429 Too Many Requests] Resource has been exhausted', now), { error: 'HTTP_429 rate limited', pauseUntil: now + 60_000 });
+    const daily = geminiError('429 Quota exceeded: GenerateRequestsPerDayPerProjectPerModel-FreeTier', now);
+    assert.equal(daily.pauseUntil, Date.UTC(2026, 11, 20, 8, 0, 0) + 24 * 3600_000);
+    assert.equal(nextDailyReset(Date.UTC(2026, 11, 20, 7, 0, 0)), Date.UTC(2026, 11, 20, 8, 0, 0));
+    assert.match(geminiError('[500 Internal Server Error] Internal error').error, /^HTTP_500/);
+    assert.equal(geminiError('Request timed out').error, 'TIMEOUT');
+    assert.match(geminiError("Model output doesn't fit required format").error, /^INVALID_ANSWER/);
+    assert.equal(pausedUntil({ gemini_paused_until: now + 5 }, now), now + 5);
+    assert.equal(pausedUntil({ gemini_paused_until: now - 5 }, now), null);
   });
 });
 

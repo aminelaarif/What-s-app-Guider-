@@ -1,6 +1,8 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { detectLanguage, languageRequest, parseLanguageChoice } from '../src/language.js';
+import { load } from './load.js';
+
+const { detectLanguage, languageRequest, parseLanguageChoice } = load('15-decide.json', 'Prepare');
 
 const ALL = ['ar', 'ar-TN', 'fr', 'en'];
 
