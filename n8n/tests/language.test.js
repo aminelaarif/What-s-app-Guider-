@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { detectLanguage, languageRequest, parseLanguageChoice } from '../../src/lib/languageDetect.js';
+import { detectLanguage, languageRequest, parseLanguageChoice } from '../src/language.js';
 
 const ALL = ['ar', 'ar-TN', 'fr', 'en'];
 

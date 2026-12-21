@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { LANGUAGES } from '../../lib/languages.js';
+import { EXTRACT_FIELDS, INTENTS, LANGUAGE_SOURCES, SENTIMENTS, SOURCES } from '../ai/ai.service.js';
 
 // n8n builds keys as "<event_id>:<step>", e.g. "4f6c…:welcome".
 export const internalIdempotencyKey = z.string().regex(/^[A-Za-z0-9_.:-]{8,200}$/);
@@ -46,37 +47,7 @@ export const workflowErrorBody = z.object({
   execution_url: z.string().max(500).nullish(),
 }).strict();
 
-// GET /welcome?language=fr (M8)
-export const welcomeQuery = z.object({
-  language: z.enum(LANGUAGES).optional(),
-});
-
-// POST /customer/language (M8, workflow 10)
-// only_if_empty: save a *detected* language only if none is saved yet, so a
-// guess never overwrites what the customer chose.
-export const customerLanguageBody = z.object({
-  language: z.enum(LANGUAGES),
-  only_if_empty: z.boolean().default(false),
-}).strict();
-
-// GET /away?language=fr (M9)
-export const awayQuery = z.object({
-  language: z.enum(LANGUAGES).optional(),
-});
-
-// POST /automation/match (M10, workflows 50 and 40)
-export const matchBody = z.object({
-  text: z.string().max(4096).nullish().transform((v) => v ?? ''),
-  language: z.enum(LANGUAGES).nullish().transform((v) => v ?? null),
-}).strict();
-
-// GET /faqs?language=fr (M10): every FAQ for the conversation's number, for
-// workflows that want their own logic (the AI step later).
-export const faqsQuery = z.object({
-  language: z.enum(LANGUAGES).optional(),
-});
-
-// POST /conversation/handoff (M12, workflow 70): the automation hands the
+// POST /conversation/handoff (M12): the automation hands the
 // conversation to a person. reason: why ("keyword:Talk to someone", "menu",
 // "error"...). rule_id: the keyword rule that asked for it; its own reply (if
 // it has one) is sent instead of the number's handoff text.
@@ -85,4 +56,31 @@ export const handoffBody = z.object({
   language: z.enum(LANGUAGES).nullish().transform((v) => v ?? null),
   rule_id: z.uuid().nullish().transform((v) => v ?? null),
   send_message: z.boolean().default(true),
+}).strict();
+
+// POST /ai/analysis: what n8n understood from the event's message, and what it did.
+// source: ai (Gemini), fallback (n8n's keyword rules), rules (a fixed check, no AI needed).
+const entityValue = z.union([z.string().trim().max(200), z.number().finite(), z.null()]);
+export const analysisBody = z.object({
+  source: z.enum(SOURCES),
+  language: z.enum(LANGUAGES).nullish().transform((v) => v ?? null),
+  language_source: z.enum(LANGUAGE_SOURCES).nullish().transform((v) => v ?? null),
+  intent: z.enum(INTENTS),
+  match: z.object({
+    kind: z.enum(['keyword', 'faq']),
+    id: z.uuid(),
+    confidence: z.number().min(0).max(1).nullish().transform((v) => v ?? null),
+  }).strict().nullish().transform((v) => v ?? null),
+  confidence: z.number().min(0).max(1).nullish().transform((v) => v ?? null),
+  wants_human: z.boolean().default(false),
+  entities: z.partialRecord(z.enum(EXTRACT_FIELDS), entityValue).default({})
+    .transform((e) => Object.fromEntries(Object.entries(e).filter(([, v]) => v !== null && v !== ''))),
+  sentiment: z.enum(SENTIMENTS).nullish().transform((v) => v ?? null),
+  urgent: z.boolean().default(false),
+  summary: z.string().trim().max(300).nullish().transform((v) => v || null),
+  // What n8n did, in order: e.g. ["welcome", "faq", "away"].
+  actions: z.array(z.string().regex(/^[a-z0-9_.-]{1,40}$/)).max(10).default([]),
+  model: z.string().max(100).nullish().transform((v) => v ?? null),
+  latency_ms: z.int().min(0).max(600_000).nullish().transform((v) => v ?? null),
+  error: z.string().max(300).nullish().transform((v) => v ?? null),
 }).strict();

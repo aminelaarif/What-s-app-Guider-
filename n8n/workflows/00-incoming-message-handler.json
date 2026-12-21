@@ -4,7 +4,7 @@
   "active": false,
   "nodes": [
     {
-      "id": "a0000000-0000-4000-8000-000000000001",
+      "id": "a0000000-0000-4000-8000-000000000002",
       "name": "Webhook: wa-incoming",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2,
@@ -23,7 +23,7 @@
       "webhookId": "5c1e7a9e-0b7d-4a51-9f0e-3a7c2b1e9d00"
     },
     {
-      "id": "a0000000-0000-4000-8000-000000000002",
+      "id": "a0000000-0000-4000-8000-000000000003",
       "name": "Verify signature",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -32,11 +32,11 @@
         300
       ],
       "parameters": {
-        "jsCode": "// Is this request really from our backend? (docs/03 section 10)\n// X-Signature = \"sha256=\" + HMAC-SHA256(N8N_WEBHOOK_SECRET, X-Timestamp + \".\" + raw body)\n// The timestamp must be less than 5 minutes old, so a recorded request can't be replayed.\nconst crypto = require('crypto');\nconst MAX_SKEW_SECONDS = 300;\n\nconst item = $input.first();\nconst headers = item.json.headers || {};\nlet raw = '';\ntry {\n  raw = (await this.helpers.getBinaryDataBuffer(0, 'data')).toString('utf8');\n} catch (error) {\n  raw = item.binary && item.binary.data && item.binary.data.data\n    ? Buffer.from(item.binary.data.data, 'base64').toString('utf8')\n    : '';\n}\n\nfunction check() {\n  const secret = $env.N8N_WEBHOOK_SECRET;\n  if (!secret) return 'n8n has no N8N_WEBHOOK_SECRET';\n  const timestamp = Number(headers['x-timestamp']);\n  if (!Number.isInteger(timestamp)) return 'missing timestamp';\n  if (Math.abs(Date.now() / 1000 - timestamp) > MAX_SKEW_SECONDS) return 'timestamp too old';\n  const expected = 'sha256=' + crypto.createHmac('sha256', secret).update(timestamp + '.' + raw).digest('hex');\n  const given = String(headers['x-signature'] || '');\n  const a = Buffer.from(given);\n  const b = Buffer.from(expected);\n  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return 'bad signature';\n  return null;\n}\n\nconst reason = check();\nlet event = null;\nif (!reason) {\n  try { event = JSON.parse(raw); } catch (error) { return [{ json: { valid: false, reason: 'invalid JSON' } }]; }\n}\nreturn [{ json: { valid: !reason, reason, event_id: headers['x-event-id'] || null, event } }];\n"
+        "jsCode": "// Built from n8n/src/ by n8n/scripts/build.mjs. Do not edit here: edit n8n/src/ and rebuild.\n// Is this request really from our backend? (docs/03 section 10)\n// X-Signature = \"sha256=\" + HMAC-SHA256(N8N_WEBHOOK_SECRET, X-Timestamp + \".\" + raw body)\n// The timestamp must be less than 5 minutes old, so a recorded request can't be replayed.\nconst crypto = require('crypto');\nconst MAX_SKEW_SECONDS = 300;\n\nconst item = $input.first();\nconst headers = item.json.headers || {};\nlet raw = '';\ntry {\n  raw = (await this.helpers.getBinaryDataBuffer(0, 'data')).toString('utf8');\n} catch (error) {\n  raw = item.binary && item.binary.data && item.binary.data.data\n    ? Buffer.from(item.binary.data.data, 'base64').toString('utf8')\n    : '';\n}\n\nfunction check() {\n  const secret = $env.N8N_WEBHOOK_SECRET;\n  if (!secret) return 'n8n has no N8N_WEBHOOK_SECRET';\n  const timestamp = Number(headers['x-timestamp']);\n  if (!Number.isInteger(timestamp)) return 'missing timestamp';\n  if (Math.abs(Date.now() / 1000 - timestamp) > MAX_SKEW_SECONDS) return 'timestamp too old';\n  const expected = 'sha256=' + crypto.createHmac('sha256', secret).update(timestamp + '.' + raw).digest('hex');\n  const given = String(headers['x-signature'] || '');\n  const a = Buffer.from(given);\n  const b = Buffer.from(expected);\n  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return 'bad signature';\n  return null;\n}\n\nconst reason = check();\nlet event = null;\nif (!reason) {\n  try { event = JSON.parse(raw); } catch (error) { return [{ json: { valid: false, reason: 'invalid JSON' } }]; }\n}\nreturn [{ json: { valid: !reason, reason, event_id: headers['x-event-id'] || null, event } }];\n"
       }
     },
     {
-      "id": "a0000000-0000-4000-8000-000000000003",
+      "id": "a0000000-0000-4000-8000-000000000004",
       "name": "Valid?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
@@ -54,7 +54,7 @@
           },
           "conditions": [
             {
-              "id": "c0000000-0000-4000-8000-000000000001",
+              "id": "a0000000-0000-4000-8000-000000000005",
               "leftValue": "={{ $json.valid }}",
               "rightValue": "",
               "operator": {
@@ -70,7 +70,7 @@
       }
     },
     {
-      "id": "a0000000-0000-4000-8000-000000000004",
+      "id": "a0000000-0000-4000-8000-000000000006",
       "name": "Respond 200",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,
@@ -87,7 +87,7 @@
       }
     },
     {
-      "id": "a0000000-0000-4000-8000-000000000005",
+      "id": "a0000000-0000-4000-8000-000000000007",
       "name": "Respond 401",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,
@@ -104,287 +104,43 @@
       }
     },
     {
-      "parameters": {
-        "jsCode": "// Guard checks (docs/03 section 8.3): should automation answer at all?\n// The backend already skips most of these, but checking again here is cheap\n// and keeps n8n safe if someone replays an old event.\nconst e = $input.first().json.event;\nlet reason = null;\nif (e.event_type !== 'message.received') reason = 'not_a_message';\nelse if (!e.business.automation_enabled) reason = 'automation_off';\nelse if (e.conversation.handling_mode !== 'bot') reason = 'human_mode';\nelse if (e.customer.is_blocked) reason = 'blocked';\n\nreturn [{ json: { proceed: !reason, reason, event: e, event_id: e.event_id, context_token: e.context_token } }];\n"
-      },
-      "id": "a0000000-0000-4000-8000-000000000011",
-      "name": "Guard",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
+      "id": "a0000000-0000-4000-8000-000000000008",
+      "name": "Decide (15)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
       "position": [
         880,
         200
-      ]
+      ],
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "value": "waDecideMsg00015",
+          "mode": "id"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      }
     },
     {
-      "parameters": {
-        "conditions": {
-          "options": {
-            "caseSensitive": true,
-            "leftValue": "",
-            "typeValidation": "strict",
-            "version": 2
-          },
-          "conditions": [
-            {
-              "id": "a0000000-0000-4000-9000-000000000012",
-              "leftValue": "={{ $json.proceed === true }}",
-              "rightValue": "",
-              "operator": {
-                "type": "boolean",
-                "operation": "true",
-                "singleValue": true
-              }
-            }
-          ],
-          "combinator": "and"
-        },
-        "options": {}
-      },
-      "id": "a0000000-0000-4000-8000-000000000012",
-      "name": "Answer?",
-      "type": "n8n-nodes-base.if",
-      "typeVersion": 2.2,
+      "id": "a0000000-0000-4000-8000-000000000009",
+      "name": "Act (80)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
       "position": [
         1100,
         200
-      ]
-    },
-    {
-      "parameters": {
-        "source": "database",
-        "workflowId": {
-          "__rl": true,
-          "value": "waCustomerIdn010",
-          "mode": "id"
-        },
-        "workflowInputs": {
-          "mappingMode": "defineBelow",
-          "value": {},
-          "matchingColumns": [],
-          "schema": [],
-          "attemptToConvertTypes": false,
-          "convertFieldsToString": true
-        },
-        "options": {
-          "waitForSubWorkflow": true
-        }
-      },
-      "id": "a0000000-0000-4000-8000-000000000013",
-      "name": "Customer Identification (10)",
-      "type": "n8n-nodes-base.executeWorkflow",
-      "typeVersion": 1.2,
-      "position": [
-        1320,
-        100
-      ]
-    },
-    {
-      "parameters": {
-        "source": "database",
-        "workflowId": {
-          "__rl": true,
-          "value": "waWelcomeMsg0020",
-          "mode": "id"
-        },
-        "workflowInputs": {
-          "mappingMode": "defineBelow",
-          "value": {},
-          "matchingColumns": [],
-          "schema": [],
-          "attemptToConvertTypes": false,
-          "convertFieldsToString": true
-        },
-        "options": {
-          "waitForSubWorkflow": true
-        }
-      },
-      "id": "a0000000-0000-4000-8000-000000000014",
-      "name": "Welcome Message (20)",
-      "type": "n8n-nodes-base.executeWorkflow",
-      "typeVersion": 1.2,
-      "position": [
-        1540,
-        100
-      ]
-    },
-    {
-      "parameters": {
-        "source": "database",
-        "workflowId": {
-          "__rl": true,
-          "value": "waKeywordRul0050",
-          "mode": "id"
-        },
-        "workflowInputs": {
-          "mappingMode": "defineBelow",
-          "value": {},
-          "matchingColumns": [],
-          "schema": [],
-          "attemptToConvertTypes": false,
-          "convertFieldsToString": true
-        },
-        "options": {
-          "waitForSubWorkflow": true
-        }
-      },
-      "id": "a0000000-0000-4000-8000-000000000050",
-      "name": "Keyword Automation (50)",
-      "type": "n8n-nodes-base.executeWorkflow",
-      "typeVersion": 1.2,
-      "position": [
-        1760,
-        100
-      ]
-    },
-    {
-      "parameters": {
-        "source": "database",
-        "workflowId": {
-          "__rl": true,
-          "value": "waHumanHandof070",
-          "mode": "id"
-        },
-        "workflowInputs": {
-          "mappingMode": "defineBelow",
-          "value": {},
-          "matchingColumns": [],
-          "schema": [],
-          "attemptToConvertTypes": false,
-          "convertFieldsToString": true
-        },
-        "options": {
-          "waitForSubWorkflow": true
-        }
-      },
-      "id": "a0000000-0000-4000-8000-000000000070",
-      "name": "Human Handoff (70)",
-      "type": "n8n-nodes-base.executeWorkflow",
-      "typeVersion": 1.2,
-      "position": [
-        1980,
-        100
-      ]
-    },
-    {
-      "parameters": {
-        "source": "database",
-        "workflowId": {
-          "__rl": true,
-          "value": "waFaqAutomat0040",
-          "mode": "id"
-        },
-        "workflowInputs": {
-          "mappingMode": "defineBelow",
-          "value": {},
-          "matchingColumns": [],
-          "schema": [],
-          "attemptToConvertTypes": false,
-          "convertFieldsToString": true
-        },
-        "options": {
-          "waitForSubWorkflow": true
-        }
-      },
-      "id": "a0000000-0000-4000-8000-000000000040",
-      "name": "FAQ Automation (40)",
-      "type": "n8n-nodes-base.executeWorkflow",
-      "typeVersion": 1.2,
-      "position": [
-        2200,
-        100
-      ]
-    },
-    {
-      "parameters": {
-        "source": "database",
-        "workflowId": {
-          "__rl": true,
-          "value": "waHoursAway0030",
-          "mode": "id"
-        },
-        "workflowInputs": {
-          "mappingMode": "defineBelow",
-          "value": {},
-          "matchingColumns": [],
-          "schema": [],
-          "attemptToConvertTypes": false,
-          "convertFieldsToString": true
-        },
-        "options": {
-          "waitForSubWorkflow": true
-        }
-      },
-      "id": "a0000000-0000-4000-9000-000000000030",
-      "name": "Business Hours / Away (30)",
-      "type": "n8n-nodes-base.executeWorkflow",
-      "typeVersion": 1.2,
-      "position": [
-        2420,
-        100
-      ]
-    },
-    {
-      "parameters": {
-        "jsCode": "// Which branches answered, now that 10 (language), 20 (welcome), 50 (keyword\n// rules), 70 (handoff), 40 (FAQs) and 30 (away) ran? The ack result joins them with \"_\":\n//   welcome / language_menu   20 sent the welcome / the numbered language list\n//   keyword / faq             50 sent a rule's reply / 40 sent an FAQ answer (M10)\n//   handoff   70 handed the conversation to a person (M12)\n//   language  the message was only a language choice: confirm it (nothing else sent)\n//   test      \"#ping\" gets \"pong ✅\" (M7's end-to-end check, nothing else sent)\n//   away      30 sent the away message (closed / manual away)\n//   ignored   nothing was sent (menus M11 and the fallback come here later)\n// Examples: \"welcome_faq\", \"keyword_away\", \"faq\".\nconst d = $input.first().json;\nconst e = d.event;\nconst reply = (step, text, source) => ({ context_token: e.context_token, event_id: e.event_id, step, text, automation_source: source });\n\nconst parts = [];\nlet out = null;\nif (d.welcome_handled) parts.push(d.welcome_result === 'language_menu' ? 'language_menu' : 'welcome');\nif (d.keyword_sent) parts.push('keyword');\nif (d.handoff_done) parts.push('handoff');\nif (d.faq_sent) parts.push('faq');\nif (!parts.length && d.language_requested && d.confirmation_text) { parts.push('language'); out = reply('language', d.confirmation_text, 'language'); }\nelse if (!parts.length && String(e.message.text || '').trim().toLowerCase() === '#ping') { parts.push('test'); out = reply('test', 'pong ✅', 'test'); }\nif (d.away_sent) parts.push('away');\nconst branch = parts.length ? parts.join('_') : 'ignored';\n\nreturn [{ json: { branch, language: d.language, event_id: e.event_id, context_token: e.context_token, reply: out } }];\n"
-      },
-      "id": "a0000000-0000-4000-8000-000000000006",
-      "name": "Decide",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [
-        2640,
-        100
-      ]
-    },
-    {
-      "parameters": {
-        "conditions": {
-          "options": {
-            "caseSensitive": true,
-            "leftValue": "",
-            "typeValidation": "strict",
-            "version": 2
-          },
-          "conditions": [
-            {
-              "id": "a0000000-0000-4000-9000-000000000007",
-              "leftValue": "={{ Boolean($json.reply) }}",
-              "rightValue": "",
-              "operator": {
-                "type": "boolean",
-                "operation": "true",
-                "singleValue": true
-              }
-            }
-          ],
-          "combinator": "and"
-        },
-        "options": {}
-      },
-      "id": "a0000000-0000-4000-8000-000000000007",
-      "name": "Reply?",
-      "type": "n8n-nodes-base.if",
-      "typeVersion": 2.2,
-      "position": [
-        2860,
-        100
-      ]
-    },
-    {
-      "parameters": {
-        "jsCode": "// Hands the reply to workflow 80 (Send Message), the only place that sends.\nreturn [{ json: $input.first().json.reply }];\n"
-      },
-      "id": "a0000000-0000-4000-8000-000000000008",
-      "name": "Build reply",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [
-        3080,
-        0
-      ]
-    },
-    {
+      ],
       "parameters": {
         "source": "database",
         "workflowId": {
@@ -403,41 +159,20 @@
         "options": {
           "waitForSubWorkflow": true
         }
-      },
-      "id": "a0000000-0000-4000-8000-000000000009",
-      "name": "Send Message (80)",
-      "type": "n8n-nodes-base.executeWorkflow",
-      "typeVersion": 1.2,
-      "position": [
-        3300,
-        0
-      ]
+      }
     },
     {
-      "parameters": {
-        "jsCode": "// Tells the backend this event is finished, and which branch handled it.\nconst d = $('Decide').first().json;\nawait this.helpers.httpRequest({\n  method: 'POST',\n  url: $env.BACKEND_INTERNAL_URL + '/internal/v1/automation/ack',\n  headers: { Authorization: 'Bearer ' + $env.N8N_INTERNAL_API_KEY, 'X-Context-Token': d.context_token },\n  body: { event_id: d.event_id, result: d.branch },\n  json: true,\n  timeout: 10000,\n});\nreturn [{ json: { event_id: d.event_id, result: d.branch } }];\n"
-      },
-      "id": "a0000000-0000-4000-8000-000000000010",
-      "name": "Ack",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [
-        3520,
-        120
-      ]
-    },
-    {
-      "parameters": {
-        "jsCode": "// The guard said no: tell the backend, so the event isn't reported as \"not processed\".\nconst d = $('Guard').first().json;\nawait this.helpers.httpRequest({\n  method: 'POST',\n  url: $env.BACKEND_INTERNAL_URL + '/internal/v1/automation/ack',\n  headers: { Authorization: 'Bearer ' + $env.N8N_INTERNAL_API_KEY, 'X-Context-Token': d.context_token },\n  body: { event_id: d.event_id, result: 'ignored' },\n  json: true,\n  timeout: 10000,\n});\nreturn [{ json: { event_id: d.event_id, result: 'ignored', reason: d.reason } }];\n"
-      },
-      "id": "a0000000-0000-4000-8000-000000000015",
-      "name": "Ack ignored",
+      "id": "a0000000-0000-4000-8000-000000000001",
+      "name": "Report and ack",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
         1320,
-        320
-      ]
+        200
+      ],
+      "parameters": {
+        "jsCode": "// Built from n8n/src/ by n8n/scripts/build.mjs. Do not edit here: edit n8n/src/ and rebuild.\n// ---- n8n/src/act.js ----\n// Workflow 80 \"Act\": runs the actions workflow 15 decided, one after the\n// other, through the backend. The ONLY place where n8n sends WhatsApp replies.\n//\n//   send           POST /internal/v1/messages/send, Idempotency-Key = event_id:step,\n//                  so a retried workflow never sends twice\n//   language_menu  POST /internal/v1/language-menu (records that a choice is\n//                  awaited), then sends the list it returns\n//   handoff        POST /internal/v1/conversation/handoff: the backend sends the\n//                  confirmation and gives the conversation to a person\n//\n//   409 (a person took over, the welcome or a recent away message was already\n//   sent): skip quietly; a person took over → stop everything after.\n//   5xx / 503 (number offline) / 429 / network error: retry 3 times (5 s, 15 s, 30 s).\n//   Anything else (e.g. 422, the backend refused a FAQ of another number): report\n//   to /automation/errors and go on with the next action.\nconst WAITS_MS = [5000, 15000, 30000];\n\n// call(method, path, body, headers) → { status, body, error? } (never throws).\nasync function runActions(call, event, actions, { waits = WAITS_MS, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {\n  const done = [];\n  const skipped = [];\n  const errors = [];\n\n  async function withRetries(path, body, headers) {\n    let res;\n    for (let attempt = 0; attempt <= waits.length; attempt++) {\n      res = await call('POST', path, body, headers);\n      const retryable = res.status === null || res.status === 429 || res.status >= 500;\n      if (!retryable || attempt === waits.length) break;\n      await sleep(waits[attempt]);\n    }\n    return res;\n  }\n\n  async function report(step, res) {\n    const code = (res.body && res.body.error && res.body.error.code) || (res.status ? `HTTP_${res.status}` : 'NETWORK_ERROR');\n    const message = res.error || (res.body && res.body.error && res.body.error.message) || `HTTP ${res.status}`;\n    errors.push({ step, code });\n    await call('POST', '/automation/errors', {\n      event_id: event.event_id,\n      workflow_name: '80 Act',\n      node_name: 'Run actions',\n      error_code: String(code).slice(0, 60).replace(/[^A-Za-z0-9_.-]/g, '_'),\n      message: String(message).slice(0, 2000),\n      severity: 'error',\n      details: { step, status: res.status },\n    });\n  }\n\n  async function send(step, source, text, ref) {\n    const body = { type: 'text', text, automation_source: source };\n    if (ref) body.automation_ref = ref;\n    const res = await withRetries('/messages/send', body, { 'Idempotency-Key': `${event.event_id}:${step}` });\n    const code = res.body && res.body.error && res.body.error.code;\n    if (res.status === 200 || res.status === 202) { done.push(step); return 'sent'; }\n    if (res.status === 409) { skipped.push({ step, reason: code || 'conflict' }); return code === 'CONVERSATION_IN_HUMAN_MODE' ? 'stop' : 'skipped'; }\n    await report(step, res);\n    return 'error';\n  }\n\n  for (const action of actions) {\n    let outcome;\n    if (action.type === 'send') {\n      outcome = await send(action.step, action.source, action.text, action.ref);\n    } else if (action.type === 'language_menu') {\n      const res = await withRetries('/language-menu', {}, {});\n      if (res.status === 200 && res.body && res.body.send) outcome = await send('language_menu', 'language_menu', res.body.text);\n      else if (res.status === 200) { skipped.push({ step: 'language_menu', reason: (res.body && res.body.reason) || 'not_sent' }); outcome = 'skipped'; }\n      else { await report('language_menu', res); outcome = 'error'; }\n    } else if (action.type === 'handoff') {\n      const res = await withRetries('/conversation/handoff', {\n        reason: action.reason, language: action.language || null, rule_id: action.rule_id || null, send_message: true,\n      }, { 'Idempotency-Key': `${event.event_id}:handoff` });\n      if (res.status === 200 && res.body && res.body.handed_off) { done.push('handoff'); outcome = 'stop'; }\n      else if (res.status === 200) { skipped.push({ step: 'handoff', reason: 'already_human' }); outcome = 'stop'; }\n      else { await report('handoff', res); outcome = 'error'; }\n    }\n    if (outcome === 'stop') break;\n  }\n  return { done, skipped, errors };\n}\n\n// Short result for the event's ack: \"welcome_faq\", \"keyword_away\", \"ignored\"...\nfunction resultTag(done) {\n  const tag = done.length ? done.join('_') : 'ignored';\n  return tag.slice(0, 40).replace(/_+$/, '');\n}\n\n\n// ---- node ----\n// Tells the backend what n8n understood and did (shown in the dashboard), then\n// that the event is finished. result: the steps joined with \"_\":\n// \"welcome_faq\", \"keyword_away\", \"handoff\", \"language_menu\", \"test\", \"ignored\".\nconst d = $input.first().json;\nconst event = d.event;\n\nasync function backend(method, path, body, headers = {}) {\n  try {\n    const res = await this.helpers.httpRequest({\n      method,\n      url: $env.BACKEND_INTERNAL_URL + '/internal/v1' + path,\n      headers: { Authorization: 'Bearer ' + $env.N8N_INTERNAL_API_KEY, 'X-Context-Token': event.context_token, ...headers },\n      body,\n      json: true,\n      timeout: 15000,\n      returnFullResponse: true,\n      ignoreHttpStatusErrors: true,\n    });\n    return { status: res.statusCode, body: res.body };\n  } catch (error) {\n    return { status: null, body: null, error: error.message };\n  }\n}\n\nlet result = 'ignored';\nif (!d.stop && d.analysis) {\n  result = resultTag(d.done || []);\n  const res = await backend.call(this, 'POST', '/ai/analysis', { ...d.analysis, actions: d.done || [] });\n  if (res.status !== 200 && res.status !== 201) {\n    await backend.call(this, 'POST', '/automation/errors', {\n      event_id: event.event_id, workflow_name: $workflow.name, workflow_execution_id: String($execution.id), node_name: 'Report and ack',\n      error_code: (res.body && res.body.error && res.body.error.code) || (res.status ? 'HTTP_' + res.status : 'NETWORK_ERROR'),\n      message: 'Could not save the analysis: ' + (res.error || (res.body && res.body.error && res.body.error.message) || 'HTTP ' + res.status),\n      severity: 'warning',\n    });\n  }\n}\nawait backend.call(this, 'POST', '/automation/ack', { event_id: event.event_id, result });\nreturn [{ json: { event_id: event.event_id, result, reason: d.reason || null, analysis: d.analysis, skipped: d.skipped || [], errors: d.errors || [] } }];\n"
+      }
     }
   ],
   "connections": {
@@ -485,153 +220,29 @@
       "main": [
         [
           {
-            "node": "Guard",
+            "node": "Decide (15)",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Guard": {
+    "Decide (15)": {
       "main": [
         [
           {
-            "node": "Answer?",
+            "node": "Act (80)",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Answer?": {
+    "Act (80)": {
       "main": [
         [
           {
-            "node": "Customer Identification (10)",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "Ack ignored",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Customer Identification (10)": {
-      "main": [
-        [
-          {
-            "node": "Welcome Message (20)",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Welcome Message (20)": {
-      "main": [
-        [
-          {
-            "node": "Keyword Automation (50)",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Decide": {
-      "main": [
-        [
-          {
-            "node": "Reply?",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Reply?": {
-      "main": [
-        [
-          {
-            "node": "Build reply",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "Ack",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Build reply": {
-      "main": [
-        [
-          {
-            "node": "Send Message (80)",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Send Message (80)": {
-      "main": [
-        [
-          {
-            "node": "Ack",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Business Hours / Away (30)": {
-      "main": [
-        [
-          {
-            "node": "Decide",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Keyword Automation (50)": {
-      "main": [
-        [
-          {
-            "node": "Human Handoff (70)",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "FAQ Automation (40)": {
-      "main": [
-        [
-          {
-            "node": "Business Hours / Away (30)",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Human Handoff (70)": {
-      "main": [
-        [
-          {
-            "node": "FAQ Automation (40)",
+            "node": "Report and ack",
             "type": "main",
             "index": 0
           }

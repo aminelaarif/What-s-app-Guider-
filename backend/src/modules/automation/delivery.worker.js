@@ -19,9 +19,10 @@ import { bullConnection } from '../../lib/queues.js';
 import { signBody } from '../../lib/hmac.js';
 import { issueContextToken } from '../../lib/contextToken.js';
 import * as eventsRepo from './webhookEvents.repository.js';
+import { decisionPartsForEvent } from './decisionSettings.js';
 
 export const DELIVERY_QUEUE = 'n8n-delivery';
-const TARGETS = { 'n8n.incoming': '/webhook/wa-incoming' };
+const TARGETS = { 'n8n.incoming': '/webhook/wa-incoming', 'n8n.ai-test': '/webhook/ai-test' };
 const SWEEP_INTERVAL_MS = 60_000;
 const ACK_TIMEOUT_MS = 5 * 60_000; // delivered but no "finished" from n8n after 5 min → error
 
@@ -48,14 +49,22 @@ export function n8nUrl(target = 'n8n.incoming', baseUrl = env.N8N_BASE_URL) {
 }
 
 // One HTTP call. Returns { ok, status, error }. Never throws.
+// The number's settings and the last messages are added now, not when the
+// event was saved, so a retry carries today's settings (decisionSettings.js).
 async function post(url, { event, timeoutMs }) {
+  let parts;
+  try {
+    parts = await decisionPartsForEvent(event);
+  } catch (err) {
+    return { ok: false, status: null, error: `settings: ${err?.message ?? 'error'}`.slice(0, 200) };
+  }
   const token = issueContextToken(env.CONTEXT_TOKEN_SECRET, {
     businessId: event.business_id,
     conversationId: event.conversation_id,
     customerId: event.payload?.customer?.id ?? null,
     eventId: event.id,
   });
-  const body = JSON.stringify({ ...event.payload, context_token: token });
+  const body = JSON.stringify({ ...event.payload, ...(parts ?? {}), context_token: token });
   const timestamp = Math.floor(Date.now() / 1000);
   try {
     const res = await fetch(url, {
@@ -72,6 +81,34 @@ async function post(url, { event, timeoutMs }) {
     });
     await res.body?.cancel().catch(() => {});
     return res.ok ? { ok: true, status: res.status } : { ok: false, status: res.status, error: `HTTP ${res.status}` };
+  } catch (err) {
+    const reason = err?.name === 'TimeoutError' ? 'timeout' : (err?.cause?.code ?? err?.code ?? err?.message ?? 'error');
+    return { ok: false, status: null, error: String(reason) };
+  }
+}
+
+// A signed call that waits for n8n's answer (the dashboard's "Test a message",
+// which runs the same decision as real messages, without sending anything).
+// Returns { ok, status, body } or { ok: false, status: null, error }. Never throws.
+export async function callN8n(target, payload, { baseUrl = env.N8N_BASE_URL, timeoutMs = 30_000 } = {}) {
+  const body = JSON.stringify(payload);
+  const timestamp = Math.floor(Date.now() / 1000);
+  try {
+    const res = await fetch(n8nUrl(target, baseUrl), {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Timestamp': String(timestamp),
+        'X-Signature': signBody(env.N8N_WEBHOOK_SECRET, timestamp, body),
+      },
+      body,
+      redirect: 'error',
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    const text = await res.text();
+    let json = null;
+    try { json = JSON.parse(text); } catch { /* not JSON */ }
+    return { ok: res.ok && json !== null, status: res.status, body: json };
   } catch (err) {
     const reason = err?.name === 'TimeoutError' ? 'timeout' : (err?.cause?.code ?? err?.code ?? err?.message ?? 'error');
     return { ok: false, status: null, error: String(reason) };

@@ -3,7 +3,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { computeAvailability, formatMoment, zonedToUtc } from '../../src/modules/availability/hours.calc.js';
-import { awayDecision, awayRecentlySent, fillAwayText, pickAwayMessage } from '../../src/modules/availability/availability.service.js';
+import { awayRecentlySent, fillAwayText } from '../../src/modules/availability/availability.service.js';
 
 const TUNIS = 'Africa/Tunis';
 const at = (iso) => new Date(iso).getTime();
@@ -125,19 +125,6 @@ describe('opening hours calculator', () => {
 });
 
 describe('away message helpers', () => {
-  const messages = [
-    { kind: 'out_of_hours', language: 'fr', body: 'Fermé, retour {{opens_at}}.', isEnabled: true },
-    { kind: 'out_of_hours', language: 'en', body: 'Closed', isEnabled: false },
-    { kind: 'manual_away', language: 'ar-TN', body: 'Mesh mawjoudin', isEnabled: true },
-  ];
-
-  it('picks the language, then the default, then any text that is on', () => {
-    assert.equal(pickAwayMessage(messages, { kind: 'out_of_hours', language: 'fr', defaultLanguage: 'ar-TN' }).language, 'fr');
-    assert.equal(pickAwayMessage(messages, { kind: 'out_of_hours', language: 'en', defaultLanguage: 'ar-TN' }).language, 'fr', 'en is off');
-    assert.equal(pickAwayMessage(messages, { kind: 'manual_away', language: 'fr', defaultLanguage: 'ar-TN' }).language, 'ar-TN');
-    assert.equal(pickAwayMessage([], { kind: 'manual_away', language: 'fr', defaultLanguage: 'fr' }), null);
-  });
-
   it('formats {{opens_at}} in the customer\'s language and the business timezone', () => {
     const now = at('2026-12-21T20:00:00Z'); // Monday 21:00 Tunis
     const tomorrow = new Date('2026-12-22T08:00:00Z');
@@ -160,16 +147,10 @@ describe('away message helpers', () => {
     assert.equal(fillAwayText('Fermé. Retour {{opens_at}}.', { language: 'fr', business, status: { nextOpenAt: null } }), 'Fermé. Retour.');
   });
 
-  it('decides: open → no; no text → no; sent recently → no; otherwise yes', () => {
+  it('knows when an away message went out recently', () => {
     const now = at('2026-12-21T20:00:00Z');
-    const availability = (awayKind, awayMessages = messages) => ({ status: { awayKind }, settings: { awayMessages, awayIntervalMinutes: 240 } });
-    const decide = (a, conversation = {}) => awayDecision({ availability: a, conversation, language: 'fr', defaultLanguage: 'fr', now });
-    assert.equal(decide(availability(null)).reason, 'open');
-    assert.equal(decide(availability('out_of_hours', [])).reason, 'no_text');
-    assert.equal(decide(availability('out_of_hours'), { last_away_sent_at: new Date(now - 60 * 60_000) }).reason, 'recently_sent');
-    const ok = decide(availability('out_of_hours'), { last_away_sent_at: new Date(now - 5 * 60 * 60_000) });
-    assert.equal(ok.allowed, true);
-    assert.equal(ok.kind, 'out_of_hours');
+    assert.equal(awayRecentlySent({ last_away_sent_at: new Date(now - 60 * 60_000) }, 240, now), true);
+    assert.equal(awayRecentlySent({ last_away_sent_at: new Date(now - 5 * 60 * 60_000) }, 240, now), false);
     assert.equal(awayRecentlySent({ last_away_sent_at: null }, 240, now), false);
   });
 });

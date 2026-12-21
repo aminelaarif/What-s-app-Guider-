@@ -63,7 +63,7 @@ describe('events to n8n', () => {
     assert.equal(req.headers['x-event-id'], event.id);
     assert.equal(body.event_id, event.id);
     assert.equal(body.event_type, 'message.received');
-    assert.equal(body.schema_version, '1.0');
+    assert.equal(body.schema_version, '2.0');
     assert.equal(body.business.id, owner.businessId);
     assert.equal(body.business.automation_enabled, true);
     assert.equal(body.conversation.id, r.conversation.id);
@@ -72,8 +72,14 @@ describe('events to n8n', () => {
     assert.equal(body.customer.is_new, true);
     assert.equal(body.message.id, r.message.id);
     assert.equal(body.message.text, 'Aslema, 9adeh soum terrain?');
-    assert.equal(body.message.text_normalized, 'aslema 9adeh soum terrain');
-    assert.deepEqual(Object.keys(body.flags).sort(), ['away_allowed', 'away_kind', 'away_skip_reason', 'fallback_allowed', 'is_open_now', 'needs_welcome', 'replies_allowed', 'welcome_step']);
+    assert.equal(body.whatsapp_account.id, accountId);
+    // The backend doesn't analyse the text: n8n gets the raw message and the number's settings.
+    for (const gone of ['text_normalized', 'detected_language', 'language_request', 'language_choice']) assert.equal(body.message[gone], undefined, gone);
+    assert.equal(body.flags, undefined);
+    assert.deepEqual(Object.keys(body.settings).sort(), ['ai', 'away', 'faqs', 'handoff', 'hours', 'keyword_rules', 'languages', 'welcome']);
+    assert.deepEqual(body.recent_messages, []);
+    // Settings are added at delivery: the stored payload doesn't keep them.
+    assert.equal((await events())[0].payload.settings, undefined);
     // Nothing about sessions or other customers.
     assert.doesNotMatch(req.rawBody, /auth|session|storage/i);
 

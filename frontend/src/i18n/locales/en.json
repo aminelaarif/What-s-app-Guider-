@@ -71,7 +71,8 @@
     "automationStatus": "Automation status",
     "settings": "Settings",
     "handoff": "Human handoff",
-    "team": "Team"
+    "team": "Team",
+    "aiAssistant": "AI assistant"
   },
   "placeholder": {
     "overview": "Connection status, conversations, unread messages and automation activity at a glance.",
@@ -572,7 +573,7 @@
       }
     },
     "priority": "Priority (0–100)",
-    "priorityHint": "When several replies match, the highest priority answers.",
+    "priorityHint": "When several replies fit, the highest priority is preferred.",
     "priorityValue": "Priority {{value}}",
     "enabled": "Switched on",
     "enabledOn": "On: customers get this reply",
@@ -595,7 +596,7 @@
       "questionPlaceholder": "What are your prices?",
       "answer": "Answer",
       "answerPlaceholder": "A court costs 40 TND per hour, 60 TND with lights.",
-      "how": "When a customer's message has one of the keywords, the bot sends the answer in the customer's language. Keyword rules are checked first.",
+      "how": "The AI reads each message and sends the answer of the FAQ that fits, in the customer's language. Keywords help it, and are used alone when the AI is off.",
       "emptyTitle": "No FAQs yet",
       "emptyDescription": "Start with the questions you answer every day: prices, address, opening hours, how to book.",
       "deleteTitle": "Delete this FAQ?"
@@ -651,39 +652,41 @@
     "deleteDescription": "“{{title}}” will be deleted for every number it answers on. This can't be undone.",
     "test": {
       "title": "Test a message",
-      "description": "Type what a customer might write and see which reply would be sent. Nothing is sent.",
+      "description": "Type what a customer might write and see what the bot understands and would send. It runs the real AI (or the keywords when the AI is off). Nothing is sent or saved.",
       "message": "Customer message",
       "placeholder": "Aslema, 9adeh soum terrain?",
       "number": "Number",
       "sharedOnly": "All numbers only",
       "language": "Reply language",
-      "autoLanguage": "Auto-detect",
+      "autoLanguage": "Let the bot decide",
       "run": "Test",
-      "languageSource": {
-        "chosen": "Reply language: {{language}}",
-        "detected": "Reply language: {{language}} (guessed from the words)",
-        "default": "Reply language: {{language}} (business default, not sure from the words)"
-      },
-      "normalized": "Read as",
-      "because": "Matched the keyword “{{keyword}}”",
-      "fellBack": "There is no {{asked}} text, so the {{used}} one is sent.",
-      "noMatch": "No keyword rule or FAQ matches. The customer gets no automatic answer to this message.",
-      "othersTitle": "Also matched, but didn't answer",
-      "lost": {
-        "rule_beats_faq": "a keyword rule answers first",
-        "lower_priority": "lower priority",
-        "number_specific_first": "this number's own reply goes first",
-        "shorter_keyword": "shorter keyword “{{keyword}}” (less precise)",
-        "newer": "same priority, added later"
-      },
-      "alsoNote": "A new customer also gets the welcome message, and while you are closed the away message follows.",
+      "noMatch": "No keyword rule or FAQ fits this message.",
+      "alsoNote": "The test acts like a customer who already got the welcome message.",
       "ownersOnly": "Only owners and admins can use “Test a message”.",
-      "handsOver": "Hands the chat over to a person."
+      "handsOver": "Hands the chat over to a person.",
+      "latency": "{{ms}} ms",
+      "fallbackBecause": "The AI didn't answer ({{error}}), so the keywords were used.",
+      "wouldDo": "What the bot would do",
+      "nothingSent": "Nothing would be sent.",
+      "stopped": {
+        "automation_off": "Automation is paused for this business: nothing would be sent.",
+        "blocked": "This customer is blocked.",
+        "human_mode": "A person handles this chat: the bot stays quiet.",
+        "other": "The bot would not answer ({{reason}})."
+      },
+      "sendLabel": {
+        "welcome": "Welcome message",
+        "faq": "FAQ answer",
+        "keyword": "Keyword rule reply",
+        "language": "Language confirmation",
+        "away": "Away message",
+        "test": "Test reply"
+      }
     },
     "overview": {
       "subtitle": "What the bot sends when a customer writes, and the tool to try it.",
       "orderTitle": "How a reply is chosen",
-      "orderDescription": "For each message, in this order. Every step uses the number the customer wrote to and answers in the customer's language.",
+      "orderDescription": "For each message. Every step uses the number the customer wrote to and answers in the customer's language.",
       "steps": {
         "welcome": {
           "title": "Welcome message",
@@ -691,20 +694,24 @@
         },
         "keyword": {
           "title": "Keyword rules",
-          "description": "Your own rules. If one matches, it answers and FAQs are skipped."
+          "description": "Your own replies. A rule can also hand the chat to a person."
         },
         "faq": {
           "title": "FAQs",
-          "description": "The FAQ whose keywords match best answers."
+          "description": "Questions customers ask often, with the answer in each language."
         },
         "away": {
           "title": "Away message",
           "description": "While you are closed or away, after the answer. You choose on the Away messages page whether rules and FAQs still answer then."
+        },
+        "ai": {
+          "title": "The AI reads the message",
+          "description": "It finds what the customer wants, their language and the rule or FAQ that answers. Keywords are used if the AI is off."
         }
       },
       "activeCount_one": "{{count}} on",
       "activeCount_other": "{{count}} on",
-      "later": "Coming next: chat menus (M11) and handing the conversation to a person (M12)."
+      "later": "Coming next: chat menus (M11)."
     }
   },
   "handoff": {
@@ -737,7 +744,9 @@
       "taken_over": "taken over from the inbox",
       "keyword": "rule “{{name}}”",
       "auto_resume": "nobody replied in time",
-      "member_removed": "the member was removed"
+      "member_removed": "the member was removed",
+      "aiUnsure": "the AI wasn't sure how to answer",
+      "aiAsked": "the customer asked for a person"
     },
     "actor": {
       "automation": "The bot",
@@ -811,5 +820,111 @@
     "done": "Done",
     "addedNew": "Account created for {{email}}. Give them the password you chose; they log in at this same address.",
     "addedExisting": "{{name}} joined the team with their account."
+  },
+  "ai": {
+    "urgent": "Urgent",
+    "intentTitle": "What the customer wants (read by the AI)",
+    "intent": {
+      "greeting": "Greeting",
+      "question": "Question",
+      "handoff_request": "Wants a person",
+      "language_change": "Language change",
+      "booking_request": "Booking",
+      "complaint": "Complaint",
+      "thanks_bye": "Thanks / bye",
+      "other": "Other"
+    },
+    "understood": "What the bot understood",
+    "source": "Read by",
+    "sources": {
+      "ai": "AI (Gemini)",
+      "fallback": "Keywords (AI not available)",
+      "rules": "Fixed steps (no AI needed)"
+    },
+    "errorNote": "AI error: {{error}}",
+    "languageLabel": "Language",
+    "languageSources": {
+      "choice": "{{language}} (picked from the list)",
+      "request": "{{language}} (asked for it)",
+      "saved": "{{language}} (saved for this customer)",
+      "detected": "{{language}} (from the message)",
+      "default": "{{language}} (business default)"
+    },
+    "matchLabel": "Answered with",
+    "noMatch": "No rule or FAQ",
+    "confidenceValue": "{{value}}% sure",
+    "wantsHumanLabel": "Person",
+    "wantsHuman": "The customer asked for a person",
+    "sentimentLabel": "Mood",
+    "sentiments": {
+      "positive": "Positive",
+      "neutral": "Neutral",
+      "negative": "Unhappy"
+    },
+    "fields": {
+      "date": "Date",
+      "time": "Time",
+      "party_size": "Number of people",
+      "customer_name": "Name given",
+      "product_or_service": "Product or service"
+    },
+    "didLabel": "The bot",
+    "actions": {
+      "welcome": "sent the welcome message",
+      "faq": "sent an FAQ answer",
+      "keyword": "sent a rule's reply",
+      "language": "confirmed the language",
+      "away": "sent the away message",
+      "handoff": "handed over to a person",
+      "language_menu": "sent the language list",
+      "test": "answered the test"
+    },
+    "when": "When",
+    "health": {
+      "title": "AI in the last 24 hours",
+      "description": "Messages read by Gemini, and messages answered with plain keywords because the AI was off, too slow or over its free limit.",
+      "open": "AI settings",
+      "ai": "Read by the AI",
+      "fallback": "Keywords instead",
+      "rateLimited": "Free limit reached",
+      "allFallback": "No message was read by the AI. Check that GEMINI_API_KEY is set for n8n and that the AI is switched on.",
+      "lastError": "Last AI error ({{time}}):"
+    }
+  },
+  "aiPage": {
+    "title": "AI assistant",
+    "description": "How the bot reads customer messages with AI (Google Gemini), for each number.",
+    "managersOnly": "Only owners and admins can see the AI settings.",
+    "how1": "For every text message, the AI reads what the customer wants, the language they write in, and which of your keyword rules or FAQs answers it.",
+    "how2": "The bot only sends your own texts. The AI picks one; it never writes an answer itself. If it isn't sure enough, nothing is sent (or a person takes over, if you choose so below).",
+    "how3": "When the AI is off, too slow or over its free limit, the bot falls back to your keywords, like before.",
+    "privacy": "The free Gemini plan is for testing only: Google may use what is sent to improve its products. Customer names and phone numbers are never sent, but the message text is. Switch to a paid Gemini plan before real customers use the bot.",
+    "numberUsesShared": "This number uses the AI settings for all numbers (shown below).",
+    "numberHasOwn": "This number has its own AI settings.",
+    "sharedHint": "Numbers without their own settings use these.",
+    "useSharedDescription": "{{label}} will use the AI settings for all numbers again. Its own settings will be deleted.",
+    "numbersTitle": "Your numbers",
+    "numbersDescription": "Click a number to see or change its AI settings.",
+    "aiOn": "AI on",
+    "aiOff": "Keywords only",
+    "readOnlyShared": "This number uses the shared settings. Press “Use its own settings” to change them for this number only.",
+    "settingsTitle": "AI settings",
+    "settingsDescription": "What the AI knows about you and how careful it is.",
+    "enabled": "Read messages with AI",
+    "enabledHint": "Gemini reads each message. Keywords are used only if it fails.",
+    "disabledHint": "Off: only your keywords pick the answer.",
+    "businessDescription": "About your business",
+    "businessDescriptionPlaceholder": "Five-a-side football pitches in La Marsa, open 9:00 to midnight. Bookings by the hour.",
+    "businessDescriptionHint": "A few lines that help the AI understand your customers. Not sent to customers.",
+    "instructions": "Extra instructions",
+    "instructionsPlaceholder": "Customers often write in Tunisian with Latin letters. “terrain” means a pitch.",
+    "instructionsHint": "Tips on how your customers write, or what to watch for. The AI still only picks your own texts.",
+    "minConfidence": "How sure the AI must be",
+    "confidenceOption": "{{value}}% or more",
+    "minConfidenceHint": "Below this, the bot doesn't send the rule or FAQ it picked. Higher = fewer wrong answers, but more messages without an answer.",
+    "handoffWhenUnsure": "Hand over to a person when the AI is unsure",
+    "handoffWhenUnsureHint": "When a customer asks something and no rule or FAQ fits well enough, the chat goes to your team instead of staying unanswered.",
+    "extractFields": "Details to pick up",
+    "extractFieldsHint": "Shown to your team in the conversation (“What the bot understood”)."
   }
 }

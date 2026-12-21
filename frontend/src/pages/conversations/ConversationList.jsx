@@ -159,6 +159,7 @@ export function ConversationList({ businessId, selectedId }) {
                       status={status === 'all' && c.status !== 'open' ? t(`inbox.status.${c.status}`) : null}
                       person={c.handlingMode === 'human' ? (c.assigneeName ?? t('handoff.needsPersonTag')) : null}
                       waiting={c.handlingMode === 'human' && !c.assignedMemberId}
+                      ai={c.ai}
                     />
                   </div>
                 </NavLink>
@@ -180,11 +181,26 @@ export function ConversationList({ businessId, selectedId }) {
 
 // Small grey line under the preview: which number it came in on, and the status in "All".
 // M12: person = who handles it when the bot doesn't ("Needs a person" when nobody does yet).
-function ConversationTags({ number, status, person, waiting }) {
+// ai = what n8n understood from the last customer message (intent, urgent).
+const QUIET_INTENTS = new Set(['other', 'greeting', 'thanks_bye']);
+function ConversationTags({ number, status, person, waiting, ai }) {
   const { t } = useTranslation();
-  if (!number && !status && !person) return null;
+  const intent = ai && !QUIET_INTENTS.has(ai.intent) ? ai.intent : null;
+  const urgent = Boolean(ai?.urgent);
+  if (!number && !status && !person && !intent && !urgent) return null;
   return (
     <p className="mt-1 flex items-center gap-1.5 text-xs text-slate-400">
+      {urgent && (
+        <span className="flex items-center gap-1 rounded bg-red-50 px-1.5 py-0.5 font-medium text-red-700">
+          <span className="size-1.5 rounded-full bg-red-500" aria-hidden />
+          {t('ai.urgent')}
+        </span>
+      )}
+      {intent && (
+        <span className="truncate rounded bg-violet-50 px-1.5 py-0.5 text-violet-700" title={t('ai.intentTitle')}>
+          {t(`ai.intent.${intent}`)}
+        </span>
+      )}
       {person && (
         <span className={cn('flex min-w-0 items-center gap-1 rounded px-1.5 py-0.5', waiting ? 'bg-amber-100 text-amber-800' : 'bg-sky-50 text-sky-700')}>
           <UserRound className="size-3 shrink-0" aria-hidden />

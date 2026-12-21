@@ -5,6 +5,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { historyKey, qrKey, removeAccountFromCache, upsertAccount } from '../whatsapp/useWhatsApp.js';
 import { overviewKey } from '../overview/useOverview.js';
 import { applyStreamEvent } from '../conversations/useConversations.js';
+import { analysisKey } from '../ai/useAi.js';
 
 export function useBusinessStream(businessId) {
   const queryClient = useQueryClient();
@@ -34,8 +35,10 @@ export function useBusinessStream(businessId) {
     on('whatsapp.removed', ({ id }) => removeAccountFromCache(queryClient, businessId, id));
     on('whatsapp.qr', (qr) => queryClient.setQueryData(qrKey(qr.accountId), qr));
     // A message arrived (or was typed on the business phone): counters changed.
+    // Also sent after n8n reported what it understood (the thread's AI panel).
     on('conversation.updated', (conversation) => {
       queryClient.invalidateQueries({ queryKey: overviewKey(businessId) });
+      if (conversation?.id) queryClient.invalidateQueries({ queryKey: analysisKey(businessId, conversation.id) });
       applyStreamEvent(queryClient, businessId, 'conversation.updated', conversation);
     });
     // The inbox (M6): new messages, ticks, and removed duplicates.

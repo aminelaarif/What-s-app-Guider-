@@ -97,11 +97,19 @@ const WITH_CUSTOMER = Prisma.sql`
          cu.language AS customer_language,
          cu.welcomed_at AS customer_welcomed_at,
          COALESCE(am.display_name, au.full_name) AS assignee_name,
+         la.intent AS ai_intent,
+         la.urgent AS ai_urgent,
          ${Prisma.raw(isoMicros('c.last_message_at'))} AS sort_key
   FROM conversations c
   JOIN customers cu ON cu.business_id = c.business_id AND cu.id = c.customer_id
   LEFT JOIN business_members am ON am.business_id = c.business_id AND am.id = c.assigned_member_id
-  LEFT JOIN users au ON au.id = am.user_id`;
+  LEFT JOIN users au ON au.id = am.user_id
+  -- What n8n understood from the latest customer message (inbox chip).
+  LEFT JOIN LATERAL (
+    SELECT ma.intent, ma.urgent FROM message_analyses ma
+    WHERE ma.business_id = c.business_id AND ma.conversation_id = c.id
+    ORDER BY ma.created_at DESC, ma.id DESC LIMIT 1
+  ) la ON true`;
 
 export async function findWithCustomer(businessId, conversationId, { trx } = {}) {
   const rows = await (trx ?? prisma).$queryRaw`

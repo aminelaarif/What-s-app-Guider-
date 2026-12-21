@@ -1,19 +1,22 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { normalize } from '../../src/lib/textNormalize.js';
-import { cleanKeywords, findConflicts, findMatches, keywordMatches } from '../../src/modules/replies/matcher.js';
+import { normalize } from '../src/normalize.js';
+import { findKeywordMatch, keywordMatches } from '../src/keywords.js';
 
 const m = (text, keyword, type) => keywordMatches(normalize(text), normalize(keyword), type);
 
+// An item as it comes in the webhook settings (keywords already normalized by the backend).
 let n = 0;
-function item({ kind = 'faq', keywords, matchType = 'contains_any', priority = 0, accountId = null, isEnabled = true, createdAt } = {}) {
+function item({ kind = 'faq', keywords, matchType = 'contains_any', priority = 0, own = false, createdAt, action = 'reply_text' } = {}) {
   n += 1;
-  const { keywords: kws, normalized } = cleanKeywords(keywords);
   return {
-    kind, id: `${kind}-${n}`, accountId, keywords: kws, keywordsNormalized: normalized, matchType, priority, isEnabled,
-    createdAt: createdAt ?? new Date(Date.UTC(2026, 0, 1, 0, n)),
+    kind, id: `${kind}-${n}`, own_number: own, keywords, keywords_normalized: keywords.map(normalize), match_type: matchType, priority, action,
+    created_at: (createdAt ?? new Date(Date.UTC(2026, 0, 1, 0, n))).toISOString(),
   };
 }
+// The webhook settings of one number holding these items.
+const settingsOf = (items) => ({ keyword_rules: items.filter((i) => i.kind === 'keyword'), faqs: items.filter((i) => i.kind === 'faq') });
+const findMatches = (text, items) => findKeywordMatch(text, settingsOf(items));
 
 describe('keywordMatches', () => {
   it('matches whole words anywhere, whatever the case, accents or punctuation', () => {
@@ -51,7 +54,7 @@ describe('keywordMatches', () => {
   });
 });
 
-describe('findMatches: who answers', () => {
+describe('findKeywordMatch: who answers (the fallback)', () => {
   it('returns nothing for empty text or no match', () => {
     assert.equal(findMatches('👍', [item({ keywords: ['prix'] })]).winner, null);
     assert.equal(findMatches('bonjour', [item({ keywords: ['prix'] })]).winner, null);
@@ -59,55 +62,29 @@ describe('findMatches: who answers', () => {
   it('keyword rules beat FAQs, even with a lower priority', () => {
     const faq = item({ keywords: ['prix'], priority: 100 });
     const rule = item({ kind: 'keyword', keywords: ['prix'], priority: 0 });
-    const r = findMatches('prix ?', [faq, rule]);
-    assert.equal(r.winner.id, rule.id);
-    assert.equal(r.candidates[1].lostBecause, 'rule_beats_faq');
+    assert.equal(findMatches('prix ?', [faq, rule]).winner.id, rule.id);
   });
   it('then higher priority, then this number before all numbers, then longer keyword, then older', () => {
     const low = item({ keywords: ['prix'], priority: 1 });
     const high = item({ keywords: ['prix'], priority: 5 });
     assert.equal(findMatches('prix', [low, high]).winner.id, high.id);
-    assert.equal(findMatches('prix', [low, high]).candidates[1].lostBecause, 'lower_priority');
 
     const shared = item({ keywords: ['prix'] });
-    const own = item({ keywords: ['prix'], accountId: 'A' });
-    const onA = findMatches('prix', [shared, own], { accountId: 'A' });
-    assert.equal(onA.winner.id, own.id);
-    assert.equal(onA.candidates[1].lostBecause, 'number_specific_first');
-    assert.equal(findMatches('prix', [shared, own], { accountId: 'B' }).winner.id, shared.id, 'not on another number');
-    assert.equal(findMatches('prix', [shared, own]).candidates.length, 1, 'no number = all-numbers items only');
+    const own = item({ keywords: ['prix'], own: true });
+    assert.equal(findMatches('prix', [shared, own]).winner.id, own.id);
 
     const short = item({ keywords: ['prix'] });
     const long = item({ keywords: ['prix terrain'] });
-    const r = findMatches('le prix terrain', [short, long]);
-    assert.equal(r.winner.id, long.id);
-    assert.equal(r.candidates[1].lostBecause, 'shorter_keyword');
+    assert.equal(findMatches('le prix terrain', [short, long]).winner.id, long.id);
 
     const older = item({ keywords: ['prix'], createdAt: new Date('2026-01-01') });
     const newer = item({ keywords: ['prix'], createdAt: new Date('2026-02-01') });
     assert.equal(findMatches('prix', [newer, older]).winner.id, older.id);
-    assert.equal(findMatches('prix', [newer, older]).candidates[1].lostBecause, 'newer');
   });
-  it('skips switched-off items and reports the keyword found', () => {
-    const off = item({ keywords: ['prix'], isEnabled: false });
+  it('reports the keyword found', () => {
     const on = item({ keywords: ['tarif', 'Prix', '9adeh'] });
-    const r = findMatches('9adeh?', [off, on]);
+    const r = findMatches('9adeh?', [on]);
     assert.equal(r.winner.id, on.id);
     assert.deepEqual(r.winner.match, { keyword: '9adeh', normalized: '9adeh' });
-  });
-});
-
-describe('cleanKeywords and findConflicts', () => {
-  it('drops blanks and duplicates after normalizing', () => {
-    assert.deepEqual(cleanKeywords(['Prix', 'prix!', ' ', '👍', 'قَدَّاش', 'قداش']), { keywords: ['Prix', 'قَدَّاش'], normalized: ['prix', 'قداش'] });
-  });
-  it('warns about the same keyword at the same priority and scope', () => {
-    const a = item({ keywords: ['prix', 'tarif'] });
-    const b = item({ keywords: ['PRIX'] });
-    const c = item({ keywords: ['prix'], priority: 3 }); // other priority: decided
-    const d = item({ keywords: ['prix'], accountId: 'A' }); // other scope: decided
-    const e = item({ kind: 'keyword', keywords: ['prix'] }); // other kind: rules win
-    const f = item({ keywords: ['prix'], isEnabled: false });
-    assert.deepEqual(findConflicts([a, b, c, d, e, f]), [{ keyword: 'prix', ids: [a.id, b.id] }]);
   });
 });

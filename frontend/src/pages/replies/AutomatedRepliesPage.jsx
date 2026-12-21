@@ -1,8 +1,9 @@
-// Automated replies (M10): how the bot picks what to answer, in order, with a
-// link to each kind of reply, and the "Test a message" tool.
+// Automated replies (M10): how the bot picks what to answer (the AI in n8n
+// reads the message and picks one of your replies), with a link to each kind
+// of reply, and the "Test a message" tool.
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { ArrowRight, CircleHelp, Hand, Moon, Tag } from 'lucide-react';
+import { ArrowRight, CircleHelp, Hand, Moon, Sparkles, Tag } from 'lucide-react';
 import { PageHeader } from '../../components/ui/PageHeader.jsx';
 import { Card, CardHeader } from '../../components/ui/Card.jsx';
 import { Alert } from '../../components/ui/Alert.jsx';
@@ -25,6 +26,7 @@ export function AutomatedRepliesPage() {
   const active = (items) => (items ?? []).filter((i) => i.isEnabled && (!selected || !i.accountId || i.accountId === selected)).length;
   const steps = [
     { key: 'welcome', icon: Hand, to: 'welcome-messages' },
+    { key: 'ai', icon: Sparkles, to: 'ai-assistant' },
     { key: 'keyword', icon: Tag, to: 'keyword-rules', count: rules.data && active(rules.data) },
     { key: 'faq', icon: CircleHelp, to: 'faqs', count: faqs.data && active(faqs.data) },
     { key: 'away', icon: Moon, to: 'away-messages' },

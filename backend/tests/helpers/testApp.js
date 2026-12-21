@@ -42,7 +42,8 @@ async function ensureTestDatabase() {
   }
 }
 
-export async function setupTestApp() {
+// automation: options for the automation routes (e.g. callN8nFn, a fake n8n for "Test a message").
+export async function setupTestApp({ automation } = {}) {
   await ensureTestDatabase();
   await migrate(process.env.DATABASE_URL);
   const logger = createLogger('test');
@@ -52,7 +53,7 @@ export async function setupTestApp() {
   const commandsQueue = createQueue(QUEUES.commands);
   const outboundQueue = createQueue(QUEUES.outbound);
   const deliveryQueue = createDeliveryQueue();
-  const { publicApp, internalApp } = createApps({ redis, logger, broker, commandsQueue, outboundQueue });
+  const { publicApp, internalApp } = createApps({ redis, logger, broker, commandsQueue, outboundQueue, automation });
   const closers = [];
 
   return {

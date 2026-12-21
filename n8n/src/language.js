@@ -1,6 +1,10 @@
-// Guessing which language a customer writes in (M8, "Customer Identification").
+// Language rules that need no AI (workflow 15):
+//   - parseLanguageChoice: the answer to the numbered language list ("2")
+//   - languageRequest: the message IS a language name ("français", "tounsi")
+//   - detectLanguage: a guess from the words, used only by the keyword
+//     fallback (when Gemini answers, Gemini detects the language)
 //
-// This is NOT a general language detector. It only has to tell apart the four
+// detectLanguage is NOT a general language detector. It only has to tell apart the four
 // languages the platform supports, in short chat messages, and it must be easy
 // to read and to test. So it uses word lists and a few simple signals:
 //
@@ -13,7 +17,7 @@
 // language or the business default instead. A wrong guess is worse than none.
 //
 // Everything works on normalize()'d text (lowercase, no accents, no punctuation).
-import { normalize } from './textNormalize.js';
+import { normalize } from './normalize.js';
 
 const ARABIC_LETTER = /[\u0600-\u06FF]/;
 const LATIN_LETTER = /[a-z]/;

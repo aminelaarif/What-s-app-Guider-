@@ -42,13 +42,3 @@ export function useToggleReplyItem(businessId, kind) {
 export function useDeleteReplyItem(businessId, kind) {
   return useItemMutation(businessId, kind, (id) => api(`${base(businessId, kind)}/${id}`, { method: 'DELETE' }));
 }
-
-// "Test a message": which rule or FAQ would answer, and why. Sends nothing.
-export function useTestMatch(businessId) {
-  return useMutation({
-    mutationFn: ({ text, accountId, language }) => api(`/businesses/${businessId}/automation/test-match`, {
-      method: 'POST',
-      body: { text, accountId: accountId || null, language: language || null },
-    }),
-  });
-}

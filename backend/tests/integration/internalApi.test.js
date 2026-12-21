@@ -143,7 +143,7 @@ describe('internal API: errors and ack', () => {
     const { r, token } = await setup();
     const auth = (req) => req.set('Authorization', `Bearer ${KEY()}`).set('X-Context-Token', token);
     const err = await auth(api().post('/internal/v1/automation/errors')).send({
-      event_id: r.event.id, workflow_name: '80-send-message', node_name: 'HTTP: send', error_code: 'HTTP_500',
+      event_id: r.event.id, workflow_name: '80 Act', node_name: 'HTTP: send', error_code: 'HTTP_500',
       message: 'Request failed with status code 500', details: { attempts: 3 },
     });
     assert.equal(err.status, 201);

@@ -5,17 +5,18 @@ import { AppError, errors } from '../../lib/errors.js';
 import { validate } from '../../middleware/validate.js';
 import { requireContextToken, requireInternalKey } from './internal.auth.js';
 import {
-  ackBody, awayQuery, customerLanguageBody, errorBody, faqsQuery, handoffBody, internalIdempotencyKey, matchBody, sendBody, welcomeQuery, workflowErrorBody,
+  ackBody, analysisBody, errorBody, handoffBody, internalIdempotencyKey, sendBody, workflowErrorBody,
 } from './internal.schemas.js';
 import { loadContext } from './events.service.js';
 import * as eventsRepo from './webhookEvents.repository.js';
-import { botText, languageMenuText } from './botTexts.js';
+import { languageMenuText } from './botTexts.js';
 import { prisma } from '../../lib/db.js';
 import * as welcomeRepo from '../welcome/welcome.repository.js';
-import { fillPlaceholders, menuLanguages, pickTemplate } from '../welcome/welcome.service.js';
-import { availabilityFor, awayDecision, fillAwayText } from '../availability/availability.service.js';
-import { loadMatchable, matchMessage, pickText, toItem } from '../replies/replies.service.js';
+import { menuLanguages } from '../welcome/welcome.service.js';
+import { availabilityFor } from '../availability/availability.service.js';
+import { itemAnswersOn, pickText, toItem } from '../replies/replies.service.js';
 import * as repliesRepo from '../replies/replies.repository.js';
+import * as aiRepo from '../ai/ai.repository.js';
 import { transaction } from '../../lib/db.js';
 import * as handoffRepo from '../handoff/handoff.repository.js';
 import { handoffText, settingsFor, toHuman } from '../handoff/handoff.service.js';
@@ -26,25 +27,22 @@ import { fillTemplate } from '../../lib/template.js';
 // automation_source of a reply → which counter its automation_ref belongs to (M10).
 const REF_KINDS = { faq: 'faq', keyword: 'keyword' };
 
-// The customer of the token's conversation (the token decides, never the body).
-async function tokenCustomer(ctx) {
-  const conversation = await prisma.conversations.findFirst({
-    where: { business_id: ctx.businessId, id: ctx.conversationId },
-    select: { customer_id: true },
-  });
-  if (!conversation) throw errors.notFound('Conversation');
-  return prisma.customers.findFirst({ where: { business_id: ctx.businessId, id: conversation.customer_id } });
-}
-
-// The token's conversation with its customer, and the opening hours of its number (M9).
-async function tokenConversationAvailability(ctx) {
+// The token's conversation (the token decides, never the body).
+async function tokenConversation(ctx) {
   const conversation = await prisma.conversations.findFirst({ where: { business_id: ctx.businessId, id: ctx.conversationId } });
   if (!conversation) throw errors.notFound('Conversation');
-  const [customer, availability] = await Promise.all([
-    prisma.customers.findFirst({ where: { business_id: ctx.businessId, id: conversation.customer_id } }),
-    availabilityFor(ctx.business, conversation.whatsapp_account_id),
-  ]);
-  return { conversation, customer, availability };
+  return conversation;
+}
+
+// n8n's choice of FAQ or keyword rule is checked, never trusted: it must be
+// enabled and allowed to answer on the number of the token's conversation.
+async function checkRef(ctx, kind, id) {
+  const conversation = await tokenConversation(ctx);
+  const row = await itemAnswersOn(kind, ctx.businessId, id, conversation.whatsapp_account_id);
+  if (!row) {
+    throw new AppError(422, 'AUTOMATION_REF_NOT_ON_NUMBER', `This ${kind === 'faq' ? 'FAQ' : 'keyword rule'} doesn't answer on this WhatsApp number (or is switched off).`);
+  }
+  return row;
 }
 
 export function internalRouter({ outbound, limiters, logger, broker }) {
@@ -67,109 +65,6 @@ export function internalRouter({ outbound, limiters, logger, broker }) {
     const context = await loadContext(req.ctx.businessId, req.ctx.conversationId);
     if (!context) throw errors.notFound('Conversation');
     res.json({ event_id: req.ctx.eventId, ...context });
-  });
-
-  // M8: the welcome text to send, in `language` if the business wrote one,
-  // otherwise in its default language (see welcome.service.js), placeholders filled.
-  router.get('/welcome', validate({ query: welcomeQuery }), async (req, res) => {
-    const business = req.ctx.business;
-    const [customer, templates] = await Promise.all([tokenCustomer(req.ctx), welcomeRepo.listForBusiness(business.id)]);
-    const template = pickTemplate(templates, {
-      language: req.validatedQuery.language ?? customer?.language ?? business.default_language,
-      defaultLanguage: business.default_language,
-    });
-    if (!template) throw new AppError(404, 'NO_WELCOME_MESSAGE', 'This business has no welcome message switched on.');
-    res.json({
-      language: template.language,
-      text: fillPlaceholders(template.body, {
-        customerName: customer?.display_name || customer?.profile_name,
-        businessName: business.name,
-      }),
-      already_welcomed: Boolean(customer?.welcomed_at),
-    });
-  });
-
-  // M9: the away message to send now, for the number of the token's conversation.
-  // { send: true, kind, language, text } or { send: false, kind, reason }
-  // (reason: 'open', 'no_text' or 'recently_sent').
-  router.get('/away', validate({ query: awayQuery }), async (req, res) => {
-    const business = req.ctx.business;
-    const { conversation, customer, availability } = await tokenConversationAvailability(req.ctx);
-    const language = req.validatedQuery.language ?? customer?.language ?? business.default_language;
-    const decision = awayDecision({ availability, conversation, language, defaultLanguage: business.default_language });
-    if (!decision.allowed) return res.json({ send: false, kind: decision.kind, reason: decision.reason });
-    res.json({
-      send: true,
-      kind: decision.kind,
-      language: decision.message.language,
-      text: fillAwayText(decision.message.body, {
-        language: decision.message.language,
-        business,
-        customerName: customer?.display_name || customer?.profile_name,
-        status: availability.status,
-      }),
-    });
-  });
-
-  // M10: which keyword rule or FAQ answers this message, on the number of the
-  // token's conversation, with the reply text in `language` (else the
-  // customer's saved language, else the business default) and placeholders filled.
-  // { matched: false } or { matched: true, kind: 'keyword' | 'faq', id, label,
-  //   keyword, action_type, reply: { language, text, fell_back } }.
-  // Rules beat FAQs; see replies/matcher.js for the full order. Nothing is counted
-  // here: the counter goes up when the reply is sent (automation_ref).
-  router.post('/automation/match', validate({ body: matchBody }), async (req, res) => {
-    const business = req.ctx.business;
-    const conversation = await prisma.conversations.findFirst({ where: { business_id: business.id, id: req.ctx.conversationId } });
-    if (!conversation) throw errors.notFound('Conversation');
-    const customer = await prisma.customers.findFirst({ where: { business_id: business.id, id: conversation.customer_id } });
-    const language = req.body.language ?? customer?.language ?? business.default_language;
-    const result = await matchMessage(business, {
-      accountId: conversation.whatsapp_account_id,
-      text: req.body.text,
-      language,
-      customerName: customer?.display_name || customer?.profile_name,
-    });
-    const w = result.winner;
-    // A handoff rule (M12) may have no text of its own: it still wins.
-    if (!w || (!w.reply && w.actionType !== 'handoff')) return res.json({ matched: false, text_normalized: result.textNormalized });
-    res.json({
-      matched: true,
-      kind: w.kind,
-      id: w.id,
-      label: w.label,
-      keyword: w.keyword,
-      action_type: w.kind === 'keyword' ? w.actionType : 'faq_answer',
-      reply: w.reply ? { language: w.reply.language, text: w.reply.text, fell_back: w.reply.fellBack } : null,
-      other_matches: result.candidates.length - 1,
-      text_normalized: result.textNormalized,
-    });
-  });
-
-  // M10: every enabled FAQ that answers on this conversation's number, in
-  // `language` (else the customer's, else the default; each FAQ falls back to
-  // the languages it has). For workflows with their own logic, like the AI step later.
-  router.get('/faqs', validate({ query: faqsQuery }), async (req, res) => {
-    const business = req.ctx.business;
-    const conversation = await prisma.conversations.findFirst({ where: { business_id: business.id, id: req.ctx.conversationId } });
-    if (!conversation) throw errors.notFound('Conversation');
-    const customer = await prisma.customers.findFirst({ where: { business_id: business.id, id: conversation.customer_id } });
-    const language = req.validatedQuery.language ?? customer?.language ?? business.default_language;
-    const items = (await loadMatchable(business.id, conversation.whatsapp_account_id)).filter((i) => i.kind === 'faq');
-    res.json({
-      language,
-      faqs: items.map((item) => {
-        const picked = pickText(item, { language, defaultLanguage: business.default_language });
-        return {
-          id: item.id,
-          language: picked?.language ?? null,
-          question: picked?.label ?? '',
-          answer: picked?.text ?? '',
-          keywords: item.keywords,
-          for_this_number_only: item.accountId !== null,
-        };
-      }),
-    });
   });
 
   // M8: the numbered language list for a new customer, sent before the welcome.
@@ -216,25 +111,62 @@ export function internalRouter({ outbound, limiters, logger, broker }) {
     res.json({ send: true, text: languageMenuText(options, { businessName: business.name, retry: askCount > 1 }), options });
   });
 
-  // M8: saves the language automatic replies use for this customer.
-  // Answers with a short confirmation in that language, for when the customer
-  // asked for it ("français") and nothing else is being sent.
-  router.post('/customer/language', validate({ body: customerLanguageBody }), async (req, res) => {
+  // AI: what n8n understood from the event's message and what it did
+  // (Gemini, the keyword fallback, or a fixed check). Stored once per event
+  // (a retry answers duplicate: true), shown live in the dashboard. Saves the
+  // customer's language: a choice or a request always, a guess only if none
+  // is saved yet. A FAQ or rule that can't answer on this number is dropped.
+  router.post('/ai/analysis', validate({ body: analysisBody }), async (req, res) => {
+    if (!req.ctx.eventId) throw errors.badRequest('This token is not linked to an event.');
     const business = req.ctx.business;
-    const { language, only_if_empty: onlyIfEmpty } = req.body;
-    if (!business.enabled_languages.includes(language)) {
-      throw new AppError(422, 'LANGUAGE_NOT_ENABLED', `This business doesn't use ${language}. Enabled: ${business.enabled_languages.join(', ')}.`);
+    const b = req.body;
+    const event = await prisma.webhook_events.findFirst({ where: { business_id: business.id, id: req.ctx.eventId } });
+    if (!event?.message_id) throw errors.notFound('Event');
+    const conversation = await tokenConversation(req.ctx);
+    if (b.language && !business.enabled_languages.includes(b.language)) {
+      throw new AppError(422, 'LANGUAGE_NOT_ENABLED', `This business doesn't use ${b.language}. Enabled: ${business.enabled_languages.join(', ')}.`);
     }
-    const customer = await tokenCustomer(req.ctx);
-    if (!customer) throw errors.notFound('Customer');
-    const { count } = await prisma.customers.updateMany({
-      where: { business_id: business.id, id: customer.id, ...(onlyIfEmpty ? { language: null } : {}) },
-      data: { language, updated_at: new Date() },
+    let match = b.match;
+    if (match && !(await itemAnswersOn(match.kind, business.id, match.id, conversation.whatsapp_account_id))) match = null;
+
+    const { row, created } = await aiRepo.insertAnalysis(business.id, {
+      webhook_event_id: event.id,
+      message_id: event.message_id,
+      conversation_id: conversation.id,
+      whatsapp_account_id: conversation.whatsapp_account_id,
+      source: b.source,
+      language: b.language,
+      language_source: b.language_source,
+      intent: b.intent,
+      match_kind: match?.kind ?? null,
+      match_id: match?.id ?? null,
+      confidence: match?.confidence ?? b.confidence ?? null,
+      wants_human: b.wants_human,
+      entities: b.entities,
+      sentiment: b.sentiment,
+      urgent: b.urgent,
+      summary: b.summary,
+      actions: b.actions,
+      model: b.model,
+      latency_ms: b.latency_ms,
+      error: b.error,
     });
-    res.json({
-      language: count ? language : customer.language,
-      saved: count > 0,
-      confirmation_text: botText('languageSaved', language),
+
+    let languageSaved = false;
+    if (created && b.language && b.language_source && ['choice', 'request', 'detected'].includes(b.language_source)) {
+      const onlyIfEmpty = b.language_source === 'detected';
+      const { count } = await prisma.customers.updateMany({
+        where: { business_id: business.id, id: conversation.customer_id, ...(onlyIfEmpty ? { language: null } : {}) },
+        data: { language: b.language, updated_at: new Date() },
+      });
+      languageSaved = count > 0;
+    }
+    if (created) await publishConversation(broker, business.id, conversation.id);
+    res.status(created ? 201 : 200).json({
+      id: row.id,
+      duplicate: !created,
+      match_accepted: Boolean(match) || !b.match,
+      language_saved: languageSaved,
     });
   });
 
@@ -250,9 +182,14 @@ export function internalRouter({ outbound, limiters, logger, broker }) {
       }
       // M9: an away message goes out at most once per conversation in the
       // number's interval (default 4 h), even if two events ask at once.
-      const claimAwayMinutes = req.body.automation_source === 'away'
-        ? (await tokenConversationAvailability(req.ctx)).availability.settings.awayIntervalMinutes
-        : null;
+      let claimAwayMinutes = null;
+      if (req.body.automation_source === 'away') {
+        const conversation = await tokenConversation(req.ctx);
+        claimAwayMinutes = (await availabilityFor(req.ctx.business, conversation.whatsapp_account_id)).settings.awayIntervalMinutes;
+      }
+      // A FAQ or keyword rule behind this reply must answer on this number.
+      const refKind = REF_KINDS[req.body.automation_source];
+      if (refKind && req.body.automation_ref) await checkRef(req.ctx, refKind, req.body.automation_ref);
       try {
         const { message, created } = await outbound.sendText(req.ctx.businessId, req.ctx.conversationId, {
           body: req.body.text,
@@ -267,7 +204,6 @@ export function internalRouter({ outbound, limiters, logger, broker }) {
           idempotencyKey: `n8n:${parsedKey.data}`,
         });
         // M10: one more "times sent" for the FAQ or rule behind this reply (not for retries).
-        const refKind = REF_KINDS[req.body.automation_source];
         if (created && refKind && req.body.automation_ref) {
           await repliesRepo.recordHit(refKind, req.ctx.businessId, req.body.automation_ref);
         }
@@ -314,9 +250,9 @@ export function internalRouter({ outbound, limiters, logger, broker }) {
     const customer = await prisma.customers.findFirst({ where: { business_id: business.id, id: conversation.customer_id } });
     const language = req.body.language ?? customer?.language ?? business.default_language;
 
+    const rule = ruleId ? await checkRef(req.ctx, 'keyword', ruleId) : null;
     let text = null;
     if (sendMessage) {
-      const rule = ruleId ? await repliesRepo.find('keyword', business.id, ruleId) : null;
       const own = rule ? pickText(toItem('keyword', rule), { language, defaultLanguage: business.default_language }) : null;
       if (own) {
         text = fillTemplate(own.text, { customer_name: customer?.display_name || customer?.profile_name, business_name: business.name });

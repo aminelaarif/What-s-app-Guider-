@@ -3,7 +3,7 @@ import { describe, it, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import request from 'supertest';
 import { registerUser, setupTestApp } from '../helpers/testApp.js';
-import { connectedAccount, customer, gatewayMessage, inboundService } from '../helpers/whatsapp.js';
+import { connectedAccount, customer, deliveredPayload, gatewayMessage, inboundService } from '../helpers/whatsapp.js';
 import { env } from '../../src/config/env.js';
 import { issueContextToken } from '../../src/lib/contextToken.js';
 
@@ -135,63 +135,33 @@ describe('FAQs and keyword rules: dashboard API', () => {
   });
 });
 
-describe('test-match (dashboard tool)', () => {
-  it('shows which item answers, in which language, and why the others lost', async () => {
-    const { owner, numberA } = await setup();
-    const url = `/api/v1/businesses/${owner.businessId}/automation/test-match`;
-    const faq = (await post(owner, faqs(owner), PRICES)).body;
-    const ownFaq = (await post(owner, faqs(owner), { ...PRICES, accountId: numberA, keywords: ['9adeh'], translations: [{ language: 'ar-TN', question: 'Prix A', answer: 'Numéro A: 35 DT' }] })).body;
-
-    const fr = await post(owner, url, { text: 'Bonjour, quel est le prix ?' });
-    assert.equal(fr.status, 200);
-    assert.equal(fr.body.language, 'fr');
-    assert.equal(fr.body.languageSource, 'detected');
-    assert.equal(fr.body.winner.id, faq.id);
-    assert.equal(fr.body.winner.kind, 'faq');
-    assert.equal(fr.body.winner.keyword, 'prix');
-    assert.equal(fr.body.winner.reply.text, 'Bonjour, un terrain coûte 40 DT/heure chez Padel Club.');
-
-    // Arabizi and Arabic both match; on number A its own FAQ wins at equal priority.
-    const arabizi = await post(owner, url, { text: 'aslema 9adeh?', accountId: numberA });
-    assert.equal(arabizi.body.language, 'ar-TN');
-    assert.equal(arabizi.body.winner.id, ownFaq.id);
-    assert.deepEqual(arabizi.body.candidates.map((c) => [c.id, c.lostBecause]), [[ownFaq.id, null], [faq.id, 'number_specific_first']]);
-    const arabic = await post(owner, url, { text: 'بقداش السوم؟' });
-    assert.equal(arabic.body.winner.id, faq.id);
-    assert.equal(arabic.body.winner.reply.text, 'التيران ب 40 دينار في الساعة.');
-
-    // A keyword rule beats the FAQ; language chosen by hand.
-    const rule = (await post(owner, rules(owner), { name: 'Promo', keywords: ['prix'], replies: [{ language: 'fr', body: 'Promo: -20% ce mois-ci !' }] })).body;
-    const withRule = await post(owner, url, { text: 'prix', language: 'en' });
-    assert.equal(withRule.body.languageSource, 'chosen');
-    assert.equal(withRule.body.winner.id, rule.id);
-    assert.deepEqual(withRule.body.winner.reply, { language: 'fr', fellBack: true, text: 'Promo: -20% ce mois-ci !' });
-    assert.equal(withRule.body.candidates[1].lostBecause, 'rule_beats_faq');
-
-    assert.equal((await post(owner, url, { text: 'merci' })).body.winner, null);
-    assert.equal(await t.prisma.faq_items.count({ where: { hit_count: { gt: 0 } } }), 0, 'testing counts nothing');
-  });
-});
-
-describe('answering customers (n8n)', () => {
-  it('match → send with automation_ref counts one hit; the event says if replies are allowed', async () => {
-    const { owner, numberA, numberB, write, gw } = await setup();
+describe('FAQs and keyword rules for n8n (per number)', () => {
+  it('the webhook settings carry what answers on the number, texts filled, per language', async () => {
+    const { owner, numberA, numberB, write } = await setup();
     const faq = (await post(owner, faqs(owner), PRICES)).body;
     const onlyB = (await post(owner, rules(owner), { name: 'Parking B', accountId: numberB, keywords: ['parking'], replies: [{ language: 'fr', body: 'Parking gratuit devant le club.' }] })).body;
+    await post(owner, faqs(owner), { ...PRICES, isEnabled: false, keywords: ['off'] });
 
+    const onA = (await deliveredPayload((await write(numberA, 'Bonsoir, quel est le prix ?')).event)).settings;
+    assert.deepEqual(onA.faqs.map((f) => f.id), [faq.id], 'switched-off items are left out');
+    assert.deepEqual(onA.keyword_rules, [], 'the rule for number B does not answer on A');
+    assert.equal(onA.faqs[0].own_number, false);
+    assert.deepEqual(onA.faqs[0].keywords_normalized, ['prix', 'tarif', 'price', '9adeh', 'قداش', 'سوم']);
+    assert.deepEqual(onA.faqs[0].texts.fr, { question: 'Quels sont vos prix ?', answer: 'Bonjour Sami, un terrain coûte 40 DT/heure chez Padel Club.' });
+    assert.deepEqual(Object.keys(onA.faqs[0].texts).sort(), ['ar-TN', 'en', 'fr']);
+
+    const onB = (await deliveredPayload((await write(numberB, 'parking ?', customer(2, 'Lina'))).event)).settings;
+    assert.deepEqual(onB.keyword_rules.map((x) => [x.id, x.action, x.own_number, x.replies.fr]), [[onlyB.id, 'reply_text', true, 'Parking gratuit devant le club.']]);
+  });
+
+  it('send with automation_ref counts one hit; an item of another number is refused', async () => {
+    const { owner, numberA, numberB, write, gw } = await setup();
+    const faq = (await post(owner, faqs(owner), PRICES)).body;
+    const onlyB = (await post(owner, rules(owner), { name: 'Parking B', accountId: numberB, keywords: ['parking'], replies: [{ language: 'fr', body: 'Parking gratuit.' }] })).body;
     const r = await write(numberA, 'Bonsoir, quel est le prix ?');
-    assert.equal(r.event.payload.flags.replies_allowed, true);
     const token = tokenFor(r);
-    const match = await internal('post', '/automation/match', token).send({ text: r.message.body, language: 'fr' });
-    assert.equal(match.status, 200);
-    assert.equal(match.body.matched, true);
-    assert.equal(match.body.kind, 'faq');
-    assert.equal(match.body.id, faq.id);
-    assert.equal(match.body.reply.text, 'Bonjour Sami, un terrain coûte 40 DT/heure chez Padel Club.');
-    assert.equal(match.body.reply.fell_back, false);
-
-    const send = (key) => internal('post', '/messages/send', token).set('Idempotency-Key', key)
-      .send({ type: 'text', text: match.body.reply.text, automation_source: 'faq', automation_ref: faq.id });
+    const send = (key, body) => internal('post', '/messages/send', token).set('Idempotency-Key', key)
+      .send({ type: 'text', text: 'Un terrain coûte 40 DT/heure.', automation_source: 'faq', automation_ref: faq.id, ...body });
     assert.equal((await send(`${r.event.id}:faq`)).status, 202);
     assert.equal((await send(`${r.event.id}:faq`)).status, 200, 'retry');
     assert.equal(gw.provider.sent.length, 1);
@@ -199,32 +169,31 @@ describe('answering customers (n8n)', () => {
     assert.equal(row.hit_count, 1, 'a retry is not a second hit');
     assert.ok(row.last_hit_at);
 
-    // The rule for number B doesn't answer on A, but does on B (in the customer's saved language).
-    assert.equal((await internal('post', '/automation/match', token).send({ text: 'parking ?' })).body.matched, false);
-    const onB = await write(numberB, 'parking ?', customer(2, 'Lina'));
-    const viaB = await internal('post', '/automation/match', tokenFor(onB)).send({ text: 'parking ?' });
-    assert.equal(viaB.body.kind, 'keyword');
-    assert.equal(viaB.body.id, onlyB.id);
-    assert.equal(viaB.body.action_type, 'reply_text');
-
-    // GET /faqs: what the AI step will read later.
-    const list = await internal('get', '/faqs?language=en', token);
-    assert.deepEqual(list.body.faqs.map((f) => [f.question, f.language]), [['What are your prices?', 'en']]);
+    // n8n (or Gemini) picked number B's rule for a message on number A: refused, nothing sent.
+    const wrong = await send(`${r.event.id}:keyword`, { automation_source: 'keyword', automation_ref: onlyB.id, text: 'Parking gratuit.' });
+    assert.equal(wrong.status, 422);
+    assert.equal(wrong.body.error.code, 'AUTOMATION_REF_NOT_ON_NUMBER');
+    // A switched-off FAQ is refused too.
+    await owner.agent.patch(`${faqs(owner)}/${faq.id}/enabled`).set('X-CSRF-Token', owner.csrf).send({ isEnabled: false });
+    assert.equal((await send(`${r.event.id}:faq2`)).status, 422);
+    assert.equal(gw.provider.sent.length, 1);
   });
 
-  it('while closed, replies follow the "keep answering" setting of the number', async () => {
+  it('while closed, the settings say whether the number keeps answering', async () => {
     const { owner, numberA, numberB, write } = await setup();
     const availability = `/api/v1/businesses/${owner.businessId}/availability`;
+    const hours = async (r) => (await deliveredPayload(r.event)).settings.hours;
     await owner.agent.put(`${availability}/hours`).set('X-CSRF-Token', owner.csrf).send({ hoursEnabled: true, weekly: [], holidays: [] });
-    const closed = await write(numberA, 'prix');
-    assert.equal(closed.event.payload.flags.replies_allowed, true, 'default: keep answering');
+    const closed = await hours(await write(numberA, 'prix'));
+    assert.equal(closed.is_open, false);
+    assert.equal(closed.replies_when_closed, true, 'default: keep answering');
 
     // Number B gets its own settings and stops answering while closed.
     await owner.agent.post(`${availability}/own?accountId=${numberB}`).set('X-CSRF-Token', owner.csrf).send({});
     const away = { manualAway: { on: false, until: null }, awayIntervalMinutes: 240, repliesWhenClosed: false, messages: [] };
     const saved = await owner.agent.put(`${availability}/away?accountId=${numberB}`).set('X-CSRF-Token', owner.csrf).send(away);
     assert.equal(saved.body.settings.repliesWhenClosed, false);
-    assert.equal((await write(numberB, 'prix', customer(2))).event.payload.flags.replies_allowed, false);
-    assert.equal((await write(numberA, 'prix', customer(3))).event.payload.flags.replies_allowed, true, 'A unchanged');
+    assert.equal((await hours(await write(numberB, 'prix', customer(2)))).replies_when_closed, false);
+    assert.equal((await hours(await write(numberA, 'prix', customer(3)))).replies_when_closed, true, 'A unchanged');
   });
 });

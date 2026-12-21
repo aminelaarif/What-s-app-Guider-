@@ -1,15 +1,14 @@
-// FAQs and keyword rules (M10): database rows → API objects, and the answer
-// to a message (which item wins, and its text in the customer's language).
-import { fillTemplate } from '../../lib/template.js';
-import { detectLanguage } from '../../lib/languageDetect.js';
+// FAQs and keyword rules (M10), per WhatsApp number: database rows → API
+// objects, and the items n8n gets in every webhook. n8n decides which one
+// answers a message (Gemini, or its keyword fallback); the backend never does.
 import * as repo from './replies.repository.js';
-import { findConflicts, findMatches } from './matcher.js';
+import { findConflicts } from './keywords.js';
 
 export const REPLY_PLACEHOLDERS = ['customer_name', 'business_name'];
 export const MAX_FAQS = 500;
 export const MAX_RULES = 300;
 
-// Rows → the shape the matcher and the API use.
+// Rows → the shape the API and the webhook settings use.
 export function toItem(kind, row) {
   const base = {
     kind,
@@ -54,63 +53,22 @@ export function pickText(item, { language, defaultLanguage }) {
   return chosen ? { ...chosen, fellBack: chosen.language !== language } : null;
 }
 
-// A label in the dashboard language when possible (FAQ question / rule name).
-function labelOf(item, language, defaultLanguage) {
-  if (item.kind === 'keyword') return item.name;
-  const t = item.translations.find((x) => x.language === language)
-    ?? item.translations.find((x) => x.language === defaultLanguage) ?? item.translations[0];
-  return t?.question ?? '';
-}
-
-// Every enabled item that can answer on this number (accountId null = items for all numbers only).
-export async function loadMatchable(businessId, accountId, { trx } = {}) {
+// Every enabled item that can answer on this number, rules and FAQs apart.
+// accountId null = only the items for all numbers.
+export async function loadForNumber(businessId, accountId, { trx } = {}) {
   const [faqs, rules] = await Promise.all([
     repo.list('faq', businessId, { accountId, enabledOnly: true, trx }),
     repo.list('keyword', businessId, { accountId, enabledOnly: true, trx }),
   ]);
-  return [...rules.map((r) => toItem('keyword', r)), ...faqs.map((f) => toItem('faq', f))];
+  return { rules: rules.map((r) => toItem('keyword', r)), faqs: faqs.map((f) => toItem('faq', f)) };
 }
 
-// The answer to `text` on this number, in `language`.
-// Returns { textNormalized, winner, candidates } where winner (or null) is
-// { kind, id, label, keyword, matchType, priority, accountId, reply: { language, text, fellBack } }.
-export async function matchMessage(business, { accountId, text, language, customerName }, { trx } = {}) {
-  const items = await loadMatchable(business.id, accountId, { trx });
-  const result = findMatches(text, items, { accountId });
-  const describe = (c) => ({
-    kind: c.kind,
-    id: c.id,
-    label: labelOf(c, language, business.default_language),
-    keyword: c.match.keyword,
-    matchType: c.matchType,
-    priority: c.priority,
-    accountId: c.accountId,
-    // M12: what a keyword rule does: reply_text or handoff.
-    actionType: c.kind === 'keyword' ? c.actionType : null,
-    lostBecause: c.lostBecause ?? null,
-  });
-  let winner = null;
-  if (result.winner) {
-    const picked = pickText(result.winner, { language, defaultLanguage: business.default_language });
-    winner = {
-      ...describe(result.winner),
-      reply: picked && {
-        language: picked.language,
-        fellBack: picked.fellBack,
-        text: fillTemplate(picked.text, { customer_name: customerName, business_name: business.name }),
-      },
-    };
-  }
-  return { textNormalized: result.text, winner, candidates: result.candidates.map(describe) };
-}
-
-// Language for the "Test a message" tool: the one picked, or a guess from the
-// words (like a real customer's first message), or the business default.
-export function testLanguage(business, text, chosen) {
-  if (chosen) return { language: chosen, source: 'chosen' };
-  const detected = detectLanguage(text, business.enabled_languages);
-  if (detected) return { language: detected, source: 'detected' };
-  return { language: business.default_language, source: 'default' };
+// Is this enabled item allowed to answer on this number? (n8n's choice is checked, never trusted.)
+export async function itemAnswersOn(kind, businessId, id, accountId) {
+  const row = await repo.find(kind, businessId, id);
+  if (!row || !row.is_enabled) return null;
+  if (row.whatsapp_account_id && row.whatsapp_account_id !== accountId) return null;
+  return row;
 }
 
 // The list for a page, with conflict warnings computed over every item that

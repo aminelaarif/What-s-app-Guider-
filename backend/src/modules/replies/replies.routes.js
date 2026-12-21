@@ -8,9 +8,9 @@
 //     PUT    /:id              replace                     (owner/admin)
 //     PATCH  /:id/enabled      { isEnabled } switch        (owner/admin)
 //     DELETE /:id                                          (owner/admin)
-//   /api/v1/businesses/:businessId/automation/test-match
-//     POST   { text, accountId?, language? } → which rule or FAQ would answer, and why
 //
+// Which item answers a customer is decided in n8n (Gemini, or its keyword
+// fallback): see ai/ai.routes.js for the dashboard's "Test a message" tool.
 // Each FAQ or rule has accountId: null = it answers on every number, or the id
 // of the one number it answers on. Every member can read; owners and admins write.
 import { Router } from 'express';
@@ -21,9 +21,9 @@ import { validate } from '../../middleware/validate.js';
 import * as audit from '../audit/audit.service.js';
 import * as accountsRepo from '../whatsapp/accounts.repository.js';
 import * as repo from './replies.repository.js';
-import { cleanKeywords } from './matcher.js';
-import { MAX_FAQS, MAX_RULES, listWithConflicts, matchMessage, testLanguage, toDto, toItem } from './replies.service.js';
-import { enabledBody, faqBody, idParams, listQuery, ruleBody, testMatchBody } from './replies.schemas.js';
+import { cleanKeywords } from './keywords.js';
+import { MAX_FAQS, MAX_RULES, listWithConflicts, toDto, toItem } from './replies.service.js';
+import { enabledBody, faqBody, idParams, listQuery, ruleBody } from './replies.schemas.js';
 
 // The number must belong to this business (and not be removed).
 async function checkAccount(businessId, accountId) {
@@ -140,19 +140,4 @@ export function itemsRouter(kind) {
   });
 
   return router;
-}
-
-// POST /automation/test-match: the dashboard's "Test a message" tool. Same
-// matching as real messages; nothing is sent and no counter changes.
-export function testMatchHandler() {
-  return [
-    validate({ body: testMatchBody }),
-    async (req, res) => {
-      const { text, accountId, language: chosen } = req.body;
-      await checkAccount(req.business.id, accountId);
-      const { language, source } = testLanguage(req.business, text, chosen);
-      const result = await matchMessage(req.business, { accountId, text, language, customerName: null });
-      res.json({ language, languageSource: source, accountId, ...result });
-    },
-  ];
 }

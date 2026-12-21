@@ -107,6 +107,8 @@ model businesses {
   keyword_rules      keyword_rules[]
   conversation_assignments conversation_assignments[]
   handoff_settings   handoff_settings[]
+  ai_settings        ai_settings[]
+  message_analyses   message_analyses[]
 }
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
@@ -138,6 +140,7 @@ model conversations {
   messages             messages[]
   webhook_events       webhook_events[]
   conversation_assignments conversation_assignments[]
+  message_analyses     message_analyses[]
 
   @@unique([business_id, id], map: "conversations_business_id_id_unique")
   @@unique([whatsapp_account_id, customer_id], map: "conversations_one_active_idx", where: raw("(status <> 'resolved'::text)"))
@@ -207,6 +210,7 @@ model messages {
   whatsapp_accounts          whatsapp_accounts @relation(fields: [business_id, whatsapp_account_id], references: [business_id, id], onDelete: Cascade, onUpdate: NoAction, map: "messages_business_id_whatsapp_account_id_foreign")
   webhook_event              webhook_events?   @relation("messages_business_id_webhook_event_idTowebhook_events", fields: [business_id, webhook_event_id], references: [business_id, id], onDelete: SetNull, onUpdate: NoAction, map: "messages_webhook_event_fk")
   events                     webhook_events[]  @relation("webhook_events_business_id_message_idTomessages")
+  message_analyses           message_analyses[]
 
   @@unique([business_id, id], map: "messages_business_id_id_unique")
   @@unique([business_id, idempotency_key], map: "messages_idempotency_unique", where: raw("(idempotency_key IS NOT NULL)"))
@@ -271,6 +275,7 @@ model webhook_events {
   updated_at         DateTime            @default(now()) @db.Timestamptz(6)
   automation_errors  automation_errors[]
   replies            messages[]          @relation("messages_business_id_webhook_event_idTowebhook_events")
+  message_analyses   message_analyses[]
   conversations      conversations?      @relation(fields: [business_id, conversation_id], references: [business_id, id], onDelete: Cascade, onUpdate: NoAction, map: "webhook_events_business_id_conversation_id_foreign")
   businesses         businesses          @relation(fields: [business_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "webhook_events_business_id_foreign")
   message            messages?           @relation("webhook_events_business_id_message_idTomessages", fields: [business_id, message_id], references: [business_id, id], onDelete: Cascade, onUpdate: NoAction, map: "webhook_events_business_id_message_id_foreign")
@@ -320,6 +325,8 @@ model whatsapp_accounts {
   faq_items                  faq_items[]
   keyword_rules              keyword_rules[]
   handoff_settings           handoff_settings[]
+  ai_settings                ai_settings[]
+  message_analyses           message_analyses[]
 
   @@unique([business_id, id], map: "whatsapp_accounts_business_id_id_unique")
   @@index([business_id], map: "whatsapp_accounts_business_id_index")
@@ -553,4 +560,62 @@ model handoff_settings {
 
   @@unique([business_id], map: "handoff_settings_shared_unique", where: raw("(whatsapp_account_id IS NULL)"))
   @@unique([whatsapp_account_id], map: "handoff_settings_account_unique", where: raw("(whatsapp_account_id IS NOT NULL)"))
+}
+
+/// AI: what the AI knows about the business and how sure it must be, for one scope. whatsapp_account_id null = shared by all numbers.
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model ai_settings {
+  id                   String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  business_id          String             @db.Uuid
+  whatsapp_account_id  String?            @db.Uuid
+  enabled              Boolean            @default(true)
+  business_description String             @default("")
+  instructions         String             @default("")
+  min_confidence       Decimal            @default(0.60) @db.Decimal(3, 2)
+  handoff_when_unsure  Boolean            @default(false)
+  extract_fields       String[]           @default(["date", "time", "party_size", "customer_name", "product_or_service"])
+  created_at           DateTime           @default(now()) @db.Timestamptz(6)
+  updated_at           DateTime           @default(now()) @db.Timestamptz(6)
+  businesses           businesses         @relation(fields: [business_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "ai_settings_business_id_foreign")
+  whatsapp_accounts    whatsapp_accounts? @relation(fields: [business_id, whatsapp_account_id], references: [business_id, id], onDelete: Cascade, onUpdate: NoAction, map: "ai_settings_account_foreign")
+
+  @@unique([business_id], map: "ai_settings_shared_unique", where: raw("(whatsapp_account_id IS NULL)"))
+  @@unique([whatsapp_account_id], map: "ai_settings_account_unique", where: raw("(whatsapp_account_id IS NOT NULL)"))
+}
+
+/// AI: what n8n understood from one customer message (Gemini, the keyword fallback, or a fixed check), and what it did.
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model message_analyses {
+  id                  String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  business_id         String            @db.Uuid
+  webhook_event_id    String            @db.Uuid
+  message_id          String            @db.Uuid
+  conversation_id     String            @db.Uuid
+  whatsapp_account_id String            @db.Uuid
+  source              String
+  language            String?
+  language_source     String?
+  intent              String
+  match_kind          String?
+  match_id            String?           @db.Uuid
+  confidence          Decimal?          @db.Decimal(3, 2)
+  wants_human         Boolean           @default(false)
+  entities            Json              @default("{}")
+  sentiment           String?
+  urgent              Boolean           @default(false)
+  summary             String?
+  actions             String[]          @default([])
+  model               String?
+  latency_ms          Int?
+  error               String?
+  created_at          DateTime          @default(now()) @db.Timestamptz(6)
+  businesses          businesses        @relation(fields: [business_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "message_analyses_business_id_foreign")
+  webhook_events      webhook_events    @relation(fields: [business_id, webhook_event_id], references: [business_id, id], onDelete: Cascade, onUpdate: NoAction, map: "message_analyses_event_foreign")
+  messages            messages          @relation(fields: [business_id, message_id], references: [business_id, id], onDelete: Cascade, onUpdate: NoAction, map: "message_analyses_message_foreign")
+  conversations       conversations     @relation(fields: [business_id, conversation_id], references: [business_id, id], onDelete: Cascade, onUpdate: NoAction, map: "message_analyses_conversation_foreign")
+  whatsapp_accounts   whatsapp_accounts @relation(fields: [business_id, whatsapp_account_id], references: [business_id, id], onDelete: Cascade, onUpdate: NoAction, map: "message_analyses_account_foreign")
+
+  @@unique([business_id, webhook_event_id], map: "message_analyses_event_unique")
+  @@index([business_id, conversation_id, created_at(sort: Desc)], map: "message_analyses_conversation_idx")
+  @@index([business_id, whatsapp_account_id, created_at], map: "message_analyses_usage_idx")
 }
