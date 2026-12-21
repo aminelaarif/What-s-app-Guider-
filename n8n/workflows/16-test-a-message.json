@@ -4,7 +4,7 @@
   "active": false,
   "nodes": [
     {
-      "id": "b0000000-0000-4000-8000-000000000017",
+      "id": "b0000000-0000-4000-8000-000000000020",
       "name": "Webhook: ai-test",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2,
@@ -23,7 +23,7 @@
       "webhookId": "7d2f8b1a-3c4e-4f6a-9b8c-1d2e3f4a5b60"
     },
     {
-      "id": "b0000000-0000-4000-8000-000000000018",
+      "id": "b0000000-0000-4000-8000-000000000021",
       "name": "Verify signature",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -32,11 +32,11 @@
         300
       ],
       "parameters": {
-        "jsCode": "// Built from n8n/src/ by n8n/scripts/build.mjs. Do not edit here: edit n8n/src/ and rebuild.\n// Is this request really from our backend? (docs/03 section 10)\n// X-Signature = \"sha256=\" + HMAC-SHA256(N8N_WEBHOOK_SECRET, X-Timestamp + \".\" + raw body)\n// The timestamp must be less than 5 minutes old, so a recorded request can't be replayed.\nconst crypto = require('crypto');\nconst MAX_SKEW_SECONDS = 300;\n\nconst item = $input.first();\nconst headers = item.json.headers || {};\nlet raw = '';\ntry {\n  raw = (await this.helpers.getBinaryDataBuffer(0, 'data')).toString('utf8');\n} catch (error) {\n  raw = item.binary && item.binary.data && item.binary.data.data\n    ? Buffer.from(item.binary.data.data, 'base64').toString('utf8')\n    : '';\n}\n\nfunction check() {\n  const secret = $env.N8N_WEBHOOK_SECRET;\n  if (!secret) return 'n8n has no N8N_WEBHOOK_SECRET';\n  const timestamp = Number(headers['x-timestamp']);\n  if (!Number.isInteger(timestamp)) return 'missing timestamp';\n  if (Math.abs(Date.now() / 1000 - timestamp) > MAX_SKEW_SECONDS) return 'timestamp too old';\n  const expected = 'sha256=' + crypto.createHmac('sha256', secret).update(timestamp + '.' + raw).digest('hex');\n  const given = String(headers['x-signature'] || '');\n  const a = Buffer.from(given);\n  const b = Buffer.from(expected);\n  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return 'bad signature';\n  return null;\n}\n\nconst reason = check();\nlet event = null;\nif (!reason) {\n  try { event = JSON.parse(raw); } catch (error) { return [{ json: { valid: false, reason: 'invalid JSON' } }]; }\n}\nreturn [{ json: { valid: !reason, reason, event_id: headers['x-event-id'] || null, event } }];\n"
+        "jsCode": "// Edit this code here in n8n, then export the workflow to the repo (n8n/scripts/export.sh).\n// Functions first (tested by n8n/tests), then \"---- run ----\": what the node does.\n// Is this request really from our backend? (docs/03 section 10)\n// X-Signature = \"sha256=\" + HMAC-SHA256(N8N_WEBHOOK_SECRET, X-Timestamp + \".\" + raw body)\n// The timestamp must be less than 5 minutes old, so a recorded request can't be replayed.\nconst crypto = require('crypto');\nconst MAX_SKEW_SECONDS = 300;\n\nconst item = $input.first();\nconst headers = item.json.headers || {};\nlet raw = '';\ntry {\n  raw = (await this.helpers.getBinaryDataBuffer(0, 'data')).toString('utf8');\n} catch (error) {\n  raw = item.binary && item.binary.data && item.binary.data.data\n    ? Buffer.from(item.binary.data.data, 'base64').toString('utf8')\n    : '';\n}\n\nfunction check() {\n  const secret = $env.N8N_WEBHOOK_SECRET;\n  if (!secret) return 'n8n has no N8N_WEBHOOK_SECRET';\n  const timestamp = Number(headers['x-timestamp']);\n  if (!Number.isInteger(timestamp)) return 'missing timestamp';\n  if (Math.abs(Date.now() / 1000 - timestamp) > MAX_SKEW_SECONDS) return 'timestamp too old';\n  const expected = 'sha256=' + crypto.createHmac('sha256', secret).update(timestamp + '.' + raw).digest('hex');\n  const given = String(headers['x-signature'] || '');\n  const a = Buffer.from(given);\n  const b = Buffer.from(expected);\n  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return 'bad signature';\n  return null;\n}\n\nconst reason = check();\nlet event = null;\nif (!reason) {\n  try { event = JSON.parse(raw); } catch (error) { return [{ json: { valid: false, reason: 'invalid JSON' } }]; }\n}\nreturn [{ json: { valid: !reason, reason, event_id: headers['x-event-id'] || null, event } }];\n"
       }
     },
     {
-      "id": "b0000000-0000-4000-8000-000000000019",
+      "id": "b0000000-0000-4000-8000-000000000022",
       "name": "Valid?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
@@ -54,7 +54,7 @@
           },
           "conditions": [
             {
-              "id": "b0000000-0000-4000-8000-000000000020",
+              "id": "b0000000-0000-4000-8000-000000000023",
               "leftValue": "={{ $json.valid && $json.event && $json.event.dry_run === true }}",
               "rightValue": "",
               "operator": {
@@ -70,7 +70,7 @@
       }
     },
     {
-      "id": "b0000000-0000-4000-8000-000000000021",
+      "id": "b0000000-0000-4000-8000-000000000024",
       "name": "Decide (15)",
       "type": "n8n-nodes-base.executeWorkflow",
       "typeVersion": 1.2,
@@ -99,7 +99,7 @@
       }
     },
     {
-      "id": "b0000000-0000-4000-8000-000000000016",
+      "id": "b0000000-0000-4000-8000-000000000019",
       "name": "Preview",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -108,11 +108,11 @@
         200
       ],
       "parameters": {
-        "jsCode": "// Built from n8n/src/ by n8n/scripts/build.mjs. Do not edit here: edit n8n/src/ and rebuild.\n// ---- node ----\n// The dashboard's \"Test a message\": what 15 understood and what 80 would send.\n// Nothing is sent and nothing is saved.\nconst d = $input.first().json;\nconst a = d.analysis || {};\nconst s = d.event.settings;\nlet label = null;\nif (a.match) {\n  const rule = a.match.kind === 'keyword' ? (s.keyword_rules || []).find((r) => r.id === a.match.id) : null;\n  const faq = a.match.kind === 'faq' ? (s.faqs || []).find((f) => f.id === a.match.id) : null;\n  const lang = a.language || s.languages.default;\n  label = rule ? rule.name : faq ? ((faq.texts[lang] || faq.texts[s.languages.default] || Object.values(faq.texts)[0] || {}).question || null) : null;\n}\nreturn [{ json: {\n  stop: d.stop, reason: d.reason,\n  source: a.source || null, language: a.language || null, languageSource: a.language_source || null,\n  intent: a.intent || null, match: a.match ? { ...a.match, label } : null, wantsHuman: Boolean(a.wants_human),\n  entities: a.entities || {}, sentiment: a.sentiment || null, urgent: Boolean(a.urgent), summary: a.summary || null,\n  model: a.model || null, latencyMs: a.latency_ms ?? null, error: a.error || null,\n  actions: (d.actions || []).map((x) => ({ type: x.type, source: x.source || null, text: x.text || null, ref: x.ref || x.rule_id || null })),\n} }];\n"
+        "jsCode": "// Edit this code here in n8n, then export the workflow to the repo (n8n/scripts/export.sh).\n// Functions first (tested by n8n/tests), then \"---- run ----\": what the node does.\n// ---- run ----\n// The dashboard's \"Test a message\": what 15 understood and what 80 would send.\n// Nothing is sent and nothing is saved.\nconst d = $input.first().json;\nconst a = d.analysis || {};\nconst s = d.event.settings;\nlet label = null;\nif (a.match) {\n  const rule = a.match.kind === 'keyword' ? (s.keyword_rules || []).find((r) => r.id === a.match.id) : null;\n  const faq = a.match.kind === 'faq' ? (s.faqs || []).find((f) => f.id === a.match.id) : null;\n  const lang = a.language || s.languages.default;\n  label = rule ? rule.name : faq ? ((faq.texts[lang] || faq.texts[s.languages.default] || Object.values(faq.texts)[0] || {}).question || null) : null;\n}\nreturn [{ json: {\n  stop: d.stop, reason: d.reason,\n  source: a.source || null, language: a.language || null, languageSource: a.language_source || null,\n  intent: a.intent || null, match: a.match ? { ...a.match, label } : null, wantsHuman: Boolean(a.wants_human),\n  entities: a.entities || {}, sentiment: a.sentiment || null, urgent: Boolean(a.urgent), summary: a.summary || null,\n  model: a.model || null, latencyMs: a.latency_ms ?? null, error: a.error || null,\n  actions: (d.actions || []).map((x) => ({ type: x.type, source: x.source || null, text: x.text || null, ref: x.ref || x.rule_id || null })),\n} }];\n"
       }
     },
     {
-      "id": "b0000000-0000-4000-8000-000000000022",
+      "id": "b0000000-0000-4000-8000-000000000025",
       "name": "Respond",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,
@@ -129,7 +129,7 @@
       }
     },
     {
-      "id": "b0000000-0000-4000-8000-000000000023",
+      "id": "b0000000-0000-4000-8000-000000000026",
       "name": "Respond 401",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,

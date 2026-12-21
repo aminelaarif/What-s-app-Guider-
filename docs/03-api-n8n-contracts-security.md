@@ -170,16 +170,18 @@ There is no matching, language-detection, FAQ or template endpoint: n8n gets all
   ├─ the message is a language ("2" after the list, "français") ───▶ save it → welcome or confirmation
   └─ closed and replies_when_closed = false, or no text ───────────▶ away message only
 2. Understanding (text messages)
-  ├─ settings.ai.enabled and GEMINI_API_KEY set and not paused ────▶ Gemini, JSON answer checked against
-  │                                                                   the number's own languages and ids
-  └─ otherwise, or Gemini failed (timeout 8 s, 5xx twice, 429, bad JSON) ▶ keyword fallback
+  ├─ settings.ai.enabled and not paused ───────────────────────────▶ n8n Gemini node (LLM chain + structured
+  │                                                                   output): intent, language, its own reply,
+  │                                                                   the rule/FAQ it is based on, confidence
+  └─ otherwise, or Gemini failed (no key, 5xx, 429, bad answer, unknown id) ▶ keyword fallback
 3. The plan
-  welcome (first message) → rule/FAQ reply if confidence ≥ min_confidence
-                          → or handoff (rule action, customer asked, or unsure + handoff_when_unsure)
+  welcome (first message) → handoff (rule action, customer asked)
+                          → a keyword rule's own text, or Gemini's reply if confidence ≥ min_confidence
+                          → or handoff (unsure + handoff_when_unsure)
                           → language confirmation → away message (unless handed off)
 ```
 
-Gemini only picks one of the business's own FAQ/rule ids; it never writes the reply text. A 429 pauses Gemini for 60 s (or until the daily reset) in the workflow's static data, so a burst doesn't burn the quota.
+Gemini writes the reply itself, using only the knowledge in the prompt (FAQs, rules, description, hours; never customer names or phones). It is sent with `automation_source: ai` and, when it relies on an FAQ, that FAQ's id as `automation_ref` (checked against the number, counted as a hit). A keyword rule's text is always sent word for word. A 429 pauses Gemini for 60 s (or until the daily reset) in the workflow's static data, so a burst doesn't burn the quota.
 
 **Defense in depth for handoff:** even if a workflow forgets the guard, `/internal/v1/messages/send` **rejects automation sends with HTTP 409 `CONVERSATION_IN_HUMAN_MODE`** when `handling_mode = human`. This also covers the race where an agent takes over while n8n is mid-flow.
 

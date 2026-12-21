@@ -83,8 +83,9 @@ services:
       BACKEND_INTERNAL_URL: http://api:${INTERNAL_PORT:-3001}
       N8N_WEBHOOK_SECRET: ${N8N_WEBHOOK_SECRET}
       N8N_INTERNAL_API_KEY: ${N8N_INTERNAL_API_KEY}
-      # Message analysis (workflow 15): Google Gemini. No key = the keyword
-      # fallback answers, exactly as without AI.
+      # Google Gemini (the Gemini node in workflow 15). n8n/scripts/import.sh
+      # turns GEMINI_API_KEY into the n8n credential "Google Gemini (from .env)".
+      # No key = the keyword fallback answers, exactly as without AI.
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.5-flash-lite}
       GEMINI_BASE_URL: ${GEMINI_BASE_URL:-https://generativelanguage.googleapis.com}

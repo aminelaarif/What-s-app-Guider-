@@ -1,6 +1,8 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { resultTag, runActions } from '../src/act.js';
+import { load } from './load.js';
+
+const { resultTag, runActions } = load('80-act.json', 'Run actions');
 
 // A fake backend: answers each path with the next scripted response.
 function fakeBackend(script) {

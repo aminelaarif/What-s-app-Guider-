@@ -50,7 +50,7 @@ Each milestone is small enough to finish and understand in a few sessions. Befor
 | **M14** | **Hardening**: rate limits everywhere, helmet/CORS/CSRF review, audit log coverage, log redaction, backups + restore drill, Caddy HTTPS, production compose. | Restore DB backup to a fresh machine; security checklist in 03 ticked |
 | **M15** | **Pilot** with 1–2 real businesses (e.g. a padel club) on dedicated numbers; monitor for 2–4 weeks. Move Gemini to a paid plan first (the free plan may use the data). | Feedback list → next module plan (booking) |
 
-Later modules: booking (Google Calendar), Google Sheets export, AI-written answers (today the AI only picks the business's own texts), payments, industry templates, billing, Cloud API provider.
+Later modules: booking (Google Calendar), Google Sheets export, payments, industry templates, billing, Cloud API provider.
 
 ---
 
@@ -67,7 +67,7 @@ Later modules: booking (Google Calendar), Google Sheets export, AI-written answe
 | D3 | DB access | Knex / **Prisma** / raw `pg` | **Prisma** since the switch after M7 (asked for by the owner). M0 to M7 were built with Knex. |
 | D4 | Dashboard realtime | **SSE** / Socket.IO | **SSE** (one-way is enough; no extra dependency) |
 | D5 | Dashboard auth | **Cookie session** / JWT | **Cookie session** (simpler revocation, safer storage) |
-| D6 | Matching logic location | **n8n (Gemini + keyword fallback)** / backend matcher | **n8n**, changed on 2026-12-20 by Amine: all message analysis in n8n with Google Gemini; the logic lives in `n8n/src/` so it stays unit-testable. The backend matcher was removed. |
+| D6 | Matching logic location | **n8n (Gemini + keyword fallback)** / backend matcher | **n8n**, changed on 2026-12-20 by Amine: all message analysis in n8n with Google Gemini; on 2026-12-21 moved to n8n's native Gemini node (Gemini writes the replies); the Code nodes stay unit-tested from the workflow JSON. The backend matcher was removed. |
 | D7 | Groups & status broadcasts | **Ignore in v1** / support | **Ignore** |
 | D8 | Media in v1 | Store metadata only / **download + store images & voice notes** | **Metadata + download small media (≤ 16 MB) to a local volume**; S3 later |
 | D9 | One or many numbers per business in v1 | **One** / many | **Many** (up to `WA_MAX_NUMBERS_PER_BUSINESS`, default 5). Was one until Dec 2026 |

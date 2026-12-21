@@ -177,6 +177,17 @@ describe('FAQs and keyword rules for n8n (per number)', () => {
     await owner.agent.patch(`${faqs(owner)}/${faq.id}/enabled`).set('X-CSRF-Token', owner.csrf).send({ isEnabled: false });
     assert.equal((await send(`${r.event.id}:faq2`)).status, 422);
     assert.equal(gw.provider.sent.length, 1);
+    await owner.agent.patch(`${faqs(owner)}/${faq.id}/enabled`).set('X-CSRF-Token', owner.csrf).send({ isEnabled: true });
+
+    // Gemini's own reply based on the FAQ (source "ai") counts a hit too, and is checked the same way.
+    const r2 = await write(numberA, 'c’est combien ?', customer(3, 'Lina'));
+    const sendAi = (key, body) => internal('post', '/messages/send', tokenFor(r2)).set('Idempotency-Key', key)
+      .send({ type: 'text', text: 'Un terrain, c’est 40 DT de l’heure 😊', automation_source: 'ai', ...body });
+    assert.equal((await sendAi(`${r2.event.id}:ai`, { automation_ref: faq.id })).status, 202);
+    assert.equal((await t.prisma.faq_items.findFirst({ where: { id: faq.id } })).hit_count, 2);
+    const foreignAi = await sendAi(`${r2.event.id}:ai2`, { automation_ref: onlyB.id });
+    assert.equal(foreignAi.status, 422, 'an ai reply can only point at an FAQ of this number');
+    assert.equal(gw.provider.sent.length, 2);
   });
 
   it('while closed, the settings say whether the number keeps answering', async () => {
