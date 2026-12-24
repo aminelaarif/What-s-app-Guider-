@@ -419,6 +419,7 @@
     }
   },
   "welcome": {
+    "allNumbersNote": "Les mêmes messages de bienvenue sont envoyés sur tous vos numéros WhatsApp.",
     "subtitle": "La première réponse d’un nouveau client, dans sa langue.",
     "automationOff": "Les réponses automatiques sont désactivées pour cette entreprise : aucun message de bienvenue n’est envoyé. Activez-les dans",
     "noneActive": "Aucun message de bienvenue n’est activé : les nouveaux clients ne reçoivent pas de salutation.",
@@ -463,10 +464,9 @@
     "awayUntil": "jusqu’à {{time}}",
     "awayNoEnd": "jusqu’à ce que vous le désactiviez",
     "editingShared": "Réglages : tous les numéros (partagés)",
-    "editingOnly": "Vos horaires et votre absence",
     "editingNumber": "Réglages : {{label}}",
     "sharedHint": "Tous les numéros utilisent ces réglages, sauf ceux qui ont les leurs.",
-    "onlyHint": "Le bot s’en sert pour savoir quand vous êtes ouvert.",
+    "onlyNumberHint": "Votre seul numéro WhatsApp. Si vous en ajoutez un autre, vous pourrez passer de l’un à l’autre ici.",
     "numberUsesShared": "Ce numéro utilise les réglages partagés (tous les numéros).",
     "numberHasOwn": "Ce numéro a ses propres réglages. Les changements ici ne concernent que lui.",
     "scopeLabel": "Réglages de",

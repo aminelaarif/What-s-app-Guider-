@@ -12,7 +12,7 @@ import { Button } from '../../components/ui/Button.jsx';
 import { Alert } from '../../components/ui/Alert.jsx';
 import { Spinner } from '../../components/ui/Spinner.jsx';
 import { useCurrentBusiness } from '../../features/businesses/useBusinesses.js';
-import { useSelectedNumber } from '../../features/whatsapp/useSelectedNumber.js';
+import { useScopedSettings } from '../../features/whatsapp/useScopedSettings.js';
 import { useAvailability, useSaveHours } from '../../features/availability/useAvailability.js';
 import { errorMessage } from '../../lib/errors.js';
 import { NumbersOverview, ScopeBar, SharedNotice } from './AvailabilityScope.jsx';
@@ -53,8 +53,7 @@ function toBody(form) {
 export function WorkingHoursPage() {
   const { t } = useTranslation();
   const { business, businessId, canManage } = useCurrentBusiness();
-  const [accountId] = useSelectedNumber(businessId);
-  const query = useAvailability(businessId, accountId);
+  const { accountId, query } = useScopedSettings(businessId, useAvailability);
   const save = useSaveHours(businessId, accountId);
   const [form, setForm] = useState(null);
   const [flash, setFlash] = useState(null);
@@ -90,7 +89,7 @@ export function WorkingHoursPage() {
             <Link to={`/b/${businessId}/settings`} className="font-medium underline">{t('nav.settings')}</Link>
           </Alert>
         )}
-        <ScopeBar businessId={businessId} data={data} canManage={canManage} />
+        <ScopeBar businessId={businessId} accountId={accountId} data={data} canManage={canManage} />
         <NumbersOverview businessId={businessId} />
 
         <form onSubmit={submit} noValidate className="space-y-6">

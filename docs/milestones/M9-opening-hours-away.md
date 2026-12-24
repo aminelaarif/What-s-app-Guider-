@@ -56,6 +56,8 @@ Customer writes ─▶ backend stores the message + event
 | | `i18n/locales/*.json` | All texts in English, French, Arabic and Tunisian |
 | Tests | `tests/unit/hoursCalc.test.js`, `tests/integration/availability.test.js` | 25 new tests (231 in total), incl. Europe/Paris DST days |
 
+**One number left.** With a single number there is no number picker, but that number can still have its own settings from when there were several. The settings pages (hours, away, handoff, AI) then edit the number's own settings, because those are the ones the bot uses; without its own, they edit the shared ones. See `frontend/src/features/whatsapp/useScopedSettings.js`.
+
 ## How you'll test it
 
 1. `docker compose up -d --build` (the API applies the migration at start), then `./n8n/scripts/import.sh` (now 6 workflows).

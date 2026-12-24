@@ -23,7 +23,8 @@ export function TestMatchCard({ businessId, business }) {
   const [accountId, setAccountId] = useState(null); // null = follow the page's number
   const [language, setLanguage] = useState('');
   const test = useTestMessage(businessId);
-  const number = accountId ?? selected ?? '';
+  // With one number there is nothing to pick: test that number, as the bot answers on it.
+  const number = accountId ?? selected ?? (several ? '' : accounts[0]?.id ?? '');
 
   const run = (e) => {
     e.preventDefault();

@@ -8,7 +8,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Copy, Headset, Layers, Smartphone, Undo2 } from 'lucide-react';
+import { Headset, Smartphone } from 'lucide-react';
 import { PageHeader } from '../../components/ui/PageHeader.jsx';
 import { Card, CardBody, CardFooter, CardHeader } from '../../components/ui/Card.jsx';
 import { Select, Textarea } from '../../components/ui/Input.jsx';
@@ -17,9 +17,9 @@ import { Button } from '../../components/ui/Button.jsx';
 import { Alert } from '../../components/ui/Alert.jsx';
 import { Badge } from '../../components/ui/Badge.jsx';
 import { Spinner } from '../../components/ui/Spinner.jsx';
-import { ConfirmDialog } from '../../components/ui/ConfirmDialog.jsx';
+import { SettingsScope } from '../../components/numbers/SettingsScope.jsx';
 import { useCurrentBusiness } from '../../features/businesses/useBusinesses.js';
-import { useWhatsAppAccounts } from '../../features/whatsapp/useWhatsApp.js';
+import { useScopedSettings } from '../../features/whatsapp/useScopedSettings.js';
 import { useSelectedNumber } from '../../features/whatsapp/useSelectedNumber.js';
 import { useHandoffOwn, useHandoffSettings, useHandoffShared, useSaveHandoff } from '../../features/handoff/useHandoff.js';
 import { LANGUAGES } from '../../i18n/index.js';
@@ -37,8 +37,7 @@ function languagesToShow(business, messages) {
 export function HandoffPage() {
   const { t } = useTranslation();
   const { businessId, business, canManage } = useCurrentBusiness();
-  const [accountId] = useSelectedNumber(businessId);
-  const query = useHandoffSettings(businessId, accountId);
+  const { accountId, query } = useScopedSettings(businessId, useHandoffSettings);
 
   return (
     <>
@@ -50,7 +49,7 @@ export function HandoffPage() {
       ) : (
         <div className="space-y-6">
           <HowItWorks businessId={businessId} />
-          <Scope businessId={businessId} data={query.data} canManage={canManage} />
+          <Scope businessId={businessId} accountId={accountId} data={query.data} canManage={canManage} />
           {query.data.numbers && query.data.numbers.length > 1 && <NumbersList businessId={businessId} numbers={query.data.numbers} />}
           <SettingsForm key={`${accountId ?? 'shared'}-${query.dataUpdatedAt}`} businessId={businessId} business={business} accountId={accountId} data={query.data} canManage={canManage} />
         </div>
@@ -78,61 +77,25 @@ function HowItWorks({ businessId }) {
   );
 }
 
-// Which number's settings are shown, and the switch between shared and own settings.
-function Scope({ businessId, data, canManage }) {
-  const { t } = useTranslation();
-  const { data: accounts } = useWhatsAppAccounts(businessId);
-  const [selected, setSelected] = useSelectedNumber(businessId);
-  const own = useHandoffOwn(businessId, selected);
-  const shared = useHandoffShared(businessId, selected);
-  const [confirm, setConfirm] = useState(false);
-  const several = accounts && accounts.length > 1;
-  const account = accounts?.find((a) => a.id === selected);
-  if (!several && !account) return null;
-
+// Whose settings are shown, and the switch between shared and own settings.
+function Scope({ businessId, accountId, data, canManage }) {
+  const own = useHandoffOwn(businessId, accountId);
+  const shared = useHandoffShared(businessId, accountId);
   return (
-    <Card>
-      <CardBody className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-3">
-          {account ? <Smartphone className="size-5 shrink-0 text-emerald-600" aria-hidden /> : <Layers className="size-5 shrink-0 text-slate-500" aria-hidden />}
-          <div className="min-w-0">
-            <p className="text-sm font-medium text-slate-900">
-              {account ? t('availability.editingNumber', { label: account.label }) : t('availability.editingShared')}
-            </p>
-            <p className="text-sm text-slate-500">
-              {account ? (data.scope.usesShared ? t('handoffPage.numberUsesShared') : t('handoffPage.numberHasOwn')) : t('handoffPage.sharedHint')}
-            </p>
-          </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {several && (
-            <Select value={selected ?? ''} onChange={(e) => setSelected(e.target.value || null)} className="w-48!" aria-label={t('availability.scopeLabel')}>
-              <option value="">{t('topbar.allNumbers')}</option>
-              {accounts.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}
-            </Select>
-          )}
-          {account && canManage && (data.scope.usesShared ? (
-            <Button size="sm" variant="secondary" loading={own.isPending} onClick={() => own.mutate()}>
-              <Copy className="size-4" aria-hidden />{t('availability.useOwn')}
-            </Button>
-          ) : (
-            <Button size="sm" variant="ghost" onClick={() => setConfirm(true)}>
-              <Undo2 className="size-4" aria-hidden />{t('availability.useShared')}
-            </Button>
-          ))}
-        </div>
-        {(own.error || shared.error) && <Alert tone="error" className="w-full">{errorMessage(t, own.error || shared.error)}</Alert>}
-      </CardBody>
-      <ConfirmDialog
-        open={confirm}
-        onClose={() => setConfirm(false)}
-        onConfirm={() => shared.mutate(undefined, { onSuccess: () => setConfirm(false) })}
-        loading={shared.isPending}
-        title={t('availability.useSharedTitle')}
-        description={t('handoffPage.useSharedDescription', { label: account?.label ?? '' })}
-        confirmLabel={t('availability.useShared')}
-      />
-    </Card>
+    <SettingsScope
+      businessId={businessId}
+      accountId={accountId}
+      usesShared={data.scope.usesShared}
+      canManage={canManage}
+      own={own}
+      shared={shared}
+      texts={{
+        shared: 'handoffPage.sharedHint',
+        usesShared: 'handoffPage.numberUsesShared',
+        hasOwn: 'handoffPage.numberHasOwn',
+        useSharedDescription: 'handoffPage.useSharedDescription',
+      }}
+    />
   );
 }
 

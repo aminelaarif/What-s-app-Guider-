@@ -9,9 +9,10 @@ import { Card, CardHeader } from '../../components/ui/Card.jsx';
 import { Alert } from '../../components/ui/Alert.jsx';
 import { Badge } from '../../components/ui/Badge.jsx';
 import { Spinner } from '../../components/ui/Spinner.jsx';
+import { NumberPills } from '../../components/numbers/NumberPills.jsx';
 import { useCurrentBusiness } from '../../features/businesses/useBusinesses.js';
 import { useReplyItems } from '../../features/replies/useReplies.js';
-import { NumberChips, useNumberScope } from './parts.jsx';
+import { useNumberScope } from './parts.jsx';
 import { TestMatchCard } from './TestMatchCard.jsx';
 
 export function AutomatedRepliesPage() {
@@ -42,7 +43,7 @@ export function AutomatedRepliesPage() {
             <Link to={`/b/${businessId}/settings`} className="font-medium underline">{t('nav.settings')}</Link>
           </Alert>
         )}
-        <NumberChips businessId={businessId} />
+        <NumberPills businessId={businessId} label={t('replies.numberFilter')} />
         <Card>
           <CardHeader title={t('replies.overview.orderTitle')} description={t('replies.overview.orderDescription')} />
           <ol className="divide-y divide-slate-100">

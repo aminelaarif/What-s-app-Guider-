@@ -419,6 +419,7 @@
     }
   },
   "welcome": {
+    "allNumbersNote": "The same welcome messages go out on all your WhatsApp numbers.",
     "subtitle": "The first reply a new customer gets, in their language.",
     "automationOff": "Automatic replies are turned off for this business, so no welcome is sent. Turn them on in",
     "noneActive": "No welcome message is switched on yet: new customers get no greeting.",
@@ -463,10 +464,9 @@
     "awayUntil": "until {{time}}",
     "awayNoEnd": "until you switch it off",
     "editingShared": "Editing: All numbers (shared settings)",
-    "editingOnly": "Your opening hours and away settings",
     "editingNumber": "Editing: {{label}}",
     "sharedHint": "Every number uses these settings, unless you give it its own.",
-    "onlyHint": "The bot uses them to know when you are open.",
+    "onlyNumberHint": "Your only WhatsApp number. When you add another, you can switch between them here.",
     "numberUsesShared": "This number uses the shared settings (All numbers).",
     "numberHasOwn": "This number has its own settings. Changes here apply to this number only.",
     "scopeLabel": "Settings for",
