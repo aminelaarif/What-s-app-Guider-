@@ -96,7 +96,7 @@ export async function buildDecisionSettings({ business, account = null, customer
     away: {
       kind: status.awayKind ?? null,
       interval_minutes: availability.settings.awayIntervalMinutes,
-      recently_sent: awayRecentlySent(conversation, availability.settings.awayIntervalMinutes),
+      recently_sent: awayRecentlySent(conversation, availability.awayLimit),
       texts: byLanguage(awayTexts.map((m) => [m.language, fillAwayText(m.body, { language: m.language, business, customerName: values.customer_name, status })])),
     },
     welcome: {

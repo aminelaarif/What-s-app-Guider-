@@ -29,14 +29,15 @@ export function createOutboundService({ outboundQueue, broker }) {
     // and is refused once a person has taken over the conversation.
     // claimWelcome (M8): marks the customer as welcomed in the same transaction,
     // and refuses with 409 ALREADY_WELCOMED if they already were.
-    // claimAwayMinutes (M9): records the away message on the conversation in the
-    // same transaction, and refuses with 409 AWAY_ALREADY_SENT if one went out
-    // less than that many minutes ago.
+    // claimAway (M9, { minutes, kind, since }): records the away message on the
+    // conversation in the same transaction, and refuses with 409 AWAY_ALREADY_SENT
+    // if the same one went out less than that many minutes ago (the rule is
+    // awayRecentlySent in availability.service.js).
     // M12: an agent's reply switches the conversation to human handling (the
     // bot stops) in the same transaction. claimHandoff ({ reason }) is the
     // automation's handoff confirmation: sent, and the conversation goes to a
     // person, together.
-    async sendText(businessId, conversationId, { body, senderType, senderMemberId = null, automationSource = null, webhookEventId = null, idempotencyKey = null, claimWelcome = false, claimAwayMinutes = null, claimHandoff = null }) {
+    async sendText(businessId, conversationId, { body, senderType, senderMemberId = null, automationSource = null, webhookEventId = null, idempotencyKey = null, claimWelcome = false, claimAway = null, claimHandoff = null }) {
       if (idempotencyKey) {
         const existing = await messagesRepo.findByIdempotencyKey(businessId, idempotencyKey);
         if (existing) {
@@ -70,11 +71,15 @@ export function createOutboundService({ outboundQueue, broker }) {
             WHERE business_id = CAST(${businessId} AS uuid) AND id = CAST(${conversationId} AS uuid)
               AND automation_state->>'awaiting' = 'language_choice'`;
         }
-        if (claimAwayMinutes) {
+        if (claimAway) {
+          const { minutes, kind, since } = claimAway;
           const claimed = await trx.$executeRaw`
-            UPDATE conversations SET last_away_sent_at = now(), updated_at = now()
+            UPDATE conversations SET last_away_sent_at = now(), last_away_kind = ${kind}, updated_at = now()
             WHERE business_id = CAST(${businessId} AS uuid) AND id = CAST(${conversationId} AS uuid)
-              AND (last_away_sent_at IS NULL OR last_away_sent_at <= now() - make_interval(mins => ${claimAwayMinutes}::int))`;
+              AND (last_away_sent_at IS NULL
+                OR last_away_sent_at <= now() - make_interval(mins => ${minutes}::int)
+                OR last_away_kind IS DISTINCT FROM COALESCE(${kind}, last_away_kind)
+                OR last_away_sent_at < ${since}::timestamptz)`;
           if (!claimed) throw errors.conflict('AWAY_ALREADY_SENT', 'An away message was sent to this conversation recently.');
         }
         const inserted = await messagesRepo.insertOutbound(
