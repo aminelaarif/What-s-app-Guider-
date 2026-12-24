@@ -737,11 +737,13 @@
     "filter": {
       "all": "Toutes",
       "needs": "Attendent une personne",
-      "mine": "Les miennes"
+      "mine": "Les miennes",
+      "spammers": "Spammeurs"
     },
     "empty": {
       "needs": "Aucune discussion n’attend une personne. 🎉",
-      "mine": "Aucune discussion ouverte ne vous est attribuée."
+      "mine": "Aucune discussion ouverte ne vous est attribuée.",
+      "spammers": "Aucun spammeur ici."
     },
     "reason": {
       "agent_replied": "un membre de l’équipe a répondu",
@@ -827,6 +829,20 @@
     "readOnlyShared": "Ce numéro utilise les réglages partagés. Cliquez sur « Utiliser ses propres réglages » pour les changer pour ce numéro seulement.",
     "defaultLanguage": "langue par défaut",
     "usesDefault": "Vide : le texte en gris est envoyé."
+  },
+  "spam": {
+    "tag": "Spammeur",
+    "mark": "Marquer comme spammeur",
+    "unmark": "Pas un spammeur",
+    "eventMarked": "{{who}} a marqué le client comme spammeur",
+    "eventUnmarked": "{{who}} a retiré la marque de spammeur",
+    "listTitle": "Qui a spammé",
+    "listDescription": "Les clients qui ont dépassé la limite, ou que votre équipe a marqués. C’est seulement une étiquette : le bot leur répond toujours quand il n’est pas en pause.",
+    "listEmpty": "Personne n’a spammé pour l’instant.",
+    "times_one": "{{count}} fois au-delà de la limite",
+    "times_other": "{{count}} fois au-delà de la limite",
+    "last": "dernière fois le {{time}}",
+    "byTeam": "marqué par votre équipe le {{time}}"
   },
   "team": {
     "title": "Équipe",

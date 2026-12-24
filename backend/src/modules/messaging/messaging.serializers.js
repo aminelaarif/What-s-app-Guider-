@@ -82,6 +82,10 @@ export function toConversationDto(row) {
       name: row.customer_display_name || row.customer_profile_name || null,
       phoneNumber: row.customer_phone_number,
       isBlocked: row.customer_is_blocked,
+      // Marked as a spammer: by the flood limit (auto) or by the team (member). null = not marked.
+      spam: row.customer_spam_at
+        ? { since: row.customer_spam_at, source: row.customer_spam_source, floodCount: row.customer_flood_count, lastFloodAt: row.customer_last_flood_at }
+        : null,
       firstContactAt: row.customer_first_contact_at,
       // M8: the language automatic replies use, and when the welcome was sent.
       language: row.customer_language ?? null,

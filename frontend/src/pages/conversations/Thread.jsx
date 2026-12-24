@@ -2,9 +2,9 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { ArrowLeft, ChevronDown } from 'lucide-react';
+import { ArrowLeft, ChevronDown, OctagonAlert } from 'lucide-react';
 import {
-  useConversation, useMarkRead, useRetryMessage, useSetStatus, useThread,
+  useConversation, useMarkRead, useMarkSpam, useRetryMessage, useSetStatus, useThread,
 } from '../../features/conversations/useConversations.js';
 import { useWhatsAppAccounts } from '../../features/whatsapp/useWhatsApp.js';
 import { useSelectedNumber } from '../../features/whatsapp/useSelectedNumber.js';
@@ -31,6 +31,7 @@ export function Thread({ businessId, conversationId }) {
   const [selectedNumber] = useSelectedNumber(businessId);
   const markRead = useMarkRead(businessId);
   const setStatus = useSetStatus(businessId);
+  const markSpam = useMarkSpam(businessId);
   const retry = useRetryMessage(businessId, conversationId);
   const scroller = useRef(null);
   const stickToBottom = useRef(true);
@@ -84,7 +85,15 @@ export function Thread({ businessId, conversationId }) {
         </Link>
         <Avatar name={name} className="size-9" />
         <div className="min-w-0 flex-1">
-          <p className="truncate font-medium text-slate-900" dir="auto">{name}</p>
+          <p className="flex items-center gap-2">
+            <span className="truncate font-medium text-slate-900" dir="auto">{name}</span>
+            {conv.customer.spam && (
+              <Badge tone="danger" className="shrink-0">
+                <OctagonAlert className="size-3" aria-hidden />
+                {t('spam.tag')}{conv.customer.spam.floodCount > 1 && <span dir="ltr">×{conv.customer.spam.floodCount}</span>}
+              </Badge>
+            )}
+          </p>
           <p className="truncate text-xs text-slate-500">
             <span dir="ltr">{conv.customer.phoneNumber ?? t('inbox.hiddenNumber')}</span>
             {' · '}
@@ -110,8 +119,12 @@ export function Thread({ businessId, conversationId }) {
               {t(`inbox.statusAction.${s}`)}
             </MenuItem>
           ))}
+          <MenuItem className="mt-1 rounded-none border-t border-slate-100" onClick={() => markSpam.mutate({ conversationId, spam: !conv.customer.spam })}>
+            {conv.customer.spam ? t('spam.unmark') : t('spam.mark')}
+          </MenuItem>
         </Menu>
       </div>
+      {markSpam.error && <p className="bg-red-50 px-4 py-2 text-sm text-red-700">{errorMessage(t, markSpam.error)}</p>}
       {setStatus.error && <p className="bg-red-50 px-4 py-2 text-sm text-red-700">{errorMessage(t, setStatus.error)}</p>}
       <HandlingBar businessId={businessId} conv={conv} />
       <AnalysisBar businessId={businessId} conversationId={conversationId} />

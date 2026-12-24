@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { NavLink } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { BotOff, Search, Inbox, UserRound } from 'lucide-react';
+import { BotOff, OctagonAlert, Search, Inbox, UserRound } from 'lucide-react';
 import { useConversationList } from '../../features/conversations/useConversations.js';
 import { Button } from '../../components/ui/Button.jsx';
 import { Spinner } from '../../components/ui/Spinner.jsx';
@@ -21,6 +21,7 @@ const WHO = {
   all: {},
   needs: { mode: 'human', assigned: 'none' },
   mine: { assigned: 'me' },
+  spammers: { spam: true },
 };
 
 function useDebounced(value, ms) {
@@ -89,7 +90,7 @@ export function ConversationList({ businessId, selectedId }) {
         </div>
         <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={t('handoff.filterLabel')}>
           {Object.keys(WHO).map((key) => {
-            const count = key === 'needs' ? counts?.needsPerson : key === 'mine' ? counts?.mine : null;
+            const count = key === 'needs' ? counts?.needsPerson : key === 'mine' ? counts?.mine : key === 'spammers' ? counts?.spammers : null;
             return (
               <button
                 key={key}
@@ -161,6 +162,7 @@ export function ConversationList({ businessId, selectedId }) {
                       person={c.handlingMode === 'human' ? (c.assigneeName ?? t('handoff.needsPersonTag')) : null}
                       waiting={c.handlingMode === 'human' && !c.assignedMemberId}
                       paused={c.status !== 'resolved' && isBotPaused(c, now)}
+                      spam={Boolean(c.customer.spam)}
                       ai={c.ai}
                     />
                   </div>
@@ -183,16 +185,17 @@ export function ConversationList({ businessId, selectedId }) {
 
 // Small grey line under the preview: which number it came in on, and the status in "All".
 // M12: person = who handles it when the bot doesn't ("Needs a person" when nobody does yet).
+// spam = the customer is marked as a spammer.
 // paused = spam protection stopped the bot in this chat.
 // ai = what n8n understood from the last customer message (intent, urgent).
 const QUIET_INTENTS = new Set(['other', 'greeting', 'thanks_bye']);
-function ConversationTags({ number, status, person, waiting, paused, ai }) {
+function ConversationTags({ number, status, person, waiting, paused, spam, ai }) {
   const { t } = useTranslation();
   const intent = ai && !QUIET_INTENTS.has(ai.intent) ? ai.intent : null;
   const urgent = Boolean(ai?.urgent);
-  if (!number && !status && !person && !paused && !intent && !urgent) return null;
+  if (!number && !status && !person && !paused && !spam && !intent && !urgent) return null;
   return (
-    <p className="mt-1 flex items-center gap-1.5 text-xs text-slate-400">
+    <p className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-slate-400">
       {urgent && (
         <span className="flex items-center gap-1 rounded bg-red-50 px-1.5 py-0.5 font-medium text-red-700">
           <span className="size-1.5 rounded-full bg-red-500" aria-hidden />
@@ -202,6 +205,12 @@ function ConversationTags({ number, status, person, waiting, paused, ai }) {
       {intent && (
         <span className="truncate rounded bg-violet-50 px-1.5 py-0.5 text-violet-700" title={t('ai.intentTitle')}>
           {t(`ai.intent.${intent}`)}
+        </span>
+      )}
+      {spam && (
+        <span className="flex shrink-0 items-center gap-1 rounded bg-red-100 px-1.5 py-0.5 font-medium text-red-800">
+          <OctagonAlert className="size-3 shrink-0" aria-hidden />
+          {t('spam.tag')}
         </span>
       )}
       {paused && (

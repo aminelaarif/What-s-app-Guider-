@@ -737,11 +737,13 @@
     "filter": {
       "all": "All",
       "needs": "Needs a person",
-      "mine": "Mine"
+      "mine": "Mine",
+      "spammers": "Spammers"
     },
     "empty": {
       "needs": "No chat is waiting for a person. 🎉",
-      "mine": "No open chat is assigned to you."
+      "mine": "No open chat is assigned to you.",
+      "spammers": "No spammer here."
     },
     "reason": {
       "agent_replied": "a team member replied",
@@ -827,6 +829,20 @@
     "readOnlyShared": "This number uses the shared settings. Press “Use its own settings” to change them for this number only.",
     "defaultLanguage": "default language",
     "usesDefault": "Empty: the text shown in grey is sent."
+  },
+  "spam": {
+    "tag": "Spammer",
+    "mark": "Mark as spammer",
+    "unmark": "Not a spammer",
+    "eventMarked": "{{who}} marked the customer as a spammer",
+    "eventUnmarked": "{{who}} removed the spammer mark",
+    "listTitle": "Who spammed",
+    "listDescription": "Customers who went over the limit, or that your team marked. The mark is only a label: the bot still answers them when it isn’t paused.",
+    "listEmpty": "Nobody has spammed so far.",
+    "times_one": "{{count}} time over the limit",
+    "times_other": "{{count}} times over the limit",
+    "last": "last on {{time}}",
+    "byTeam": "marked by your team on {{time}}"
   },
   "team": {
     "title": "Team",

@@ -2,6 +2,7 @@
 // shared settings ("All numbers"); a number without its own follows them.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/apiClient.js';
+import { spammersKeyPrefix } from '../conversations/useConversations.js';
 
 const base = (businessId) => `/businesses/${businessId}/flood-settings`;
 const withScope = (path, accountId) => (accountId ? `${path}?accountId=${encodeURIComponent(accountId)}` : path);
@@ -35,3 +36,12 @@ export const useFloodOwn = (businessId, accountId) =>
   useScoped(businessId, accountId, () => api(withScope(`${base(businessId)}/own`, accountId), { method: 'POST', body: {} }));
 export const useFloodShared = (businessId, accountId) =>
   useScoped(businessId, accountId, () => api(withScope(`${base(businessId)}/own`, accountId), { method: 'DELETE' }));
+
+// Customers marked as spammers, on one number or all of them.
+export function useSpammers(businessId, accountId) {
+  return useQuery({
+    enabled: Boolean(businessId),
+    queryKey: [...spammersKeyPrefix(businessId), accountId ?? 'all'],
+    queryFn: async () => (await api(withScope(`${base(businessId)}/spammers`, accountId))).items,
+  });
+}

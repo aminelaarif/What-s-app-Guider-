@@ -3,6 +3,7 @@
 //
 //   over the limit        → the bot is paused in that chat (15 min by default)
 //                           and the customer gets one short message
+//                           and is marked as a spammer (a label for the team)
 //   while paused          → messages are stored and shown in the inbox as usual,
 //                           but not sent to n8n (skip_reason flood_paused): no
 //                           Gemini call, no reply. Still flooding = longer pause
@@ -75,6 +76,7 @@ export async function checkFlood(trx, { businessId, conversation, at }) {
   if (counts.minute <= settings.maxPerMinute && counts.hour <= settings.maxPerHour) return { paused: false, started: null };
 
   const until = await repo.pause(trx, businessId, conversation.id, settings.pauseMinutes);
+  await repo.recordFlood(trx, businessId, conversation.customer_id);
   await handoffRepo.addHistory(trx, businessId, conversation.id, { action: 'bot_paused', actorType: 'system', note: 'flood' });
   return { paused: true, started: { until, settings } };
 }
@@ -113,6 +115,23 @@ export async function maxRepliesPerMinute(businessId, accountId) {
 
 export function createFloodService({ broker }) {
   return {
+    // "Mark as spammer" / "Not a spammer". The next flood marks them again.
+    async setSpam(businessId, conversationId, spam, { membership, req }) {
+      const current = await conversationsRepo.findWithCustomer(businessId, conversationId);
+      if (!current) throw errors.notFound('Conversation');
+      await transaction(async (trx) => {
+        if (!(await repo.setSpam(trx, businessId, current.customer_id, spam))) return;
+        await handoffRepo.addHistory(trx, businessId, conversationId, {
+          action: spam ? 'marked_spam' : 'unmarked_spam', actorType: 'member', actorMemberId: membership.id,
+        });
+        await audit.record({
+          businessId, actorUserId: req.user.id, action: spam ? 'customer.mark_spam' : 'customer.unmark_spam', targetType: 'customer', targetId: current.customer_id, req,
+        }, { trx });
+      });
+      await publishConversation(broker, businessId, conversationId);
+      return conversationsRepo.findWithCustomer(businessId, conversationId);
+    },
+
     // "Let the bot answer": ends the pause now. Not paused = no change.
     async unpause(businessId, conversationId, { membership, req }) {
       if (!(await conversationsRepo.findWithCustomer(businessId, conversationId))) throw errors.notFound('Conversation');

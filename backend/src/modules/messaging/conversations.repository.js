@@ -93,6 +93,10 @@ const WITH_CUSTOMER = Prisma.sql`
          cu.phone_number AS customer_phone_number,
          cu.wa_id AS customer_wa_id,
          cu.is_blocked AS customer_is_blocked,
+         cu.spam_at AS customer_spam_at,
+         cu.spam_source AS customer_spam_source,
+         cu.flood_count AS customer_flood_count,
+         cu.last_flood_at AS customer_last_flood_at,
          cu.first_contact_at AS customer_first_contact_at,
          cu.language AS customer_language,
          cu.welcomed_at AS customer_welcomed_at,
@@ -123,11 +127,12 @@ const escapeLike = (text) => text.replace(/[\\%_]/g, (ch) => `\\${ch}`);
 // The inbox: newest activity first. `before` is a decoded cursor.
 // M12: mode = 'bot' | 'human'; assigned = 'me' | 'none' | <member id>
 // (me = memberId, the member asking).
-export function listInbox(businessId, { accountId, status, unread, q, mode, assigned, memberId, before, limit }) {
+export function listInbox(businessId, { accountId, status, unread, q, mode, spam, assigned, memberId, before, limit }) {
   const where = [Prisma.sql`c.business_id = CAST(${businessId} AS uuid)`, Prisma.sql`c.last_message_at IS NOT NULL`];
   if (accountId) where.push(Prisma.sql`c.whatsapp_account_id = CAST(${accountId} AS uuid)`);
   if (status && status !== 'all') where.push(Prisma.sql`c.status = ${status}`);
   if (unread) where.push(Prisma.sql`c.unread_count > 0`);
+  if (spam) where.push(Prisma.sql`cu.spam_at IS NOT NULL`);
   if (mode) where.push(Prisma.sql`c.handling_mode = ${mode}`);
   if (assigned === 'none') where.push(Prisma.sql`c.assigned_member_id IS NULL`);
   else if (assigned) {
@@ -180,10 +185,12 @@ export async function handoffCounts(businessId, { accountId, memberId } = {}) {
   const [row] = await prisma.$queryRaw`
     SELECT count(*) FILTER (WHERE handling_mode = 'human' AND assigned_member_id IS NULL)::int AS needs_person,
            count(*) FILTER (WHERE handling_mode = 'human')::int AS human,
-           count(*) FILTER (WHERE assigned_member_id = CAST(${memberId} AS uuid))::int AS mine
+           count(*) FILTER (WHERE assigned_member_id = CAST(${memberId} AS uuid))::int AS mine,
+           count(*) FILTER (WHERE EXISTS (SELECT 1 FROM customers cu
+             WHERE cu.id = conversations.customer_id AND cu.spam_at IS NOT NULL))::int AS spammers
     FROM conversations
     WHERE business_id = CAST(${businessId} AS uuid) AND status <> 'resolved' AND last_message_at IS NOT NULL ${forNumber}`;
-  return { needsPerson: row.needs_person, human: row.human, mine: row.mine };
+  return { needsPerson: row.needs_person, human: row.human, mine: row.mine, spammers: row.spammers };
 }
 
 export async function unreadTotal(businessId) {

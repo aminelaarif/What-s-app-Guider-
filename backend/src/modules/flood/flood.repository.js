@@ -106,3 +106,44 @@ export async function deleteOwnSettings(businessId, accountId, { trx } = {}) {
   const { count } = await db(trx).flood_settings.deleteMany({ where: { business_id: businessId, whatsapp_account_id: accountId } });
   return count > 0;
 }
+
+// ------------------------------------------------------------ spammers
+
+// The customer just triggered a pause: one more time, and marked as a spammer.
+export async function recordFlood(trx, businessId, customerId) {
+  await trx.$executeRaw`
+    UPDATE customers SET
+      flood_count = flood_count + 1,
+      last_flood_at = now(),
+      spam_at = COALESCE(spam_at, now()),
+      spam_source = COALESCE(spam_source, 'auto'),
+      updated_at = now()
+    WHERE business_id = CAST(${businessId} AS uuid) AND id = CAST(${customerId} AS uuid)`;
+}
+
+// Mark or unmark by hand. Returns false if nothing changed.
+export async function setSpam(trx, businessId, customerId, spam) {
+  const { count } = await trx.customers.updateMany({
+    where: { business_id: businessId, id: customerId, spam_at: spam ? null : { not: null } },
+    data: { spam_at: spam ? new Date() : null, spam_source: spam ? 'member' : null, updated_at: new Date() },
+  });
+  return count > 0;
+}
+
+// Marked customers, latest flood first, with their latest conversation.
+export function listSpammers(businessId, { accountId = null, limit = 100 } = {}) {
+  return prisma.$queryRaw`
+    SELECT cu.id, cu.whatsapp_account_id, cu.display_name, cu.profile_name, cu.phone_number,
+           cu.spam_at, cu.spam_source, cu.flood_count, cu.last_flood_at, c.id AS conversation_id
+    FROM customers cu
+    JOIN whatsapp_accounts a ON a.id = cu.whatsapp_account_id AND a.deleted_at IS NULL
+    LEFT JOIN LATERAL (
+      SELECT id FROM conversations
+      WHERE business_id = cu.business_id AND customer_id = cu.id
+      ORDER BY (status <> 'resolved') DESC, last_message_at DESC NULLS LAST LIMIT 1
+    ) c ON true
+    WHERE cu.business_id = CAST(${businessId} AS uuid) AND cu.spam_at IS NOT NULL
+      AND (CAST(${accountId} AS uuid) IS NULL OR cu.whatsapp_account_id = CAST(${accountId} AS uuid))
+    ORDER BY COALESCE(cu.last_flood_at, cu.spam_at) DESC, cu.id
+    LIMIT ${limit}`;
+}

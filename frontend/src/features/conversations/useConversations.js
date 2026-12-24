@@ -6,6 +6,7 @@ import { api } from '../../lib/apiClient.js';
 
 export const listKeyPrefix = (businessId) => ['conversations', businessId];
 export const listKey = (businessId, filters) => ['conversations', businessId, filters];
+export const spammersKeyPrefix = (businessId) => ['spammers', businessId];
 export const conversationKey = (conversationId) => ['conversation', conversationId];
 export const threadKey = (conversationId) => ['thread', conversationId];
 
@@ -21,6 +22,7 @@ export function useConversationList(businessId, filters) {
       if (filters.q) params.set('q', filters.q);
       // M12: who answers / who has it.
       if (filters.mode) params.set('mode', filters.mode);
+      if (filters.spam) params.set('spam', 'true');
       if (filters.assigned) params.set('assigned', filters.assigned);
       if (pageParam) params.set('cursor', pageParam);
       return api(`${base(businessId)}?${params}`);
@@ -88,6 +90,7 @@ export function applyStreamEvent(queryClient, businessId, name, data) {
     case 'conversation.updated':
       queryClient.setQueryData(conversationKey(data.id), data);
       queryClient.invalidateQueries({ queryKey: listKeyPrefix(businessId) });
+      queryClient.invalidateQueries({ queryKey: spammersKeyPrefix(businessId) });
       queryClient.invalidateQueries({ queryKey: historyKey(data.id) });
       break;
     case 'message.created':
@@ -157,6 +160,7 @@ export function useSetStatus(businessId) {
     onSuccess: (data) => {
       queryClient.setQueryData(conversationKey(data.conversation.id), data.conversation);
       queryClient.invalidateQueries({ queryKey: listKeyPrefix(businessId) });
+      queryClient.invalidateQueries({ queryKey: spammersKeyPrefix(businessId) });
     },
   });
 }
@@ -173,6 +177,7 @@ function useConversationAction(businessId, path, toBody = (v) => v ?? {}) {
     onSuccess: (data) => {
       queryClient.setQueryData(conversationKey(data.conversation.id), data.conversation);
       queryClient.invalidateQueries({ queryKey: listKeyPrefix(businessId) });
+      queryClient.invalidateQueries({ queryKey: spammersKeyPrefix(businessId) });
       queryClient.invalidateQueries({ queryKey: historyKey(data.conversation.id) });
     },
   });
@@ -181,6 +186,8 @@ function useConversationAction(businessId, path, toBody = (v) => v ?? {}) {
 export const useTakeOver = (businessId) => useConversationAction(businessId, 'handoff');
 export const useResumeBot = (businessId) => useConversationAction(businessId, 'resume-automation', () => ({}));
 export const useUnpauseBot = (businessId) => useConversationAction(businessId, 'unpause-bot', () => ({}));
+// spam: true = mark as a spammer, false = remove the mark.
+export const useMarkSpam = (businessId) => useConversationAction(businessId, 'spam', ({ spam }) => ({ spam }));
 export const useAssign = (businessId) => useConversationAction(businessId, 'assign', ({ memberId }) => ({ memberId }));
 
 export function useConversationHistory(businessId, conversationId, enabled) {
