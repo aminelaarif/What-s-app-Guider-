@@ -17,6 +17,8 @@ import { requireRole } from '../../middleware/requireRole.js';
 import { validate } from '../../middleware/validate.js';
 import * as audit from '../audit/audit.service.js';
 import * as accountsRepo from '../whatsapp/accounts.repository.js';
+import { settingsFor as aiSettingsFor } from '../ai/ai.service.js';
+import { botText } from '../automation/botTexts.js';
 import * as repo from './availability.repository.js';
 import { availabilityFor, placeholderExamples, toSettingsDto, statusFor, toStatusDto } from './availability.service.js';
 import { ownScopeQuery, putAwayBody, putHoursBody, scopeQuery } from './availability.schemas.js';
@@ -31,7 +33,7 @@ async function checkAccount(businessId, accountId) {
 }
 
 async function pageDto(business, accountId) {
-  const a = await availabilityFor(business, accountId);
+  const [a, ai] = await Promise.all([availabilityFor(business, accountId), aiSettingsFor(business.id, accountId ?? null)]);
   return {
     scope: { accountId: accountId ?? null, usesShared: a.usesShared, hasOwn: a.hasOwn },
     timezone: business.timezone,
@@ -39,6 +41,9 @@ async function pageDto(business, accountId) {
     status: toStatusDto(a.status),
     // Values for {{opens_at}} / {{away_until}} in the preview, per language.
     examples: placeholderExamples(business, a.status, LANGUAGES),
+    // The line added under the away message when the bot keeps answering while
+    // away (repliesWhenClosed), per language. null: the AI is off, nothing is added.
+    assistantNote: ai.settings.enabled ? Object.fromEntries(LANGUAGES.map((l) => [l, botText('awayAssistant', l)])) : null,
   };
 }
 

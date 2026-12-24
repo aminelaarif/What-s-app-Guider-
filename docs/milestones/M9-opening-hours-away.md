@@ -58,6 +58,8 @@ Customer writes ─▶ backend stores the message + event
 
 **One status (24 Dec 2026).** Each number is in one of three states: *open* (automatic), *away because it is closed* (automatic, outside the hours or on a holiday), or *away by you* ("I'm away"). "I'm away" pauses the hours without deleting them: the webhook then says `is_open: false`, `closes_at: null`, and `next_open_at` is when the business is really back (null without an end). It ends at the next opening time, at a chosen date, or when it is switched off. With only one of the two away messages written, it is used for both cases.
 
+**The bot keeps answering while away (24 Dec 2026).** With *Keep answering while away* and the AI on, the away message goes out **before** the answer and ends with a line saying nobody from the team can answer now and that this is the automatic assistant (`settings.away.assistant_note`, added by workflow 15). A plain "Hello" gets only that message. Gemini is told the team is away and when it is back (`settings.hours.back_at`). A customer who asks for a person gets the away message, then a confirmation with the return time instead of "shortly" (unless the business wrote its own handoff text).
+
 **One number left.** With a single number there is no number picker, but that number can still have its own settings from when there were several. The settings pages (hours, away, handoff, AI) then edit the number's own settings, because those are the ones the bot uses; without its own, they edit the shared ones. See `frontend/src/features/whatsapp/useScopedSettings.js`.
 
 ## How you'll test it

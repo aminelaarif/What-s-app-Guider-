@@ -191,7 +191,7 @@ export function AwayMessagesPage() {
           <Card>
             <CardHeader
               title={<span className="flex items-center gap-2"><MessageCircleQuestion className="size-5 text-emerald-600" aria-hidden />{t('away.repliesTitle')}</span>}
-              description={form.repliesWhenClosed ? t('away.repliesOn') : t('away.repliesOff')}
+              description={!form.repliesWhenClosed ? t('away.repliesOff') : data.assistantNote ? t('away.repliesOnAi') : t('away.repliesOn')}
               actions={<Toggle checked={form.repliesWhenClosed} onChange={(v) => setForm((f) => ({ ...f, repliesWhenClosed: v }))} disabled={disabled} label={t('away.repliesTitle')} />}
             />
           </Card>
@@ -221,6 +221,7 @@ export function AwayMessagesPage() {
                   value={value}
                   business={business}
                   examples={data.examples[lng]}
+                  note={form.repliesWhenClosed ? data.assistantNote?.[lng] : null}
                   disabled={disabled}
                   onChange={(patch) => updateText(kind, lng, patch)}
                 />
@@ -240,7 +241,7 @@ export function AwayMessagesPage() {
   );
 }
 
-function AwayTextCard({ kind, language, value, business, examples, disabled, onChange }) {
+function AwayTextCard({ kind, language, value, business, examples, note, disabled, onChange }) {
   const { t } = useTranslation();
   const textarea = useRef(null);
   const empty = !value.body.trim();
@@ -323,9 +324,10 @@ function AwayTextCard({ kind, language, value, business, examples, disabled, onC
             <p className="text-sm text-slate-500 italic">{t('welcome.previewEmpty')}</p>
           ) : (
             <div className="ms-auto max-w-[85%] rounded-lg bg-[#d9fdd3] px-3 py-2 shadow-sm">
-              <p className="text-sm break-words whitespace-pre-wrap text-slate-900" dir="auto" lang={language}>{preview}</p>
+              <p className="text-sm break-words whitespace-pre-wrap text-slate-900" dir="auto" lang={language}>{preview}{note ? `\n\n${note}` : ''}</p>
             </div>
           )}
+          {!empty && note && <p className="mt-2 text-xs text-slate-500">{t('away.noteHint')}</p>}
         </div>
       </CardBody>
     </Card>

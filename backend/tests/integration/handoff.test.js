@@ -234,6 +234,26 @@ describe('handoff: inbox filters', () => {
 describe('handoff: the automation hands over (workflow 70)', () => {
   const handoff = (token, key, body) => internal('/conversation/handoff', token, key).send(body);
 
+  it("while the number is away, it says when a person answers instead of \"shortly\"", async () => {
+    const { owner, r, token } = await setup();
+    const away = (manualAway, accountId) => put(owner, `/api/v1/businesses/${owner.businessId}/availability/away${accountId ? `?accountId=${accountId}` : ''}`, {
+      manualAway, repliesWhenClosed: true, awayIntervalMinutes: 240, messages: [],
+    });
+    const textFor = async (key) => {
+      const res = await handoff(token, key, { reason: 'keyword', language: 'en' });
+      assert.equal(res.status, 200, JSON.stringify(res.body));
+      await post(owner, `${conv(owner, r)}/resume-automation`);
+      return (await t.prisma.messages.findFirst({ where: { id: res.body.message_id } })).body;
+    };
+    assert.equal((await away({ on: true, until: new Date(Date.now() + 2 * 3600_000).toISOString() })).status, 200);
+    assert.match(await textFor('evt-1:handoff'), /team is away.* when we’re back, (today|tomorrow) at \d\d:\d\d\.$/);
+    await away({ on: true, until: null });
+    assert.match(await textFor('evt-2:handoff'), /as soon as we’re back\.$/);
+    // Per number: this one is not away, whatever the shared settings say.
+    await away({ on: false, until: null }, r.conversation.whatsapp_account_id);
+    assert.match(await textFor('evt-3:handoff'), /shortly/);
+  });
+
   it('sends the confirmation in the customer language and switches, once', async () => {
     const { owner, r, token } = await setup();
     await t.prisma.customers.updateMany({ where: { id: r.customer.id }, data: { language: 'fr' } });

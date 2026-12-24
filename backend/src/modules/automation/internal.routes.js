@@ -13,7 +13,7 @@ import { languageMenuText } from './botTexts.js';
 import { prisma } from '../../lib/db.js';
 import * as welcomeRepo from '../welcome/welcome.repository.js';
 import { menuLanguages } from '../welcome/welcome.service.js';
-import { availabilityFor } from '../availability/availability.service.js';
+import { availabilityFor, backAtText } from '../availability/availability.service.js';
 import { itemAnswersOn, pickText, toItem } from '../replies/replies.service.js';
 import * as repliesRepo from '../replies/replies.repository.js';
 import * as aiRepo from '../ai/ai.repository.js';
@@ -264,8 +264,13 @@ export function internalRouter({ outbound, limiters, logger, broker }) {
       if (own) {
         text = fillTemplate(own.text, { customer_name: customer?.display_name || customer?.profile_name, business_name: business.name });
       } else {
-        const { settings } = await settingsFor(business.id, conversation.whatsapp_account_id);
-        text = handoffText(settings, { language, defaultLanguage: business.default_language })?.text ?? null;
+        const [{ settings }, { status }] = await Promise.all([
+          settingsFor(business.id, conversation.whatsapp_account_id),
+          availabilityFor(business, conversation.whatsapp_account_id),
+        ]);
+        text = handoffText(settings, {
+          language, defaultLanguage: business.default_language, away: Boolean(status.awayKind), backAt: backAtText(business, status, language),
+        })?.text ?? null;
       }
     }
 
