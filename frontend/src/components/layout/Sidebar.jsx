@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { MessageCircle } from 'lucide-react';
 import { navFor } from './navigation.js';
 import { useCurrentBusiness } from '../../features/businesses/useBusinesses.js';
+import { useOrderCounts } from '../../features/orders/useOrders.js';
 import { cn } from '../ui/cn.js';
 
 export function Brand() {
@@ -20,6 +21,8 @@ export function Brand() {
 export function SidebarNav({ businessId, onNavigate }) {
   const { t } = useTranslation();
   const { role } = useCurrentBusiness();
+  // Orders waiting for a decision, on every number.
+  const newOrders = useOrderCounts(businessId).data?.all.new ?? 0;
   return (
     <nav className="flex-1 overflow-y-auto px-3 py-4" aria-label="Main">
       {navFor(role).map((group) => (
@@ -44,6 +47,11 @@ export function SidebarNav({ businessId, onNavigate }) {
                     <>
                       <Icon className={cn('size-4 shrink-0', isActive ? 'text-emerald-700' : 'text-slate-400')} aria-hidden />
                       <span className="truncate">{t(`nav.${key}`)}</span>
+                      {key === 'orders' && newOrders > 0 && (
+                        <span className="ms-auto flex h-4.5 min-w-4.5 shrink-0 items-center justify-center rounded-full bg-emerald-600 px-1 text-[11px] font-semibold text-white">
+                          <span className="sr-only">{t('ordersPage.filters.new')}</span>{newOrders}
+                        </span>
+                      )}
                     </>
                   )}
                 </NavLink>

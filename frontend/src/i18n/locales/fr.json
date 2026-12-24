@@ -73,7 +73,8 @@
     "handoff": "Relais humain",
     "team": "Équipe",
     "aiAssistant": "Assistant IA",
-    "spamProtection": "Protection anti-spam"
+    "spamProtection": "Protection anti-spam",
+    "orders": "Commandes"
   },
   "placeholder": {
     "overview": "L'état de la connexion, les conversations, les messages non lus et l'activité de l'automatisation en un coup d'œil.",
@@ -164,7 +165,8 @@
     "ACCOUNT_LIMIT_REACHED": "Vous avez atteint le nombre maximum de numéros WhatsApp pour cette entreprise. Supprimez-en un pour en ajouter un autre.",
     "REPLIES_LIMIT_REACHED": "Vous avez atteint le nombre maximum d’éléments ici. Supprimez-en pour en ajouter.",
     "CONVERSATION_RESOLVED": "Cette conversation est résolue. Rouvrez-la d’abord.",
-    "ALREADY_MEMBER": "Cette personne fait déjà partie de l’équipe."
+    "ALREADY_MEMBER": "Cette personne fait déjà partie de l’équipe.",
+    "ORDER_ALREADY_DECIDED": "Cette commande a déjà été confirmée ou refusée."
   },
   "connections": {
     "title": "Connexions WhatsApp",
@@ -372,7 +374,8 @@
       "keyword": "Règle par mots-clés",
       "handoff": "relais humain",
       "ai": "IA (Gemini)",
-      "flood": "Protection anti-spam"
+      "flood": "Protection anti-spam",
+      "order": "Commandes"
     },
     "numberFilter": "Numéro WhatsApp",
     "emptyForNumber": {
@@ -705,7 +708,10 @@
         "language": "Confirmation de langue",
         "away": "Message d’absence",
         "test": "Réponse de test",
-        "ai": "Réponse de Gemini"
+        "ai": "Réponse de Gemini",
+        "order_ask": "Commandes : demande les détails",
+        "order_place": "Commandes : une nouvelle commande, et ce message",
+        "order_cancel": "Commandes : la demande est abandonnée"
       }
     },
     "overview": {
@@ -911,7 +917,8 @@
       "booking_request": "Réservation",
       "complaint": "Réclamation",
       "thanks_bye": "Merci / au revoir",
-      "other": "Autre"
+      "other": "Autre",
+      "order": "Commande"
     },
     "understood": "Ce que le bot a compris",
     "source": "Lu par",
@@ -957,7 +964,10 @@
       "handoff": "passé la main à une personne",
       "language_menu": "envoyé la liste des langues",
       "test": "répondu au test",
-      "ai": "envoyé la réponse de Gemini"
+      "ai": "envoyé la réponse de Gemini",
+      "order_ask": "a demandé les détails de la commande",
+      "order_place": "a enregistré la commande",
+      "order_cancel": "a annulé la demande de commande"
     },
     "when": "Quand",
     "health": {
@@ -1006,5 +1016,98 @@
     "handoffWhenUnsureHint": "Quand un client demande quelque chose et qu’aucune règle ni FAQ ne convient assez, la discussion va à votre équipe au lieu de rester sans réponse.",
     "extractFields": "Détails à relever",
     "extractFieldsHint": "Affichés à votre équipe dans la conversation (« Ce que le bot a compris »)."
+  },
+  "ordersPage": {
+    "title": "Commandes",
+    "description": "Quand un client écrit qu’il veut acheter, le bot demande ses informations et la commande apparaît ici pour que vous la confirmiez.",
+    "tabs": {
+      "orders": "Commandes",
+      "settings": "Réglages"
+    },
+    "numberLabel": "Numéro WhatsApp",
+    "statusLabel": "Afficher les commandes",
+    "filters": {
+      "new": "Nouvelles",
+      "confirmed": "Confirmées",
+      "rejected": "Refusées",
+      "all": "Toutes"
+    },
+    "status": {
+      "new": "Nouvelle",
+      "confirmed": "Confirmée",
+      "rejected": "Refusée"
+    },
+    "offTitle": "Les commandes sont désactivées",
+    "offDescription": "Activez-les et le bot prendra les commandes pour vous sur WhatsApp.",
+    "offNote": "Les commandes sont désactivées ici : le bot n’en prend plus de nouvelles.",
+    "openSettings": "Réglages des commandes",
+    "empty": {
+      "new": "Aucune nouvelle commande",
+      "confirmed": "Aucune commande confirmée",
+      "rejected": "Aucune commande refusée",
+      "all": "Aucune commande"
+    },
+    "emptyHint": "Les nouvelles commandes s’affichent ici toutes seules.",
+    "loadMore": "Afficher plus",
+    "number": "Commande n° {{number}}",
+    "customer": "Client",
+    "items": "Demande",
+    "address": "Adresse",
+    "notGiven": "Non précisé",
+    "openMap": "Ouvrir la carte",
+    "theirMessages_one": "Le message du client",
+    "theirMessages_many": "Les messages du client ({{count}})",
+    "theirMessages_other": "Les messages du client ({{count}})",
+    "confirm": "Confirmer",
+    "reject": "Refuser",
+    "openChat": "Ouvrir la discussion",
+    "someone": "quelqu’un",
+    "decided": {
+      "confirmed": "Confirmée par {{name}}, {{time}}",
+      "rejected": "Refusée par {{name}}, {{time}}"
+    },
+    "notice": {
+      "sent": "le client a été prévenu",
+      "sending": "envoi au client…",
+      "failed": "le message au client n’est pas parti"
+    },
+    "resend": "Renvoyer",
+    "reason": "Raison",
+    "reasonHint": "Le client la voit dans le message.",
+    "customerGets": "Le client reçoit ce message :",
+    "dialog": {
+      "confirmed": "Confirmer la commande n° {{number}}",
+      "rejected": "Refuser la commande n° {{number}}"
+    },
+    "confirmAndSend": "Confirmer et envoyer",
+    "rejectAndSend": "Refuser et envoyer",
+    "numbersTitle": "Commandes sur chaque numéro",
+    "numbersDescription": "Choisissez un numéro pour changer ses propres réglages.",
+    "on": "Activées",
+    "off": "Désactivées",
+    "enableTitle": "Prendre des commandes",
+    "enableDescription": "Désactivé par défaut. L’IA repère quand un client veut acheter, dans toutes vos langues.",
+    "enabled": "Laisser le bot prendre les commandes sur WhatsApp",
+    "messages": {
+      "ask": {
+        "title": "1. Question au client",
+        "description": "Envoyée quand quelqu’un veut commander. Demandez ce qu’il vous faut, comme son adresse."
+      },
+      "received": {
+        "title": "2. Commande reçue",
+        "description": "Envoyé quand le client a répondu et que la commande est dans votre liste."
+      },
+      "confirmed": {
+        "title": "3. Commande confirmée",
+        "description": "Envoyé quand vous appuyez sur Confirmer."
+      },
+      "rejected": {
+        "title": "4. Commande refusée",
+        "description": "Envoyé quand vous appuyez sur Refuser."
+      }
+    },
+    "placeholders": "Vide : le texte en gris est envoyé. Vous pouvez utiliser :",
+    "wordsTitle": "Mots qui lancent une commande",
+    "wordsDescription": "Utilisés seulement quand l’IA est désactivée ou indisponible. Préférez des expressions courtes : « veux commander » plutôt que « commande »."
   }
 }

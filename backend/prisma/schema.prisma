@@ -68,6 +68,7 @@ model business_members {
   messages      messages[]
   assignment_entries conversation_assignments[] @relation("assignment_member")
   assignment_actions conversation_assignments[] @relation("assignment_actor")
+  decided_orders     orders[]
 
   @@unique([business_id, id], map: "business_members_business_id_id_unique")
   @@unique([business_id, user_id], map: "business_members_business_id_user_id_unique")
@@ -110,6 +111,8 @@ model businesses {
   flood_settings     flood_settings[]
   ai_settings        ai_settings[]
   message_analyses   message_analyses[]
+  order_settings           order_settings[]
+  orders                   orders[]
 }
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
@@ -148,6 +151,7 @@ model conversations {
   webhook_events       webhook_events[]
   conversation_assignments conversation_assignments[]
   message_analyses     message_analyses[]
+  orders                   orders[]
 
   @@unique([business_id, id], map: "conversations_business_id_id_unique")
   @@unique([whatsapp_account_id, customer_id], map: "conversations_one_active_idx", where: raw("(status <> 'resolved'::text)"))
@@ -186,6 +190,7 @@ model customers {
   created_at          DateTime          @default(now()) @db.Timestamptz(6)
   updated_at          DateTime          @default(now()) @db.Timestamptz(6)
   conversations       conversations[]
+  orders              orders[]
   businesses          businesses        @relation(fields: [business_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "customers_business_id_foreign")
   whatsapp_accounts   whatsapp_accounts @relation(fields: [business_id, whatsapp_account_id], references: [business_id, id], onDelete: Cascade, onUpdate: NoAction, map: "customers_business_id_whatsapp_account_id_foreign")
 
@@ -342,6 +347,8 @@ model whatsapp_accounts {
   flood_settings             flood_settings[]
   ai_settings                ai_settings[]
   message_analyses           message_analyses[]
+  order_settings             order_settings[]
+  orders                     orders[]
 
   @@unique([business_id, id], map: "whatsapp_accounts_business_id_id_unique")
   @@index([business_id], map: "whatsapp_accounts_business_id_index")
@@ -657,4 +664,59 @@ model message_analyses {
   @@unique([business_id, webhook_event_id], map: "message_analyses_event_unique")
   @@index([business_id, conversation_id, created_at(sort: Desc)], map: "message_analyses_conversation_idx")
   @@index([business_id, whatsapp_account_id, created_at], map: "message_analyses_usage_idx")
+}
+
+/// Orders: on/off, order words and messages for one scope. whatsapp_account_id null = shared by all numbers.
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model order_settings {
+  id                  String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  business_id         String             @db.Uuid
+  whatsapp_account_id String?            @db.Uuid
+  enabled             Boolean            @default(false)
+  keywords            String[]           @default([])
+  keywords_normalized String[]           @default([])
+  /// { ask, received, confirmed, rejected } → { language: text }
+  messages            Json               @default("{}")
+  created_at          DateTime           @default(now()) @db.Timestamptz(6)
+  updated_at          DateTime           @default(now()) @db.Timestamptz(6)
+  businesses          businesses         @relation(fields: [business_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "order_settings_business_id_foreign")
+  whatsapp_accounts   whatsapp_accounts? @relation(fields: [business_id, whatsapp_account_id], references: [business_id, id], onDelete: Cascade, onUpdate: NoAction, map: "order_settings_account_foreign")
+
+  @@unique([business_id], map: "order_settings_shared_unique", where: raw("(whatsapp_account_id IS NULL)"))
+  @@unique([whatsapp_account_id], map: "order_settings_account_unique", where: raw("(whatsapp_account_id IS NOT NULL)"))
+}
+
+/// Orders: one order a customer placed in a chat; the team confirms or rejects it.
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model orders {
+  id                   String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  business_id          String            @db.Uuid
+  whatsapp_account_id  String            @db.Uuid
+  customer_id          String            @db.Uuid
+  conversation_id      String            @db.Uuid
+  /// The n8n event that created it (no foreign key: events are deleted after 30 days).
+  webhook_event_id     String            @db.Uuid
+  number               Int
+  status               String            @default("new")
+  items                String?
+  address              String?
+  customer_name        String?
+  latitude             Float?
+  longitude            Float?
+  customer_messages    Json              @default("[]")
+  language             String
+  reject_reason        String?
+  decided_at           DateTime?         @db.Timestamptz(6)
+  decided_by_member_id String?           @db.Uuid
+  created_at           DateTime          @default(now()) @db.Timestamptz(6)
+  updated_at           DateTime          @default(now()) @db.Timestamptz(6)
+  businesses           businesses        @relation(fields: [business_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "orders_business_id_foreign")
+  whatsapp_accounts    whatsapp_accounts @relation(fields: [business_id, whatsapp_account_id], references: [business_id, id], onDelete: Cascade, onUpdate: NoAction, map: "orders_account_foreign")
+  customers            customers         @relation(fields: [business_id, customer_id], references: [business_id, id], onDelete: Cascade, onUpdate: NoAction, map: "orders_customer_foreign")
+  conversations        conversations     @relation(fields: [business_id, conversation_id], references: [business_id, id], onDelete: Cascade, onUpdate: NoAction, map: "orders_conversation_foreign")
+  decided_by           business_members? @relation(fields: [business_id, decided_by_member_id], references: [business_id, id], onDelete: NoAction, onUpdate: NoAction, map: "orders_decided_by_foreign")
+
+  @@unique([business_id, number], map: "orders_number_unique")
+  @@unique([business_id, webhook_event_id], map: "orders_event_unique")
+  @@index([business_id, status, created_at(sort: Desc)], map: "orders_list_idx")
 }

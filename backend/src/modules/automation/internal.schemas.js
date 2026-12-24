@@ -59,6 +59,23 @@ export const handoffBody = z.object({
   send_message: z.boolean().default(true),
 }).strict();
 
+// POST /orders/ask, /orders and /orders/cancel: what n8n understood of the order so far.
+const orderDetail = (max) => z.string().trim().max(max).nullish().transform((v) => v || null);
+export const orderAskBody = z.object({
+  language: z.enum(LANGUAGES).nullish().transform((v) => v ?? null),
+  items: orderDetail(1000),
+  address: orderDetail(1000),
+  customer_name: orderDetail(200),
+}).strict();
+export const orderBody = orderAskBody.extend({
+  // A location pin.
+  latitude: z.number().min(-90).max(90).nullish().transform((v) => v ?? null),
+  longitude: z.number().min(-180).max(180).nullish().transform((v) => v ?? null),
+  // Add to the order the team hasn't decided yet, instead of a new one.
+  update: z.boolean().default(false),
+}).strict();
+export const orderCancelBody = z.object({ language: z.enum(LANGUAGES).nullish().transform((v) => v ?? null) }).strict();
+
 // POST /ai/analysis: what n8n understood from the event's message, and what it did.
 // source: ai (Gemini), fallback (n8n's keyword rules), rules (a fixed check, no AI needed).
 const entityValue = z.union([z.string().trim().max(200), z.number().finite(), z.null()]);

@@ -5,7 +5,7 @@ import { AppError, errors } from '../../lib/errors.js';
 import { validate } from '../../middleware/validate.js';
 import { requireContextToken, requireInternalKey } from './internal.auth.js';
 import {
-  ackBody, analysisBody, errorBody, handoffBody, internalIdempotencyKey, sendBody, workflowErrorBody,
+  ackBody, analysisBody, errorBody, handoffBody, internalIdempotencyKey, orderAskBody, orderBody, orderCancelBody, sendBody, workflowErrorBody,
 } from './internal.schemas.js';
 import { loadContext } from './events.service.js';
 import * as eventsRepo from './webhookEvents.repository.js';
@@ -46,7 +46,27 @@ async function checkRef(ctx, kind, id) {
   return row;
 }
 
-export function internalRouter({ outbound, limiters, logger, broker }) {
+// Header Idempotency-Key, required where a message goes out. Namespaced, so an
+// n8n key can never collide with a dashboard key.
+function requireIdempotencyKey(req) {
+  const parsed = internalIdempotencyKey.safeParse(req.get('Idempotency-Key') ?? '');
+  if (!parsed.success) {
+    throw new AppError(400, 'IDEMPOTENCY_KEY_REQUIRED', 'Header Idempotency-Key is required (8-200 characters: letters, digits, "_", ".", ":", "-").');
+  }
+  return `n8n:${parsed.data}`;
+}
+
+// For n8n, an offline number is "try again later", not a conflict.
+// Nothing was stored, so a retry with the same key is safe.
+function offlineOr(err, res) {
+  if (!(err instanceof AppError && err.code === 'WHATSAPP_NOT_CONNECTED')) throw err;
+  res.set('Retry-After', '60');
+  return res.status(503).json({
+    error: { code: 'WHATSAPP_NOT_CONNECTED', message: 'The WhatsApp number is not connected.', retry_after_seconds: 60 },
+  });
+}
+
+export function internalRouter({ outbound, orders, limiters, logger, broker }) {
   const router = Router();
 
   // No token: lets n8n check the backend is up.
@@ -182,10 +202,7 @@ export function internalRouter({ outbound, limiters, logger, broker }) {
     limiters.automationPerNumber,
     validate({ body: sendBody }),
     async (req, res) => {
-      const parsedKey = internalIdempotencyKey.safeParse(req.get('Idempotency-Key') ?? '');
-      if (!parsedKey.success) {
-        throw new AppError(400, 'IDEMPOTENCY_KEY_REQUIRED', 'Header Idempotency-Key is required (8-200 characters: letters, digits, "_", ".", ":", "-").');
-      }
+      const idempotencyKey = requireIdempotencyKey(req);
       // M9: an away message goes out at most once per conversation in the
       // number's interval (default 4 h), even if two events ask at once.
       // A new absence or the other kind of away message starts again.
@@ -207,8 +224,7 @@ export function internalRouter({ outbound, limiters, logger, broker }) {
           // for it at the same moment (two quick first messages): 409 ALREADY_WELCOMED.
           claimWelcome: req.body.automation_source === 'welcome',
           claimAway,
-          // Namespaced, so an n8n key can never collide with a dashboard key.
-          idempotencyKey: `n8n:${parsedKey.data}`,
+          idempotencyKey,
         });
         // M10: one more "times sent" for the FAQ or rule behind this reply (not for retries).
         if (created && refKind && req.body.automation_ref) {
@@ -216,15 +232,7 @@ export function internalRouter({ outbound, limiters, logger, broker }) {
         }
         res.status(created ? 202 : 200).json({ message_id: message.id, status: message.status, duplicate: !created });
       } catch (err) {
-        // For n8n, an offline number is "try again later", not a conflict.
-        // Nothing was stored, so a retry with the same key is safe.
-        if (err instanceof AppError && err.code === 'WHATSAPP_NOT_CONNECTED') {
-          res.set('Retry-After', '60');
-          return res.status(503).json({
-            error: { code: 'WHATSAPP_NOT_CONNECTED', message: 'The WhatsApp number is not connected.', retry_after_seconds: 60 },
-          });
-        }
-        throw err;
+        return offlineOr(err, res);
       }
     },
   );
@@ -237,11 +245,7 @@ export function internalRouter({ outbound, limiters, logger, broker }) {
   // Answers { handed_off, already_human, message_sent, message_id, duplicate }.
   // If the number is offline, the switch still happens without a message.
   router.post('/conversation/handoff', validate({ body: handoffBody }), async (req, res) => {
-    const parsedKey = internalIdempotencyKey.safeParse(req.get('Idempotency-Key') ?? '');
-    if (!parsedKey.success) {
-      throw new AppError(400, 'IDEMPOTENCY_KEY_REQUIRED', 'Header Idempotency-Key is required (8-200 characters: letters, digits, "_", ".", ":", "-").');
-    }
-    const key = `n8n:${parsedKey.data}`;
+    const key = requireIdempotencyKey(req);
     const business = req.ctx.business;
     const { reason, rule_id: ruleId, send_message: sendMessage } = req.body;
 
@@ -303,6 +307,24 @@ export function internalRouter({ outbound, limiters, logger, broker }) {
       if (err instanceof AppError && err.code === 'WHATSAPP_NOT_CONNECTED') return switchOnly('whatsapp_not_connected');
       throw err;
     }
+  });
+
+  // Orders (orders.service.js): ask for the details, place the order, or
+  // forget it. Each sends the customer its own text, together with the change.
+  // 422 ORDERS_OFF when the number doesn't take orders.
+  router.post('/orders/ask', validate({ body: orderAskBody }), async (req, res) => {
+    try {
+      res.json(await orders.ask(req.ctx, req.body, requireIdempotencyKey(req)));
+    } catch (err) { offlineOr(err, res); }
+  });
+  router.post('/orders', validate({ body: orderBody }), async (req, res) => {
+    const result = await orders.place(req.ctx, req.body, requireIdempotencyKey(req));
+    res.status(result.created ? 201 : 200).json(result);
+  });
+  router.post('/orders/cancel', validate({ body: orderCancelBody }), async (req, res) => {
+    try {
+      res.json(await orders.cancel(req.ctx, req.body, requireIdempotencyKey(req)));
+    } catch (err) { offlineOr(err, res); }
   });
 
   router.post('/automation/errors', validate({ body: errorBody }), async (req, res) => {

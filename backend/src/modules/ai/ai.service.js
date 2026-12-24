@@ -9,7 +9,7 @@
 import * as repo from './ai.repository.js';
 
 export const EXTRACT_FIELDS = ['date', 'time', 'party_size', 'customer_name', 'product_or_service'];
-export const INTENTS = ['greeting', 'question', 'handoff_request', 'language_change', 'booking_request', 'complaint', 'thanks_bye', 'other'];
+export const INTENTS = ['greeting', 'question', 'handoff_request', 'language_change', 'booking_request', 'order', 'complaint', 'thanks_bye', 'other'];
 export const SOURCES = ['ai', 'fallback', 'rules'];
 export const LANGUAGE_SOURCES = ['choice', 'request', 'saved', 'detected', 'default'];
 export const SENTIMENTS = ['positive', 'neutral', 'negative'];

@@ -76,7 +76,7 @@ describe('events to n8n', () => {
     // The backend doesn't analyse the text: n8n gets the raw message and the number's settings.
     for (const gone of ['text_normalized', 'detected_language', 'language_request', 'language_choice']) assert.equal(body.message[gone], undefined, gone);
     assert.equal(body.flags, undefined);
-    assert.deepEqual(Object.keys(body.settings).sort(), ['ai', 'away', 'faqs', 'handoff', 'hours', 'keyword_rules', 'languages', 'welcome']);
+    assert.deepEqual(Object.keys(body.settings).sort(), ['ai', 'away', 'faqs', 'handoff', 'hours', 'keyword_rules', 'languages', 'orders', 'welcome']);
     assert.deepEqual(body.recent_messages, []);
     // Settings are added at delivery: the stored payload doesn't keep them.
     assert.equal((await events())[0].payload.settings, undefined);

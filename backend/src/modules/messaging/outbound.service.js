@@ -37,7 +37,13 @@ export function createOutboundService({ outboundQueue, broker }) {
     // bot stops) in the same transaction. claimHandoff ({ reason }) is the
     // automation's handoff confirmation: sent, and the conversation goes to a
     // person, together.
-    async sendText(businessId, conversationId, { body, senderType, senderMemberId = null, automationSource = null, webhookEventId = null, idempotencyKey = null, claimWelcome = false, claimAway = null, claimHandoff = null }) {
+    // Orders: prepare(trx, conversation) runs in the same transaction, under the
+    // row lock, before the message is stored. It makes the change the message is
+    // about (create, confirm...) and may return the text; if it throws, nothing
+    // is changed and nothing is sent.
+    // evenInHumanMode: an automatic text that a member asked for by hand
+    // (confirming an order) also goes out while a person handles the chat.
+    async sendText(businessId, conversationId, { body, senderType, senderMemberId = null, automationSource = null, webhookEventId = null, idempotencyKey = null, claimWelcome = false, claimAway = null, claimHandoff = null, prepare = null, evenInHumanMode = false }) {
       if (idempotencyKey) {
         const existing = await messagesRepo.findByIdempotencyKey(businessId, idempotencyKey);
         if (existing) {
@@ -47,7 +53,7 @@ export function createOutboundService({ outboundQueue, broker }) {
       }
       const conversation = await conversationsRepo.findWithCustomer(businessId, conversationId);
       if (!conversation) throw errors.notFound('Conversation');
-      if (senderType === 'automation' && conversation.handling_mode === 'human') {
+      if (senderType === 'automation' && !evenInHumanMode && conversation.handling_mode === 'human') {
         throw errors.conflict('CONVERSATION_IN_HUMAN_MODE', 'Automation replies are paused for this conversation.');
       }
       await connectedAccount(businessId, conversation.whatsapp_account_id);
@@ -56,7 +62,7 @@ export function createOutboundService({ outboundQueue, broker }) {
         // Checked again under a row lock: a person may have taken over while
         // n8n was still working on this message.
         const locked = await handoffRepo.lockConversation(trx, businessId, conversationId);
-        if (senderType === 'automation' && locked.handling_mode === 'human') {
+        if (senderType === 'automation' && !evenInHumanMode && locked.handling_mode === 'human') {
           throw errors.conflict('CONVERSATION_IN_HUMAN_MODE', 'Automation replies are paused for this conversation.');
         }
         if (claimWelcome) {
@@ -82,9 +88,10 @@ export function createOutboundService({ outboundQueue, broker }) {
                 OR last_away_sent_at < ${since}::timestamptz)`;
           if (!claimed) throw errors.conflict('AWAY_ALREADY_SENT', 'An away message was sent to this conversation recently.');
         }
+        const text = (prepare ? await prepare(trx, locked) : null) ?? body;
         const inserted = await messagesRepo.insertOutbound(
           businessId,
-          { conversationId, accountId: conversation.whatsapp_account_id, senderType, senderMemberId, automationSource, webhookEventId, body, idempotencyKey },
+          { conversationId, accountId: conversation.whatsapp_account_id, senderType, senderMemberId, automationSource, webhookEventId, body: text, idempotencyKey },
           { trx },
         );
         if (!inserted) return null; // the same key won a race a moment ago
@@ -95,7 +102,7 @@ export function createOutboundService({ outboundQueue, broker }) {
         await conversationsRepo.recordMessage(
           businessId,
           conversationId,
-          { direction: 'outbound', at: inserted.provider_timestamp, preview: conversationsRepo.previewFor({ body, type: 'text' }) },
+          { direction: 'outbound', at: inserted.provider_timestamp, preview: conversationsRepo.previewFor({ body: text, type: 'text' }) },
           { trx },
         );
         return inserted;
@@ -120,7 +127,7 @@ export function createOutboundService({ outboundQueue, broker }) {
         accountId: conversation.whatsapp_account_id,
         messageId: message.id,
         chatId: conversation.customer_wa_id,
-        body,
+        body: message.body,
       });
       await publishMessage(broker, businessId, message.id);
       await publishConversation(broker, businessId, conversationId);

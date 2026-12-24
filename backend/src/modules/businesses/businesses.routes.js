@@ -22,9 +22,10 @@ import { itemsRouter } from '../replies/replies.routes.js';
 import { aiSettingsRouter, aiUsageHandler, conversationAnalysisHandler, testMessageHandler } from '../ai/ai.routes.js';
 import { handoffSettingsRouter } from '../handoff/handoff.routes.js';
 import { floodSettingsRouter } from '../flood/flood.routes.js';
+import { orderSettingsRouter, ordersRouter } from '../orders/orders.routes.js';
 import { membersRouter } from './members.routes.js';
 
-export function businessesRouter({ limiters, whatsapp, broker, conversations, outbound, handoff, flood, automation }) {
+export function businessesRouter({ limiters, whatsapp, broker, conversations, outbound, handoff, flood, orders, automation }) {
   const router = Router();
   router.use(requireAuth, limiters.api, requireCsrf);
 
@@ -56,6 +57,8 @@ export function businessesRouter({ limiters, whatsapp, broker, conversations, ou
   // M12
   router.use('/:businessId/handoff-settings', requireMembership, handoffSettingsRouter());
   router.use('/:businessId/flood-settings', requireMembership, floodSettingsRouter());
+  router.use('/:businessId/orders', requireMembership, ordersRouter({ orders }));
+  router.use('/:businessId/order-settings', requireMembership, orderSettingsRouter());
   router.use('/:businessId/ai-settings', requireMembership, aiSettingsRouter());
   router.use('/:businessId/members', requireMembership, membersRouter({ broker }));
 

@@ -79,6 +79,9 @@ Roles: **O** owner, **A** admin, **G** agent. Lists use **cursor pagination** (`
 | GET · PUT · POST/DELETE `/own` | `/businesses/:businessId/handoff-settings?accountId=` | **(M12)** Handoff message + auto-resume, per number or shared | G · O A |
 | GET · PUT · POST/DELETE `/own` | `/businesses/:businessId/flood-settings?accountId=` | **(Spam protection)** Message limits, pause and notice, per number or shared | G · O A |
 | GET | `/businesses/:businessId/flood-settings/spammers?accountId=` | **(Spam protection)** Customers marked as spammers | G |
+| GET | `/businesses/:businessId/orders?accountId=&status=&cursor=` · `/orders/counts` · `/orders/:orderId/message?status=` | **(Orders)** The list, the counts per status and number, the message the customer would get | G |
+| POST | `/businesses/:businessId/orders/:orderId/confirm` · `/reject` `{reason?}` | **(Orders)** Decide and tell the customer. 409 `ORDER_ALREADY_DECIDED` | O A G |
+| GET · PUT · POST/DELETE `/own` | `/businesses/:businessId/order-settings?accountId=` | **(Orders)** On/off, words and messages, per number or shared | G · O A |
 | GET | `/businesses/:businessId/customers` | List/search | G |
 | GET / PATCH | `/businesses/:businessId/customers/:customerId` | Detail / edit name, tags, notes, language, `is_blocked` | G |
 | GET | `.../customers/:customerId/conversations` | Customer's conversation history | G |
@@ -133,6 +136,7 @@ Every call needs `Authorization: Bearer <N8N_INTERNAL_API_KEY>` **and** `X-Conte
 | POST | `/internal/v1/ai/analysis` | What n8n understood: `{ source: ai\|fallback\|rules, language, language_source, intent, match: {kind, id, confidence}?, wants_human, entities, sentiment, urgent, summary, actions[], model, latency_ms, error }`. Needs the event's `event_id`; one row per event (a repeat answers `200 { duplicate: true }`). The backend checks it on the data: the language must be enabled (`422 LANGUAGE_NOT_ENABLED`), a FAQ/rule id that doesn't answer on this number is dropped (`match_accepted: false`). It saves the customer's language (a choice or request always, a guess only when none is saved) and refreshes the dashboard. |
 | POST | `/internal/v1/language-menu` | Numbered language list for a new customer; remembers it's waiting for the answer. `{ send, text, options }` or `{ send: false, reason }` |
 | POST | `/internal/v1/conversation/handoff` | `{ reason, language?, rule_id?, send_message? }` + `Idempotency-Key`: sends the handoff message (rule text → number's text → built-in) and switches to human in one transaction; answers `{ handed_off, already_human, message_sent, message_id, duplicate }`. A `rule_id` that doesn't answer on this number → `422 AUTOMATION_REF_NOT_ON_NUMBER`. |
+| POST | `/internal/v1/orders/ask` · `/internal/v1/orders` · `/internal/v1/orders/cancel` | Order details (`language`, `items?`, `address?`, `customer_name?`, `latitude?`, `longitude?`) + `Idempotency-Key`: sends the question, creates the order (or adds to the open one) and tells the customer, or drops the request. 422 `ORDERS_OFF` when Orders is off for this number |
 | POST | `/internal/v1/messages/send` | **Outgoing Message Request.** Header `Idempotency-Key` required. `automation_source` = `welcome` (one per customer, `409 ALREADY_WELCOMED`), `away` (one per interval, `409 AWAY_ALREADY_SENT`), `faq` / `keyword` with `automation_ref` (must answer on this number, else `422 AUTOMATION_REF_NOT_ON_NUMBER`; counts "times sent"), `language`, `test`. `409 CONVERSATION_IN_HUMAN_MODE` while a person handles the chat. |
 | POST | `/internal/v1/automation/errors` | n8n reports a failure |
 | POST | `/internal/v1/automation/ack` | n8n confirms it finished processing `event_id` (`result` = what was sent, e.g. `welcome_faq`, `handoff`, `ignored`) |
@@ -161,7 +165,7 @@ There is no matching, language-detection, FAQ or template endpoint: n8n gets all
 | 00 | **Incoming Message Handler** | Webhook `POST /webhook/wa-incoming` | Verify HMAC → respond 200 → 15 Decide → 80 Act → `POST /ai/analysis` → `automation/ack` |
 | 15 | **Decide** | Execute Workflow | Fixed checks, then one Gemini call (or the keyword fallback), then the plan of actions (see 8.3) |
 | 16 | **Test a Message** | Webhook `POST /webhook/ai-test` | The dashboard's "Test a message": runs 15 with `dry_run: true` and answers the analysis and the planned actions. Nothing is sent or saved. |
-| 80 | **Act** | Execute Workflow | Runs the actions in order: `messages/send` (idempotency key `{event_id}:{step}`), `conversation/handoff`, `language-menu`. 409 → stop quietly; 5xx/429 → retry ×3; other 4xx → report error |
+| 80 | **Act** | Execute Workflow | Runs the actions in order: `messages/send` (idempotency key `{event_id}:{step}`), `conversation/handoff`, `language-menu`, `orders/ask`, `orders`, `orders/cancel`. 409 → stop quietly; 5xx/429 → retry ×3; other 4xx → report error |
 | 90 | **Automation Error Handler** | n8n *Error Trigger* (error workflow for all others) | `POST /internal/v1/automation/errors` with workflow, node, message and `event_id` |
 
 ### 8.3 Decision order inside 15 Decide
@@ -172,6 +176,7 @@ There is no matching, language-detection, FAQ or template endpoint: n8n gets all
   ├─ "#ping" ───────────────────────────────────────────────────────▶ "pong ✅"
   ├─ new customer, several languages ──────────────────────────────▶ numbered language list
   ├─ the message is a language ("2" after the list, "français") ───▶ save it → welcome or confirmation
+  ├─ waiting for order details and a location pin arrives ─────────▶ the order is placed
   └─ closed and replies_when_closed = false, or no text ───────────▶ away message only
 2. Understanding (text messages)
   ├─ settings.ai.enabled and not paused ───────────────────────────▶ n8n Gemini node (LLM chain + structured
@@ -180,6 +185,7 @@ There is no matching, language-detection, FAQ or template endpoint: n8n gets all
   └─ otherwise, or Gemini failed (no key, 5xx, 429, bad answer, unknown id) ▶ keyword fallback
 3. The plan
   welcome (first message) → away message (once per interval) → handoff (rule action, customer asked)
+                          → order (settings.orders.enabled): ask for the details, place, add to it, or cancel
                           → a keyword rule's own text, or Gemini's reply if confidence ≥ min_confidence
                           → or handoff (unsure + handoff_when_unsure)
                           → language confirmation (before the away message)

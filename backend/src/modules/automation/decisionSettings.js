@@ -20,6 +20,7 @@ import { availabilityFor, awayRecentlySent, backAtText, fillAwayText } from '../
 import { loadForNumber } from '../replies/replies.service.js';
 import { settingsFor as handoffSettingsFor } from '../handoff/handoff.service.js';
 import { settingsFor as aiSettingsFor } from '../ai/ai.service.js';
+import { decisionPart as ordersPart } from '../orders/orders.service.js';
 import { botText } from './botTexts.js';
 import { numberIsFlooded } from '../flood/flood.service.js';
 
@@ -58,12 +59,13 @@ async function recentMessages(businessId, conversationId, beforeMessageId) {
 export async function buildDecisionSettings({ business, account = null, customer = {}, conversation = {} }) {
   const accountId = account?.id ?? null;
   const values = { customer_name: customer.display_name || customer.profile_name, business_name: business.name };
-  const [templates, availability, items, handoff, ai] = await Promise.all([
+  const [templates, availability, items, handoff, ai, orders] = await Promise.all([
     welcomeRepo.listForBusiness(business.id),
     availabilityFor(business, accountId),
     loadForNumber(business.id, accountId),
     handoffSettingsFor(business.id, accountId),
     aiSettingsFor(business.id, accountId),
+    ordersPart({ business, accountId, customer, conversation, languages: business.enabled_languages }),
   ]);
   const languages = business.enabled_languages;
   const status = availability.status;
@@ -139,6 +141,8 @@ export async function buildDecisionSettings({ business, account = null, customer
         .filter((t) => languages.includes(t.language) && t.answer.trim())
         .map((t) => [t.language, { question: t.question, answer: fillTemplate(t.answer, values) }])),
     })),
+    // { enabled: false } when the number doesn't take orders.
+    orders,
     ai: {
       enabled: ai.settings.enabled,
       business_description: ai.settings.businessDescription,

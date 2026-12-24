@@ -73,7 +73,8 @@
     "handoff": "Human handoff",
     "team": "Team",
     "aiAssistant": "AI assistant",
-    "spamProtection": "Spam protection"
+    "spamProtection": "Spam protection",
+    "orders": "Orders"
   },
   "placeholder": {
     "overview": "Connection status, conversations, unread messages and automation activity at a glance.",
@@ -164,7 +165,8 @@
     "ACCOUNT_LIMIT_REACHED": "You've reached the maximum number of WhatsApp numbers for this business. Remove one to add another.",
     "REPLIES_LIMIT_REACHED": "You've reached the maximum number of items here. Delete some to add more.",
     "CONVERSATION_RESOLVED": "This conversation is resolved. Reopen it first.",
-    "ALREADY_MEMBER": "This person is already in the team."
+    "ALREADY_MEMBER": "This person is already in the team.",
+    "ORDER_ALREADY_DECIDED": "This order was already confirmed or rejected."
   },
   "connections": {
     "title": "WhatsApp connections",
@@ -372,7 +374,8 @@
       "keyword": "Keyword rule",
       "handoff": "handed to a person",
       "ai": "AI (Gemini)",
-      "flood": "Spam protection"
+      "flood": "Spam protection",
+      "order": "Orders"
     },
     "numberFilter": "WhatsApp number",
     "emptyForNumber": {
@@ -705,7 +708,10 @@
         "language": "Language confirmation",
         "away": "Away message",
         "test": "Test reply",
-        "ai": "Gemini’s reply"
+        "ai": "Gemini’s reply",
+        "order_ask": "Orders: asks for the details",
+        "order_place": "Orders: a new order, and this message",
+        "order_cancel": "Orders: the request is dropped"
       }
     },
     "overview": {
@@ -911,7 +917,8 @@
       "booking_request": "Booking",
       "complaint": "Complaint",
       "thanks_bye": "Thanks / bye",
-      "other": "Other"
+      "other": "Other",
+      "order": "Order"
     },
     "understood": "What the bot understood",
     "source": "Read by",
@@ -957,7 +964,10 @@
       "handoff": "handed over to a person",
       "language_menu": "sent the language list",
       "test": "answered the test",
-      "ai": "sent Gemini’s reply"
+      "ai": "sent Gemini’s reply",
+      "order_ask": "asked for the order details",
+      "order_place": "saved the order",
+      "order_cancel": "cancelled the order request"
     },
     "when": "When",
     "health": {
@@ -1006,5 +1016,97 @@
     "handoffWhenUnsureHint": "When a customer asks something and no rule or FAQ fits well enough, the chat goes to your team instead of staying unanswered.",
     "extractFields": "Details to pick up",
     "extractFieldsHint": "Shown to your team in the conversation (“What the bot understood”)."
+  },
+  "ordersPage": {
+    "title": "Orders",
+    "description": "When a customer writes that they want to buy something, the bot asks for their details and the order appears here for you to confirm.",
+    "tabs": {
+      "orders": "Orders",
+      "settings": "Settings"
+    },
+    "numberLabel": "WhatsApp number",
+    "statusLabel": "Show orders",
+    "filters": {
+      "new": "New",
+      "confirmed": "Confirmed",
+      "rejected": "Rejected",
+      "all": "All"
+    },
+    "status": {
+      "new": "New",
+      "confirmed": "Confirmed",
+      "rejected": "Rejected"
+    },
+    "offTitle": "Orders are switched off",
+    "offDescription": "Switch them on and the bot will collect orders for you in WhatsApp.",
+    "offNote": "Orders are switched off here: the bot doesn’t take new ones.",
+    "openSettings": "Order settings",
+    "empty": {
+      "new": "No new orders",
+      "confirmed": "No confirmed orders yet",
+      "rejected": "No rejected orders",
+      "all": "No orders yet"
+    },
+    "emptyHint": "New orders appear here by themselves.",
+    "loadMore": "Load more",
+    "number": "Order #{{number}}",
+    "customer": "Customer",
+    "items": "Wants",
+    "address": "Address",
+    "notGiven": "Not given",
+    "openMap": "Open the map",
+    "theirMessages_one": "The customer’s message",
+    "theirMessages_other": "The customer’s messages ({{count}})",
+    "confirm": "Confirm",
+    "reject": "Reject",
+    "openChat": "Open the chat",
+    "someone": "someone",
+    "decided": {
+      "confirmed": "Confirmed by {{name}}, {{time}}",
+      "rejected": "Rejected by {{name}}, {{time}}"
+    },
+    "notice": {
+      "sent": "the customer was told",
+      "sending": "telling the customer…",
+      "failed": "the message to the customer was not sent"
+    },
+    "resend": "Send it again",
+    "reason": "Reason",
+    "reasonHint": "The customer sees it in the message.",
+    "customerGets": "The customer gets this message:",
+    "dialog": {
+      "confirmed": "Confirm order #{{number}}",
+      "rejected": "Reject order #{{number}}"
+    },
+    "confirmAndSend": "Confirm and send",
+    "rejectAndSend": "Reject and send",
+    "numbersTitle": "Orders on each number",
+    "numbersDescription": "Pick a number to change its own settings.",
+    "on": "On",
+    "off": "Off",
+    "enableTitle": "Take orders",
+    "enableDescription": "Off by default. The AI spots when a customer wants to buy, in any of your languages.",
+    "enabled": "Let the bot collect orders in WhatsApp",
+    "messages": {
+      "ask": {
+        "title": "1. Question to the customer",
+        "description": "Sent when someone wants to order. Ask for what you need, such as their address."
+      },
+      "received": {
+        "title": "2. Order received",
+        "description": "Sent when the customer has answered and the order is in your list."
+      },
+      "confirmed": {
+        "title": "3. Order confirmed",
+        "description": "Sent when you press Confirm."
+      },
+      "rejected": {
+        "title": "4. Order rejected",
+        "description": "Sent when you press Reject."
+      }
+    },
+    "placeholders": "Empty: the text shown in grey is sent. You can use:",
+    "wordsTitle": "Words that start an order",
+    "wordsDescription": "Only used when the AI is off or not available. Short phrases work best: “want to order” rather than “order”."
   }
 }

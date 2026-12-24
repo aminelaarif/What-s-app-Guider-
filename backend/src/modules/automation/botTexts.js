@@ -46,6 +46,45 @@ const TEXTS = {
     ar: 'وصلتنا رسائلك، شكرًا لك. امنحنا بعض الوقت وسنعود إليك هنا.',
     'ar-TN': 'وصلونا الميساجات متاعك، يعيشك. أعطينا شوية وقت وتوّا نرجعولك هنا.',
   },
+  // Orders: used unless the business wrote its own text (Orders page → Settings).
+  // {{order_number}}, {{reason}} (rejected only), {{customer_name}}, {{business_name}}.
+  orderAsk: {
+    en: 'Great! Please tell us what you would like to order and your full address, and we will take care of the rest.',
+    fr: 'Parfait ! Dites-nous ce que vous souhaitez commander et votre adresse complète, nous nous occupons du reste.',
+    ar: 'رائع! أخبرنا بما تريد طلبه وبعنوانك الكامل، وسنتولى الباقي.',
+    'ar-TN': 'باهي! قلّنا شنوّة تحب تطلب ووين تسكن بالضبط، واحنا نتلهاو بالباقي.',
+  },
+  orderReceived: {
+    en: 'Thank you! We received your order #{{order_number}}. We will write to you here once it is confirmed.',
+    fr: 'Merci ! Nous avons bien reçu votre commande n° {{order_number}}. Nous vous écrirons ici dès qu’elle sera confirmée.',
+    ar: 'شكرًا لك! استلمنا طلبك رقم {{order_number}}. سنكتب لك هنا فور تأكيده.',
+    'ar-TN': 'يعيشك! وصلتنا الكوموند متاعك نومرو {{order_number}}. نكتبولك هنا وقت اللي تتأكد.',
+  },
+  orderConfirmed: {
+    en: 'Good news! Your order #{{order_number}} is confirmed.',
+    fr: 'Bonne nouvelle ! Votre commande n° {{order_number}} est confirmée.',
+    ar: 'خبر سار! تم تأكيد طلبك رقم {{order_number}}.',
+    'ar-TN': 'خبر باهي! الكوموند متاعك نومرو {{order_number}} تأكدت.',
+  },
+  orderRejected: {
+    en: 'Sorry, we can’t take your order #{{order_number}}.\n{{reason}}',
+    fr: 'Désolé, nous ne pouvons pas accepter votre commande n° {{order_number}}.\n{{reason}}',
+    ar: 'عذرًا، لا يمكننا قبول طلبك رقم {{order_number}}.\n{{reason}}',
+    'ar-TN': 'سامحنا، ما نجموش نقبلو الكوموند متاعك نومرو {{order_number}}.\n{{reason}}',
+  },
+  // The platform's own words only: the customer adds to an order, or gives up before giving the details.
+  orderUpdated: {
+    en: 'Noted, we added that to your order #{{order_number}}.',
+    fr: 'C’est noté, nous l’avons ajouté à votre commande n° {{order_number}}.',
+    ar: 'تم، أضفنا ذلك إلى طلبك رقم {{order_number}}.',
+    'ar-TN': 'باهي، زدناها للكوموند متاعك نومرو {{order_number}}.',
+  },
+  orderCancelled: {
+    en: 'No problem, we won’t take the order. Write to us whenever you like.',
+    fr: 'Pas de souci, nous n’enregistrons pas la commande. Écrivez-nous quand vous voulez.',
+    ar: 'لا مشكلة، لن نسجل الطلب. راسلنا متى شئت.',
+    'ar-TN': 'ما فمّا حتى مشكل، ما نسجلوش الكوموند. اكتبلنا وقت اللي تحب.',
+  },
 };
 
 export function botText(key, language) {
