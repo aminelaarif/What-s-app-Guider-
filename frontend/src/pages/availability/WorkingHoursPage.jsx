@@ -15,7 +15,7 @@ import { useCurrentBusiness } from '../../features/businesses/useBusinesses.js';
 import { useScopedSettings } from '../../features/whatsapp/useScopedSettings.js';
 import { useAvailability, useSaveHours } from '../../features/availability/useAvailability.js';
 import { errorMessage } from '../../lib/errors.js';
-import { NumbersOverview, ScopeBar, SharedNotice } from './AvailabilityScope.jsx';
+import { formatInZone, NumbersOverview, ScopeBar, SharedNotice } from './AvailabilityScope.jsx';
 
 const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0]; // Monday first
 const MAX_RANGES = 4;
@@ -51,7 +51,7 @@ function toBody(form) {
 }
 
 export function WorkingHoursPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { business, businessId, canManage } = useCurrentBusiness();
   const { accountId, query } = useScopedSettings(businessId, useAvailability);
   const save = useSaveHours(businessId, accountId);
@@ -95,6 +95,14 @@ export function WorkingHoursPage() {
         <form onSubmit={submit} noValidate className="space-y-6">
           {!canManage && <Alert tone="info">{t('common.readOnly')}</Alert>}
           <SharedNotice show={followsShared} />
+          {data.status.state === 'away' && (
+            <Alert tone="warning">
+              {data.status.awayUntil
+                ? t('hours.pausedUntil', { time: formatInZone(data.status.awayUntil, { timezone: data.timezone, language: i18n.language }) })
+                : t('hours.paused')}{' '}
+              <Link to={`/b/${businessId}/away-messages`} className="font-medium underline">{t('nav.awayMessages')}</Link>
+            </Alert>
+          )}
           {save.error && <Alert tone="error">{errorMessage(t, save.error)}</Alert>}
 
           <Card>

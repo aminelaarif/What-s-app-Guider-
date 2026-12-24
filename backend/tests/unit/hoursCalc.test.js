@@ -87,12 +87,24 @@ describe('opening hours calculator', () => {
     const manualAway = { on: true, until: '2026-12-21T10:00:00Z' };
     const s = status('2026-12-21T09:30:00Z', { manualAway });
     assert.equal(s.state, 'away');
-    assert.equal(s.isOpen, true, 'still open by the hours');
+    assert.equal(s.isOpen, false, 'the hours are paused');
+    assert.equal(s.closesAt, null);
     assert.equal(s.awayKind, 'manual_away');
     assert.equal(iso(s.awayUntil), '2026-12-21T10:00:00.000Z');
     assert.equal(status('2026-12-21T10:00:00Z', { manualAway }).state, 'open', 'ended');
     assert.equal(status('2027-06-01T09:30:00Z', { manualAway: { on: true, until: null } }).state, 'away', 'no end = until switched off');
     assert.equal(computeAvailability({ now: at('2026-12-21T03:00:00Z'), timezone: TUNIS, hoursEnabled: false, manualAway }).awayKind, 'manual_away');
+  });
+
+  it('manual away says when the business is really back', () => {
+    const away = (until, extra) => status('2026-12-21T09:30:00Z', { manualAway: { on: true, until }, ...extra });
+    // Monday 10:30 Tunis, open 09:00-13:00 and from 15:00 (see WEEK).
+    assert.equal(iso(away('2026-12-21T10:00:00Z').nextOpenAt), '2026-12-21T10:00:00.000Z', 'ends while open');
+    assert.equal(iso(away('2026-12-21T12:30:00Z').nextOpenAt), '2026-12-21T14:00:00.000Z', 'ends while closed: the next opening');
+    assert.equal(away(null).nextOpenAt, null, 'no end = unknown');
+    assert.equal(iso(away(null).scheduleNextOpenAt), '2026-12-21T14:00:00.000Z', 'the hours are still there');
+    assert.equal(iso(away('2027-03-01T09:00:00Z').nextOpenAt), '2027-03-01T09:00:00.000Z', 'further than two weeks');
+    assert.equal(iso(away('2026-12-21T12:30:00Z', { hoursEnabled: false }).nextOpenAt), '2026-12-21T12:30:00.000Z');
   });
 
   describe('a timezone with DST (Europe/Paris)', () => {

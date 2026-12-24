@@ -56,6 +56,8 @@ Customer writes ─▶ backend stores the message + event
 | | `i18n/locales/*.json` | All texts in English, French, Arabic and Tunisian |
 | Tests | `tests/unit/hoursCalc.test.js`, `tests/integration/availability.test.js` | 25 new tests (231 in total), incl. Europe/Paris DST days |
 
+**One status (24 Dec 2026).** Each number is in one of three states: *open* (automatic), *away because it is closed* (automatic, outside the hours or on a holiday), or *away by you* ("I'm away"). "I'm away" pauses the hours without deleting them: the webhook then says `is_open: false`, `closes_at: null`, and `next_open_at` is when the business is really back (null without an end). It ends at the next opening time, at a chosen date, or when it is switched off. With only one of the two away messages written, it is used for both cases.
+
 **One number left.** With a single number there is no number picker, but that number can still have its own settings from when there were several. The settings pages (hours, away, handoff, AI) then edit the number's own settings, because those are the ones the bot uses; without its own, they edit the shared ones. See `frontend/src/features/whatsapp/useScopedSettings.js`.
 
 ## How you'll test it

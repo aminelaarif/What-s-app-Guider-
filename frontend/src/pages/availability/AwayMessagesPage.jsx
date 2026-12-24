@@ -19,7 +19,7 @@ import { useAvailability, useSaveAway } from '../../features/availability/useAva
 import { LANGUAGES } from '../../i18n/index.js';
 import { errorMessage } from '../../lib/errors.js';
 import { fillTemplate } from '../../lib/template.js';
-import { NumbersOverview, ScopeBar, SharedNotice } from './AvailabilityScope.jsx';
+import { formatInZone, NumbersOverview, ScopeBar, SharedNotice } from './AvailabilityScope.jsx';
 
 const KINDS = ['out_of_hours', 'manual_away'];
 const MAX_LENGTH = 1000;
@@ -61,7 +61,14 @@ const toLocalInput = (iso) => {
 };
 const fromLocalInput = (value) => (value ? new Date(value).toISOString() : null);
 
-function toForm(business, settings) {
+// How "I'm away" ends: 'next' = at the next opening in the hours, 'date' = at a
+// chosen time, 'manual' = when it is switched off.
+function awayEnd(until, nextOpening) {
+  if (!until) return 'manual';
+  return until === nextOpening ? 'next' : 'date';
+}
+
+function toForm(business, { settings, status }) {
   const texts = {};
   for (const kind of KINDS) {
     texts[kind] = {};
@@ -71,8 +78,10 @@ function toForm(business, settings) {
     }
   }
   return {
-    manualOn: settings.manualAway.on,
-    manualUntil: toLocalInput(settings.manualAway.until),
+    // The live status, not the saved switch: an absence whose end has passed is over.
+    manualOn: status.state === 'away',
+    manualEnd: status.state === 'away' ? awayEnd(status.awayUntil, status.scheduleNextOpenAt) : status.scheduleNextOpenAt ? 'next' : 'manual',
+    manualUntil: toLocalInput(status.awayUntil),
     interval: settings.awayIntervalMinutes,
     repliesWhenClosed: settings.repliesWhenClosed ?? true,
     texts,
@@ -80,14 +89,14 @@ function toForm(business, settings) {
 }
 
 export function AwayMessagesPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { business, businessId, canManage } = useCurrentBusiness();
   const { accountId, query } = useScopedSettings(businessId, useAvailability);
   const save = useSaveAway(businessId, accountId);
   const [form, setForm] = useState(null);
   const [flash, setFlash] = useState(null);
 
-  useEffect(() => { if (business && query.data) setForm(toForm(business, query.data.settings)); }, [business, query.data]);
+  useEffect(() => { if (business && query.data) setForm(toForm(business, query.data)); }, [business, query.data]);
   useEffect(() => {
     if (!flash) return undefined;
     const id = setTimeout(() => setFlash(null), 4000);
@@ -101,17 +110,23 @@ export function AwayMessagesPage() {
   const followsShared = Boolean(accountId) && data.scope.usesShared;
   const disabled = !canManage || followsShared;
   const updateText = (kind, lng, patch) => setForm((f) => ({ ...f, texts: { ...f.texts, [kind]: { ...f.texts[kind], [lng]: { ...f.texts[kind][lng], ...patch } } } }));
+  const nextOpening = data.status.scheduleNextOpenAt;
+  const until = form.manualEnd === 'next' ? nextOpening : form.manualEnd === 'date' ? fromLocalInput(form.manualUntil) : null;
+  const missingDate = form.manualOn && form.manualEnd === 'date' && !until;
   const submit = (e) => {
     e.preventDefault();
+    if (missingDate) return;
     const messages = KINDS.flatMap((kind) => Object.entries(form.texts[kind])
       .filter(([, v]) => v.body.trim())
       .map(([language, v]) => ({ kind, language, body: v.body.trim(), isEnabled: v.isEnabled })));
     save.mutate(
-      { manualAway: { on: form.manualOn, until: form.manualOn ? fromLocalInput(form.manualUntil) : null }, awayIntervalMinutes: Number(form.interval), repliesWhenClosed: form.repliesWhenClosed, messages },
+      { manualAway: { on: form.manualOn, until: form.manualOn ? until : null }, awayIntervalMinutes: Number(form.interval), repliesWhenClosed: form.repliesWhenClosed, messages },
       { onSuccess: () => setFlash(t('common.saved')) },
     );
   };
-  const hasText = (kind) => Object.values(form.texts[kind]).some((v) => v.isEnabled && v.body.trim());
+  // Same rule as the backend (awayTextsFor): with only one of the two messages written, it is used for both.
+  const written = (kind) => Object.entries(form.texts[kind]).some(([lng, v]) => business.enabledLanguages.includes(lng) && v.body.trim());
+  const usesOther = (kind) => !written(kind) && written(KINDS.find((k) => k !== kind));
 
   return (
     <>
@@ -140,11 +155,20 @@ export function AwayMessagesPage() {
             {form.manualOn && (
               <CardBody className="flex flex-wrap items-end gap-3">
                 <label className="text-xs font-medium text-slate-600">
-                  {t('away.until')}
-                  <Input type="datetime-local" value={form.manualUntil} disabled={disabled} onChange={(e) => setForm((f) => ({ ...f, manualUntil: e.target.value }))} className="mt-1 w-60!" dir="ltr" />
+                  {t('away.end.label')}
+                  <Select value={form.manualEnd} disabled={disabled} onChange={(e) => setForm((f) => ({ ...f, manualEnd: e.target.value }))} className="mt-1 w-72! max-w-full">
+                    {nextOpening && <option value="next">{t('away.end.next', { time: formatInZone(nextOpening, { timezone: data.timezone, language: i18n.language }) })}</option>}
+                    <option value="date">{t('away.end.date')}</option>
+                    <option value="manual">{t('away.end.manual')}</option>
+                  </Select>
                 </label>
-                <p className="pb-2 text-sm text-slate-500">{form.manualUntil ? t('away.untilHint') : t('away.untilEmpty')}</p>
-                {!hasText('manual_away') && <Alert tone="warning" className="w-full">{t('away.manualNoText')}</Alert>}
+                {form.manualEnd === 'date' && (
+                  <label className="text-xs font-medium text-slate-600">
+                    {t('away.until')}
+                    <Input type="datetime-local" value={form.manualUntil} disabled={disabled} onChange={(e) => setForm((f) => ({ ...f, manualUntil: e.target.value }))} className="mt-1 w-60!" dir="ltr" />
+                  </label>
+                )}
+                <p className="pb-2 text-sm text-slate-500">{form.manualEnd === 'manual' ? t('away.untilEmpty') : missingDate ? t('away.end.pickDate') : t('away.untilHint')}</p>
               </CardBody>
             )}
           </Card>
@@ -181,13 +205,14 @@ export function AwayMessagesPage() {
                   <p className="text-sm text-slate-500">{t(`away.kind.${kind}.description`)}</p>
                 </div>
               </div>
-              {kind === 'out_of_hours' && !data.settings.hoursEnabled && (
+              {kind === 'out_of_hours' && !data.settings.hoursEnabled && !(written(kind) && !written('manual_away')) && (
                 <Alert tone="info">
                   {t('away.noHoursYet')}{' '}
                   <Link to={`/b/${businessId}/working-hours`} className="font-medium underline">{t('nav.workingHours')}</Link>
                 </Alert>
               )}
-              {kind === 'out_of_hours' && data.settings.hoursEnabled && !hasText(kind) && <Alert tone="warning">{t('away.hoursNoText')}</Alert>}
+              {usesOther(kind) && <Alert tone="info">{t(`away.usesOther.${kind}`)}</Alert>}
+              {!written('out_of_hours') && !written('manual_away') && <Alert tone="warning">{t('away.noText')}</Alert>}
               {Object.entries(form.texts[kind]).map(([lng, value]) => (
                 <AwayTextCard
                   key={lng}
@@ -206,7 +231,7 @@ export function AwayMessagesPage() {
           {!disabled && (
             <div className="flex items-center justify-end gap-3">
               {flash && <span className="me-auto text-sm text-emerald-700" role="status">{flash}</span>}
-              <Button type="submit" loading={save.isPending}>{save.isPending ? t('common.saving') : t('common.save')}</Button>
+              <Button type="submit" disabled={missingDate} loading={save.isPending}>{save.isPending ? t('common.saving') : t('common.save')}</Button>
             </div>
           )}
         </form>

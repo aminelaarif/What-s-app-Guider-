@@ -457,9 +457,9 @@
     "state": {
       "open": "Open",
       "always_open": "Always open",
-      "closed": "Closed",
-      "holiday": "Holiday",
-      "away": "Away"
+      "closed": "Away · closed",
+      "holiday": "Away · holiday",
+      "away": "Away · by you"
     },
     "closesAt": "closes {{time}}",
     "opensAt": "opens {{time}}",
@@ -482,7 +482,13 @@
     "numbersDescription": "Each number follows the shared settings or has its own. Pick one to see or change its settings.",
     "sharedBadge": "Shared settings",
     "ownBadge": "Own settings",
-    "readOnlyShared": "This number follows the shared settings shown below. To change them for this number only, press “Use its own settings”. To change them for every number, pick “All numbers”."
+    "readOnlyShared": "This number follows the shared settings shown below. To change them for this number only, press “Use its own settings”. To change them for every number, pick “All numbers”.",
+    "statusNow": "Status now",
+    "modeHint": {
+      "open": "Automatic, inside your opening hours.",
+      "closed": "Automatic, outside your opening hours and on holidays.",
+      "away": "When you switch “I’m away” on. It pauses your opening hours."
+    }
   },
   "hours": {
     "subtitle": "When you are open, for each day of the week, and the days you close. Outside these hours, customers get your away message.",
@@ -508,19 +514,19 @@
     "from": "From",
     "to": "To",
     "removeHoliday": "Remove this holiday",
-    "closedAllDay": "Closed all day"
+    "closedAllDay": "Closed all day",
+    "paused": "Your opening hours are paused while “I’m away” is on. They are kept and start again when you switch it off.",
+    "pausedUntil": "Your opening hours are paused while “I’m away” is on, until {{time}}. They are kept and start again then."
   },
   "away": {
     "subtitle": "Automatic replies when a customer writes while you are closed or away. Each conversation gets one at most once in the interval you choose.",
     "manualTitle": "I’m away",
-    "manualDescription": "Switch on when you can’t answer, even during opening hours. Customers get the “While you’re away” message.",
+    "manualDescription": "Switch on when you can’t answer, open or closed. It pauses your opening hours until you’re back.",
     "until": "Until (your computer’s time)",
     "untilHint": "It switches off by itself at that time.",
     "untilEmpty": "No end time: it stays on until you switch it off.",
-    "manualNoText": "Write a “While you’re away” message below, or nothing will be sent.",
     "intervalTitle": "Send at most once every",
     "intervalDescription": "If the customer keeps writing, they won’t get the same message again before this time. Switching “I’m away” on again starts over.",
-    "hoursNoText": "No message written: customers who write while you are closed get no closed message. Write one below, or press “Use an example”.",
     "hours_one": "{{count}} hour",
     "hours_other": "{{count}} hours",
     "minutes_one": "{{count}} minute",
@@ -546,7 +552,19 @@
     "activeHint": "On: customers who write in this language get it.",
     "repliesTitle": "Keep answering FAQs and keyword rules",
     "repliesOn": "On: while closed or away, customers still get the answer to their question, then the away message.",
-    "repliesOff": "Off: while closed or away, customers only get the away message."
+    "repliesOff": "Off: while closed or away, customers only get the away message.",
+    "noText": "No away message written: customers who write while you are closed or away get no message about it. Write one below, or press “Use an example”.",
+    "end": {
+      "label": "Until",
+      "next": "Your next opening time ({{time}})",
+      "date": "A date and time",
+      "manual": "I switch it off",
+      "pickDate": "Pick the date and time you’re back."
+    },
+    "usesOther": {
+      "out_of_hours": "Not written: the “While you’re away” message is sent here too.",
+      "manual_away": "Not written: the “Outside opening hours” message is sent here too."
+    }
   },
   "replies": {
     "numberFilter": "Show replies for",

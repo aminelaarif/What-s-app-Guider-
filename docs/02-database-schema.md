@@ -286,7 +286,7 @@ Several rows per day are allowed (split shifts, e.g. 09:00–13:00 and 15:00–2
 #### `away_messages`: out-of-hours and manual "away"
 | id · business_id · language · kind (`out_of_hours`, `manual_away`) · body · is_enabled · min_interval_minutes (default 240) · manual_until timestamptz null |
 |---|
-**UQ** `(business_id, kind, language)`. Throttle: send only if `conversations.last_away_sent_at` is older than `min_interval_minutes`. It counts for the same message in the same absence only: the other kind (`last_away_kind`), or "I'm away" switched on again (`manual_away_since`), may go out at once.
+**UQ** `(business_id, kind, language)`. Throttle: send only if `conversations.last_away_sent_at` is older than `min_interval_minutes`. It counts for the same message in the same absence only: the other kind (`last_away_kind`), or "I'm away" switched on again (`manual_away_since`), may go out at once. With only one of the two kinds written, its texts are used for both cases (`awayTextsFor`).
 
 ### Integration & reliability
 

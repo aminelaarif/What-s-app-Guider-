@@ -69,9 +69,6 @@ export async function buildDecisionSettings({ business, account = null, customer
   const status = availability.status;
   const state = conversation.automation_state ?? {};
   const welcomeTexts = templates.filter((t) => t.is_enabled && t.body.trim() && languages.includes(t.language));
-  const awayTexts = status.awayKind
-    ? availability.settings.awayMessages.filter((m) => m.kind === status.awayKind && m.isEnabled && m.body.trim() && languages.includes(m.language))
-    : [];
 
   return {
     languages: {
@@ -97,7 +94,7 @@ export async function buildDecisionSettings({ business, account = null, customer
       kind: status.awayKind ?? null,
       interval_minutes: availability.settings.awayIntervalMinutes,
       recently_sent: awayRecentlySent(conversation, availability.awayLimit),
-      texts: byLanguage(awayTexts.map((m) => [m.language, fillAwayText(m.body, { language: m.language, business, customerName: values.customer_name, status })])),
+      texts: byLanguage(availability.awayTexts.map((m) => [m.language, fillAwayText(m.body, { language: m.language, business, customerName: values.customer_name, status })])),
     },
     welcome: {
       welcomed: Boolean(customer.welcomed_at),

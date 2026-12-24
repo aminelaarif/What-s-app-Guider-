@@ -245,7 +245,7 @@ describe('availability: sending the away message (n8n)', () => {
     assert.equal(await message(numberA), false);
   });
 
-  it('manual away uses its own text, even when open; no text = nothing to send', async () => {
+  it('manual away pauses the hours; one written text covers away and closed', async () => {
     const { owner, numberA, write } = await setup();
     const until = new Date(Date.now() + 2 * 3600_000).toISOString();
     const saved = await put(owner, '/away', { ...AWAY_TEXTS, manualAway: { on: true, until } });
@@ -258,10 +258,27 @@ describe('availability: sending the away message (n8n)', () => {
     assert.equal(settings.away.kind, 'manual_away');
     assert.match(settings.away.texts.fr, /^Nous sommes absents jusqu’à aujourd’hui à \d\d:\d\d\.$|^Nous sommes absents jusqu’à demain à \d\d:\d\d\.$/);
 
-    await put(owner, '/away', { ...AWAY_TEXTS, manualAway: { on: true, until }, messages: [AWAY_TEXTS.messages[0]] });
-    const noText = await write(numberA, 'Hello?', customer(2, 'Lina'));
-    const noTextAway = (await deliveredPayload(noText.event)).settings.away;
-    assert.equal(noTextAway.kind, 'manual_away');
-    assert.deepEqual(noTextAway.texts, {}, 'n8n has nothing to send');
+    assert.equal(settings.hours.is_open, false, 'one status: away is not open');
+
+    // Only the closed message written: it is used while away too.
+    const [closedText, awayText] = AWAY_TEXTS.messages;
+    const saveAway = (messages) => put(owner, '/away', { ...AWAY_TEXTS, manualAway: { on: true, until }, messages });
+    const textsFor = async (n) => (await deliveredPayload((await write(numberA, 'Hello?', customer(n, 'Lina'))).event)).settings.away;
+    await saveAway([closedText]);
+    const other = await textsFor(2);
+    assert.equal(other.kind, 'manual_away');
+    assert.equal(other.texts.fr, 'Bonjour Lina, Padel Club est fermé.');
+    // Written but switched off: off means off.
+    await saveAway([closedText, { ...awayText, isEnabled: false }]);
+    assert.deepEqual((await textsFor(3)).texts, {});
+    await saveAway([]);
+    assert.deepEqual((await textsFor(4)).texts, {}, 'n8n has nothing to send');
+
+    // And the away message while closed.
+    await put(owner, '/hours', CLOSED_ALL_WEEK);
+    await put(owner, '/away', { ...AWAY_TEXTS, messages: [awayText] });
+    const closed = await textsFor(5);
+    assert.equal(closed.kind, 'out_of_hours');
+    assert.equal(closed.texts.fr, 'Nous sommes absents jusqu’à.');
   });
 });
