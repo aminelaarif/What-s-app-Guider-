@@ -19,6 +19,7 @@ Orders page: Confirm / Reject ─▶ bot: confirmed / rejected
 - **While waiting for the details** (24 hours at most) other questions are still answered. "Forget it" cancels. If the address is missing the bot asks once more, then saves what it has.
 - A WhatsApp **location pin** counts as the address (the order links to the map).
 - "Add a coke" while the order is still new goes into the same order.
+- **While Orders is off**, a customer who clearly wants to buy is handed to the team (reason *the customer wants to order*): the bot sends the handoff message and never asks for an address or says an order was taken. A keyword rule that matches still sends its own text. A number that doesn't answer while closed only sends its away message.
 - Asking for a person, a paused bot, a blocked customer or a chat handled by a person come first, as before.
 - **Confirm and Reject** are open to every member, agents included. The status changes only together with its message: if the number is offline the order stays *New*. A decision is final. If WhatsApp refuses the message later, the order shows it and offers *Send it again*.
 

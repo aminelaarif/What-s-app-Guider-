@@ -115,6 +115,7 @@ function SettingsForm({ businessId, business, accountId, data, canManage }) {
             <Toggle checked={form.enabled} onChange={(enabled) => setForm((f) => ({ ...f, enabled }))} disabled={readOnly} label={t('ordersPage.enabled')} />
             {t('ordersPage.enabled')}
           </label>
+          {!form.enabled && <p className="mt-3 text-sm text-slate-500">{t('ordersPage.offHandoff')}</p>}
         </CardBody>
       </Card>
 

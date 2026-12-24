@@ -186,6 +186,7 @@ There is no matching, language-detection, FAQ or template endpoint: n8n gets all
 3. The plan
   welcome (first message) → away message (once per interval) → handoff (rule action, customer asked)
                           → order (settings.orders.enabled): ask for the details, place, add to it, or cancel
+                          → wants to buy but orders are off, no keyword rule: handoff (ai:wants_to_order)
                           → a keyword rule's own text, or Gemini's reply if confidence ≥ min_confidence
                           → or handoff (unsure + handoff_when_unsure)
                           → language confirmation (before the away message)

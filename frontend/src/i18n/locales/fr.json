@@ -779,7 +779,8 @@
       "auto_resume": "personne n’a répondu à temps",
       "member_removed": "le membre a été retiré",
       "aiUnsure": "l’IA n’était pas sûre de la réponse",
-      "aiAsked": "le client a demandé une personne"
+      "aiAsked": "le client a demandé une personne",
+      "aiWantsToOrder": "le client veut commander"
     },
     "actor": {
       "automation": "Le bot",
@@ -1108,6 +1109,7 @@
     },
     "placeholders": "Vide : le texte en gris est envoyé. Vous pouvez utiliser :",
     "wordsTitle": "Mots qui lancent une commande",
-    "wordsDescription": "Utilisés seulement quand l’IA est désactivée ou indisponible. Préférez des expressions courtes : « veux commander » plutôt que « commande »."
+    "wordsDescription": "Utilisés seulement quand l’IA est désactivée ou indisponible. Préférez des expressions courtes : « veux commander » plutôt que « commande ».",
+    "offHandoff": "Tant que c’est désactivé, un client qui veut acheter est confié à votre équipe : le bot passe la main et ne dit jamais qu’une commande est prise."
   }
 }
