@@ -26,48 +26,6 @@ export function useNumberScope(businessId) {
   return { accounts, several: accounts.length > 1, selected, setSelected };
 }
 
-// A row of chips: "All numbers", then one per number. Hidden with one number.
-export function NumberChips({ businessId, counts }) {
-  const { t } = useTranslation();
-  const { accounts, several, selected, setSelected } = useNumberScope(businessId);
-  if (!several) return null;
-  const chip = (active, onClick, children, key, title) => (
-    <button
-      key={key}
-      type="button"
-      aria-pressed={active}
-      onClick={onClick}
-      title={title}
-      className={cn(
-        'flex max-w-52 shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-sm',
-        active ? 'border-emerald-600 bg-emerald-50 font-medium text-emerald-900' : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-100',
-      )}
-    >
-      {children}
-    </button>
-  );
-  const count = (n) => (n === undefined ? null : <span className="text-xs text-slate-400 tabular-nums">{n}</span>);
-  return (
-    <div role="group" aria-label={t('replies.numberFilter')}>
-      <p className="mb-1.5 text-xs font-medium text-slate-500">{t('replies.numberFilter')}</p>
-      <div className="flex flex-wrap gap-1.5">
-        {chip(!selected, () => setSelected(null), <><Layers className="size-3.5 shrink-0" aria-hidden /><span className="truncate">{t('topbar.allNumbers')}</span>{count(counts?.all)}</>, 'all')}
-        {accounts.map((a) => chip(
-          a.id === selected,
-          () => setSelected(a.id),
-          <>
-            <span className={cn('size-2 shrink-0 rounded-full', a.status === 'CONNECTED' ? 'bg-emerald-500' : 'bg-slate-300')} aria-hidden />
-            <span className="truncate">{a.label}</span>
-            {count(counts?.[a.id])}
-          </>,
-          a.id,
-          a.phoneNumber ? `${a.label} (${a.phoneNumber})` : a.label,
-        ))}
-      </div>
-    </div>
-  );
-}
-
 // "All numbers" or the one number an item answers on.
 export function ScopeBadge({ accountId, accounts }) {
   const { t } = useTranslation();

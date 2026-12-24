@@ -13,6 +13,8 @@ import { Button } from '../../components/ui/Button.jsx';
 import { Alert } from '../../components/ui/Alert.jsx';
 import { Badge } from '../../components/ui/Badge.jsx';
 import { Spinner } from '../../components/ui/Spinner.jsx';
+import { useWhatsAppAccounts } from '../../features/whatsapp/useWhatsApp.js';
+import { NumberPills } from '../../components/numbers/NumberPills.jsx';
 import { useCurrentBusiness } from '../../features/businesses/useBusinesses.js';
 import { fillPlaceholders, useSaveWelcomeMessages, useWelcomeMessages } from '../../features/welcome/useWelcomeMessages.js';
 import { LANGUAGES } from '../../i18n/index.js';
@@ -50,6 +52,7 @@ function toForm(business, items) {
 export function WelcomeMessagesPage() {
   const { t } = useTranslation();
   const { business, businessId, canManage } = useCurrentBusiness();
+  const { data: accounts = [] } = useWhatsAppAccounts(businessId);
   const query = useWelcomeMessages(businessId);
   const save = useSaveWelcomeMessages(businessId);
   const [form, setForm] = useState(null);
@@ -93,6 +96,9 @@ export function WelcomeMessagesPage() {
             <Link to={`/b/${businessId}/settings`} className="font-medium underline">{t('nav.settings')}</Link>
           </Alert>
         )}
+        {accounts.length > 1
+          ? <Alert tone="info">{t('welcome.allNumbersNote')}</Alert>
+          : <NumberPills businessId={businessId} label={t('availability.scopeLabel')} />}
         <HowItWorks business={business} />
 
         <form onSubmit={submit} noValidate className="space-y-6">

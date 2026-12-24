@@ -4,20 +4,16 @@
 // or has its own. The page edits the scope picked in the top-bar number
 // picker: "All numbers" = the shared settings, a number = that number.
 // With one number and no picker, see useScopedSettings.js.
-import { useState } from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Clock, Copy, Layers, Smartphone, Undo2 } from 'lucide-react';
-import { Card, CardBody, CardHeader } from '../../components/ui/Card.jsx';
+import { Clock, Smartphone } from 'lucide-react';
+import { Card, CardHeader } from '../../components/ui/Card.jsx';
 import { Badge } from '../../components/ui/Badge.jsx';
-import { Button } from '../../components/ui/Button.jsx';
 import { Alert } from '../../components/ui/Alert.jsx';
-import { ConfirmDialog } from '../../components/ui/ConfirmDialog.jsx';
-import { Select } from '../../components/ui/Input.jsx';
+import { SettingsScope } from '../../components/numbers/SettingsScope.jsx';
 import { useWhatsAppAccounts } from '../../features/whatsapp/useWhatsApp.js';
 import { useSelectedNumber } from '../../features/whatsapp/useSelectedNumber.js';
 import { useAvailabilityNumbers, useCreateOwn, useRemoveOwn } from '../../features/availability/useAvailability.js';
-import { errorMessage } from '../../lib/errors.js';
 
 // "Mon 09:00", in the business's timezone and the dashboard language.
 export function formatInZone(iso, { timezone, language, withDay = true }) {
@@ -45,77 +41,35 @@ export function StatusBadge({ status, timezone }) {
   );
 }
 
-// Which settings this page edits, and the switch between shared and own settings.
+// Which settings this page edits, with their live status.
 export function ScopeBar({ businessId, accountId, data, canManage }) {
   const { t } = useTranslation();
-  const { data: accounts } = useWhatsAppAccounts(businessId);
-  const [, setSelected] = useSelectedNumber(businessId);
-  const createOwn = useCreateOwn(businessId, accountId);
-  const removeOwn = useRemoveOwn(businessId, accountId);
-  const [confirm, setConfirm] = useState(false);
-  const several = accounts && accounts.length > 1;
-  const account = accounts?.find((a) => a.id === accountId);
-
+  const own = useCreateOwn(businessId, accountId);
+  const shared = useRemoveOwn(businessId, accountId);
   return (
-    <Card>
-      <CardBody className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-3">
-            {account ? <Smartphone className="size-5 shrink-0 text-emerald-600" aria-hidden /> : <Layers className="size-5 shrink-0 text-slate-500" aria-hidden />}
-            <div className="min-w-0">
-              <p className="text-sm font-medium text-slate-900">
-                {account ? t('availability.editingNumber', { label: account.label }) : several ? t('availability.editingShared') : t('availability.editingOnly')}
-              </p>
-              <p className="text-sm text-slate-500">
-                {account
-                  ? data.scope.usesShared ? t('availability.numberUsesShared') : t('availability.numberHasOwn')
-                  : several ? t('availability.sharedHint') : t('availability.onlyHint')}
-              </p>
-            </div>
-          </div>
-          {several && (
-            <label className="flex items-center gap-2 text-sm text-slate-600">
-              <span className="whitespace-nowrap">{t('availability.scopeLabel')}</span>
-              <Select value={accountId ?? ''} onChange={(e) => setSelected(e.target.value || null)} className="w-48!">
-                <option value="">{t('topbar.allNumbers')}</option>
-                {accounts.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}
-              </Select>
-            </label>
-          )}
-        </div>
-        <div className="flex flex-wrap items-center gap-3">
-          <StatusBadge status={data.status} timezone={data.timezone} />
-          <span className="text-xs text-slate-400">
-            <Clock className="me-1 inline size-3.5 align-[-2px]" aria-hidden />
-            {t('availability.timezone', { timezone: data.timezone })}{' · '}
-            <Link to={`/b/${businessId}/settings`} className="underline hover:text-slate-600">{t('availability.changeTimezone')}</Link>
-          </span>
-          {account && canManage && (
-            <span className="ms-auto">
-              {data.scope.usesShared ? (
-                <Button size="sm" variant="secondary" loading={createOwn.isPending} onClick={() => createOwn.mutate()}>
-                  <Copy className="size-4" aria-hidden />{t('availability.useOwn')}
-                </Button>
-              ) : (
-                <Button size="sm" variant="ghost" onClick={() => setConfirm(true)}>
-                  <Undo2 className="size-4" aria-hidden />{t('availability.useShared')}
-                </Button>
-              )}
-            </span>
-          )}
-        </div>
-        {(createOwn.error || removeOwn.error) && <Alert tone="error">{errorMessage(t, createOwn.error || removeOwn.error)}</Alert>}
-      </CardBody>
-      <ConfirmDialog
-        open={confirm}
-        onClose={() => setConfirm(false)}
-        onConfirm={() => removeOwn.mutate(undefined, { onSuccess: () => setConfirm(false) })}
-        loading={removeOwn.isPending}
-        title={t('availability.useSharedTitle')}
-        description={t('availability.useSharedDescription', { label: account?.label ?? '' })}
-        confirmLabel={t('availability.useShared')}
-      />
-    </Card>
+    <SettingsScope
+      businessId={businessId}
+      accountId={accountId}
+      usesShared={data.scope.usesShared}
+      canManage={canManage}
+      own={own}
+      shared={shared}
+      texts={{
+        shared: 'availability.sharedHint',
+        usesShared: 'availability.numberUsesShared',
+        hasOwn: 'availability.numberHasOwn',
+        useSharedDescription: 'availability.useSharedDescription',
+      }}
+    >
+      <div className="flex flex-wrap items-center gap-3">
+        <StatusBadge status={data.status} timezone={data.timezone} />
+        <span className="text-xs text-slate-400">
+          <Clock className="me-1 inline size-3.5 align-[-2px]" aria-hidden />
+          {t('availability.timezone', { timezone: data.timezone })}{' · '}
+          <Link to={`/b/${businessId}/settings`} className="underline hover:text-slate-600">{t('availability.changeTimezone')}</Link>
+        </span>
+      </div>
+    </SettingsScope>
   );
 }
 

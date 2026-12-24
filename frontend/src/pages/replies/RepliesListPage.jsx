@@ -18,10 +18,11 @@ import { Spinner } from '../../components/ui/Spinner.jsx';
 import { EmptyState } from '../../components/ui/EmptyState.jsx';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog.jsx';
 import { normalizeForSearch } from '../../lib/searchText.js';
+import { NumberPills } from '../../components/numbers/NumberPills.jsx';
 import { useCurrentBusiness } from '../../features/businesses/useBusinesses.js';
 import { useDeleteReplyItem, useReplyItems, useSaveReplyItem, useToggleReplyItem } from '../../features/replies/useReplies.js';
 import { errorMessage } from '../../lib/errors.js';
-import { NumberChips, ScopeBadge, languagesFor, useNumberScope } from './parts.jsx';
+import { ScopeBadge, languagesFor, useNumberScope } from './parts.jsx';
 import { ReplyEditor } from './ReplyEditor.jsx';
 import { TestMatchCard } from './TestMatchCard.jsx';
 
@@ -94,7 +95,7 @@ export function RepliesListPage({ kind }) {
         </p>
 
         <div className="flex flex-wrap items-end justify-between gap-4">
-          <NumberChips businessId={businessId} counts={counts} />
+          <NumberPills businessId={businessId} label={t('replies.numberFilter')} counts={counts} />
           {items.length > 0 && (
             <label className="relative ms-auto w-full sm:w-64">
               <span className="sr-only">{t('replies.search')}</span>

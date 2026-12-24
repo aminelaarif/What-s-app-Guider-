@@ -10,7 +10,7 @@
 // shared settings ("All numbers") apply to every number without its own.
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Copy, Layers, ShieldAlert, Smartphone, Sparkles, Undo2 } from 'lucide-react';
+import { ShieldAlert, Smartphone, Sparkles } from 'lucide-react';
 import { PageHeader } from '../../components/ui/PageHeader.jsx';
 import { Card, CardBody, CardFooter, CardHeader } from '../../components/ui/Card.jsx';
 import { Select, Textarea } from '../../components/ui/Input.jsx';
@@ -19,9 +19,8 @@ import { Button } from '../../components/ui/Button.jsx';
 import { Alert } from '../../components/ui/Alert.jsx';
 import { Badge } from '../../components/ui/Badge.jsx';
 import { Spinner } from '../../components/ui/Spinner.jsx';
-import { ConfirmDialog } from '../../components/ui/ConfirmDialog.jsx';
+import { SettingsScope } from '../../components/numbers/SettingsScope.jsx';
 import { useCurrentBusiness } from '../../features/businesses/useBusinesses.js';
-import { useWhatsAppAccounts } from '../../features/whatsapp/useWhatsApp.js';
 import { useScopedSettings } from '../../features/whatsapp/useScopedSettings.js';
 import { useSelectedNumber } from '../../features/whatsapp/useSelectedNumber.js';
 import { useAiOwn, useAiSettings, useAiShared, useSaveAiSettings } from '../../features/ai/useAi.js';
@@ -89,61 +88,25 @@ function HowItWorks() {
   );
 }
 
-// Which number's settings are shown, and the switch between shared and own settings.
+// Whose settings are shown, and the switch between shared and own settings.
 function Scope({ businessId, accountId, data, canManage }) {
-  const { t } = useTranslation();
-  const { data: accounts } = useWhatsAppAccounts(businessId);
-  const [, setSelected] = useSelectedNumber(businessId);
   const own = useAiOwn(businessId, accountId);
   const shared = useAiShared(businessId, accountId);
-  const [confirm, setConfirm] = useState(false);
-  const several = accounts && accounts.length > 1;
-  const account = accounts?.find((a) => a.id === accountId);
-  if (!several && !account) return null;
-
   return (
-    <Card>
-      <CardBody className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-3">
-          {account ? <Smartphone className="size-5 shrink-0 text-emerald-600" aria-hidden /> : <Layers className="size-5 shrink-0 text-slate-500" aria-hidden />}
-          <div className="min-w-0">
-            <p className="text-sm font-medium text-slate-900">
-              {account ? t('availability.editingNumber', { label: account.label }) : t('availability.editingShared')}
-            </p>
-            <p className="text-sm text-slate-500">
-              {account ? (data.scope.usesShared ? t('aiPage.numberUsesShared') : t('aiPage.numberHasOwn')) : t('aiPage.sharedHint')}
-            </p>
-          </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {several && (
-            <Select value={accountId ?? ''} onChange={(e) => setSelected(e.target.value || null)} className="w-48!" aria-label={t('availability.scopeLabel')}>
-              <option value="">{t('topbar.allNumbers')}</option>
-              {accounts.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}
-            </Select>
-          )}
-          {account && canManage && (data.scope.usesShared ? (
-            <Button size="sm" variant="secondary" loading={own.isPending} onClick={() => own.mutate()}>
-              <Copy className="size-4" aria-hidden />{t('availability.useOwn')}
-            </Button>
-          ) : (
-            <Button size="sm" variant="ghost" onClick={() => setConfirm(true)}>
-              <Undo2 className="size-4" aria-hidden />{t('availability.useShared')}
-            </Button>
-          ))}
-        </div>
-        {(own.error || shared.error) && <Alert tone="error" className="w-full">{errorMessage(t, own.error || shared.error)}</Alert>}
-      </CardBody>
-      <ConfirmDialog
-        open={confirm}
-        onClose={() => setConfirm(false)}
-        onConfirm={() => shared.mutate(undefined, { onSuccess: () => setConfirm(false) })}
-        loading={shared.isPending}
-        title={t('availability.useSharedTitle')}
-        description={t('aiPage.useSharedDescription', { label: account?.label ?? '' })}
-        confirmLabel={t('availability.useShared')}
-      />
-    </Card>
+    <SettingsScope
+      businessId={businessId}
+      accountId={accountId}
+      usesShared={data.scope.usesShared}
+      canManage={canManage}
+      own={own}
+      shared={shared}
+      texts={{
+        shared: 'aiPage.sharedHint',
+        usesShared: 'aiPage.numberUsesShared',
+        hasOwn: 'aiPage.numberHasOwn',
+        useSharedDescription: 'aiPage.useSharedDescription',
+      }}
+    />
   );
 }
 
