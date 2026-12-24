@@ -46,6 +46,9 @@ export async function setBot(trx, businessId, conversationId) {
       handling_mode = 'bot',
       handoff_reason = NULL,
       bot_resume_at = NULL,
+      bot_paused_until = NULL,
+      -- The chat with the person doesn't count as a flood (spam protection).
+      flood_counted_from = now(),
       automation_state = '{}'::jsonb,
       updated_at = now()
     WHERE business_id = CAST(${businessId} AS uuid) AND id = CAST(${conversationId} AS uuid)

@@ -12,13 +12,15 @@ import { inboundMessage } from './inbound.schemas.js';
 import { publishConversation, publishMessage } from './realtime.js';
 import { recordMessageReceived } from '../automation/events.service.js';
 import { queueDelivery } from '../automation/delivery.worker.js';
+import { sendFloodNotice } from '../flood/flood.service.js';
 
 // Thrown inside the transaction to roll it back: a duplicate leaves no trace.
 class Duplicate extends Error {}
 
 // deliveryQueue (optional): the n8n delivery queue. Without it, events still
 // get delivered by the sweeper within a minute.
-export function createInboundService({ broker, logger, deliveryQueue = null }) {
+// outbound (optional): sends the "we got your messages" text when a flood pauses the bot.
+export function createInboundService({ broker, logger, deliveryQueue = null, outbound = null }) {
   return {
     // Returns { status: 'stored' | 'duplicate' | 'unknown_account' | 'invalid' | 'self_chat', ... }
     async storeIncoming(input) {
@@ -78,10 +80,10 @@ export function createInboundService({ broker, logger, deliveryQueue = null }) {
             { trx },
           );
           // Only customers' messages go to n8n: never staff replies or the phone.
-          const event = m.senderType === 'customer' && inbound
+          const recorded = m.senderType === 'customer' && inbound
             ? await recordMessageReceived(trx, { businessId, account, customer, conversation: updated, message })
-            : null;
-          return { customer, conversation: updated, message, openedConversation: opened, event };
+            : { event: null, floodPause: null };
+          return { customer, conversation: updated, message, openedConversation: opened, ...recorded };
         });
       } catch (err) {
         if (err instanceof Duplicate) {
@@ -104,6 +106,17 @@ export function createInboundService({ broker, logger, deliveryQueue = null }) {
         await queueDelivery(deliveryQueue, result.event).catch((err) =>
           logger.warn({ err, eventId: result.event.id }, 'could not queue n8n delivery; the sweeper will retry'),
         );
+      }
+
+      if (result.floodPause) {
+        logger.warn(
+          { businessId, accountId: account.id, conversationId: result.conversation.id, pausedUntil: result.floodPause.until },
+          'customer sent too many messages, bot paused in this conversation',
+        );
+        if (outbound) {
+          await sendFloodNotice({ outbound, businessId, customer: result.customer, conversationId: result.conversation.id, event: result.event, settings: result.floodPause.settings })
+            .catch((err) => logger.warn({ err, conversationId: result.conversation.id }, 'could not send the flood notice'));
+        }
       }
 
       return {

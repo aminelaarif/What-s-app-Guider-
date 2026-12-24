@@ -17,6 +17,14 @@ const TEXTS = {
     ar: 'شكرًا لك! سيرد عليك أحد أعضاء فريقنا هنا قريبًا.',
     'ar-TN': 'يعيشك! واحد من الفريق متاعنا باش يجاوبك هنا عن قريب.',
   },
+  // Spam protection: sent once when the bot goes quiet for a customer who
+  // wrote too many messages, unless the business wrote its own text.
+  floodPaused: {
+    en: 'We got your messages, thank you. Please give us a moment, we will get back to you here.',
+    fr: 'Nous avons bien reçu vos messages, merci. Laissez-nous un instant, nous revenons vers vous ici.',
+    ar: 'وصلتنا رسائلك، شكرًا لك. امنحنا بعض الوقت وسنعود إليك هنا.',
+    'ar-TN': 'وصلونا الميساجات متاعك، يعيشك. أعطينا شوية وقت وتوّا نرجعولك هنا.',
+  },
 };
 
 export function botText(key, language) {

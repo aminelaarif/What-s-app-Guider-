@@ -72,7 +72,8 @@
     "settings": "Paramètres",
     "handoff": "Relais humain",
     "team": "Équipe",
-    "aiAssistant": "Assistant IA"
+    "aiAssistant": "Assistant IA",
+    "spamProtection": "Protection anti-spam"
   },
   "placeholder": {
     "overview": "L'état de la connexion, les conversations, les messages non lus et l'activité de l'automatisation en un coup d'œil.",
@@ -370,7 +371,8 @@
       "faq": "FAQ",
       "keyword": "Règle par mots-clés",
       "handoff": "relais humain",
-      "ai": "IA (Gemini)"
+      "ai": "IA (Gemini)",
+      "flood": "Protection anti-spam"
     },
     "numberFilter": "Numéro WhatsApp",
     "emptyForNumber": {
@@ -760,8 +762,14 @@
       "returned": "{{who}} a rendu la discussion au bot",
       "assigned": "{{who}} l’a attribuée à {{member}}",
       "unassigned": "{{who}} a retiré l’attribution",
-      "status": "{{who}} l’a marquée {{status}}"
-    }
+      "status": "{{who}} l’a marquée {{status}}",
+      "botPaused": "Le bot a été mis en pause : trop de messages",
+      "botUnpaused": "{{who}} a laissé le bot répondre de nouveau"
+    },
+    "botPaused": "Le bot est en pause : trop de messages",
+    "botPausedUntil": "il répond de nouveau {{time}}",
+    "unpause": "Laisser le bot répondre",
+    "pausedTag": "Bot en pause"
   },
   "handoffPage": {
     "title": "Relais humain",
@@ -787,6 +795,38 @@
     "resumeNever": "Jamais (seulement quand quelqu’un la rend)",
     "resumeAfter_one": "{{count}} heure sans réponse",
     "resumeAfter_other": "{{count}} heures sans réponse"
+  },
+  "floodPage": {
+    "title": "Protection anti-spam",
+    "description": "Ce qui se passe quand un client envoie trop de messages au bot.",
+    "how1": "Au-delà de la limite, le bot arrête de répondre à ce client pendant un moment, et l’IA n’est pas utilisée pour ses messages.",
+    "how2": "Vous ne perdez aucun message : ils restent tous dans Conversations, marqués « Bot en pause », et votre équipe peut toujours répondre.",
+    "how3": "Si le client continue, la pause s’allonge. Vous pouvez y mettre fin vous-même depuis la discussion.",
+    "limitsTitle": "Limites pour un client",
+    "limitsDescription": "Comptées séparément sur chaque numéro WhatsApp.",
+    "enabled": "Mettre le bot en pause quand un client envoie trop de messages",
+    "perMinute": "Messages en une minute",
+    "perHour": "Messages en une heure",
+    "pause": "Durée de la pause (minutes)",
+    "range": "De {{min}} à {{max}}.",
+    "hourTooLow": "La limite par heure doit être au moins égale à la limite par minute.",
+    "noticeTitle": "Message au client",
+    "noticeDescription": "Envoyé une seule fois, au début de la pause.",
+    "sendNotice": "Envoyer un message quand le bot est mis en pause",
+    "numberTitle": "Limite pour tout le numéro",
+    "numberDescription": "Si beaucoup de clients écrivent en même temps, le bot continue de répondre au-delà de cette limite, mais seulement avec vos règles par mots-clés et vos FAQ, sans l’IA.",
+    "numberPerMinute": "Messages en une minute, tous clients confondus",
+    "summary": "{{minute}} par minute, {{hour}} par heure",
+    "off": "Désactivée",
+    "sharedHint": "Les numéros sans réglages propres utilisent ceux-ci.",
+    "numberUsesShared": "Ce numéro utilise les réglages de tous les numéros (ci-dessous).",
+    "numberHasOwn": "Ce numéro a ses propres réglages.",
+    "useSharedDescription": "{{label}} utilisera de nouveau les réglages de tous les numéros. Ses réglages propres seront supprimés.",
+    "numbersTitle": "Vos numéros",
+    "numbersDescription": "Cliquez sur un numéro pour voir ou changer ses réglages.",
+    "readOnlyShared": "Ce numéro utilise les réglages partagés. Cliquez sur « Utiliser ses propres réglages » pour les changer pour ce numéro seulement.",
+    "defaultLanguage": "langue par défaut",
+    "usesDefault": "Vide : le texte en gris est envoyé."
   },
   "team": {
     "title": "Équipe",

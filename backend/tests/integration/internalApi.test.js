@@ -130,11 +130,17 @@ describe('internal API: sending', () => {
     assert.equal((await t.prisma.messages.findMany({ where: { direction: 'outbound' } })).length, 0, 'nothing stored');
   });
 
-  it('at most 5 automatic replies per minute in one conversation', async () => {
-    const { token } = await setup();
+  it('automatic replies per minute in one conversation: the spam limit + 2 (12 by default), 5 when it is off', async () => {
+    const { token, r } = await setup();
     const statuses = [];
-    for (let i = 0; i < 6; i += 1) statuses.push((await send(token, { key: `evt-123456:step${i}` })).status);
-    assert.deepEqual(statuses, [202, 202, 202, 202, 202, 429]);
+    for (let i = 0; i < 13; i += 1) statuses.push((await send(token, { key: `evt-123456:step${i}` })).status);
+    assert.deepEqual(statuses, [...Array(12).fill(202), 429]);
+
+    await t.redis.flushdb();
+    await t.prisma.flood_settings.create({ data: { business_id: r.businessId, enabled: false } });
+    const off = [];
+    for (let i = 0; i < 6; i += 1) off.push((await send(token, { key: `evt-123456:off${i}` })).status);
+    assert.deepEqual(off, [202, 202, 202, 202, 202, 429]);
   });
 });
 

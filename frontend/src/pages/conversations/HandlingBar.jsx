@@ -2,12 +2,13 @@
 // who it is assigned to, and its handling history.
 //
 //   Bot answering      → "Take over" (the bot stops; you get the chat)
+//   Bot paused (spam)   → "Let the bot answer" (ends the pause)
 //   A person handles it → "Hand back to the bot" (automation answers again)
 // Replying in the composer also stops the bot (the server does it).
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Bot, ChevronDown, History, UserRound, UserRoundCheck, UserRoundX } from 'lucide-react';
-import { useAssign, useConversationHistory, useResumeBot, useTakeOver } from '../../features/conversations/useConversations.js';
+import { Bot, BotOff, ChevronDown, History, UserRound, UserRoundCheck, UserRoundX } from 'lucide-react';
+import { useAssign, useConversationHistory, useResumeBot, useTakeOver, useUnpauseBot } from '../../features/conversations/useConversations.js';
 import { useCurrentBusiness } from '../../features/businesses/useBusinesses.js';
 import { useMembers } from '../../features/team/useTeam.js';
 import { Button } from '../../components/ui/Button.jsx';
@@ -15,7 +16,7 @@ import { Menu, MenuItem } from '../../components/ui/Menu.jsx';
 import { Spinner } from '../../components/ui/Spinner.jsx';
 import { cn } from '../../components/ui/cn.js';
 import { errorMessage } from '../../lib/errors.js';
-import { formatDateTime } from '../../lib/relativeTime.js';
+import { formatDateTime, useNow } from '../../lib/relativeTime.js';
 
 const KNOWN_REASONS = ['agent_replied', 'taken_over', 'auto_resume', 'member_removed'];
 
@@ -29,18 +30,24 @@ export function reasonText(reason, t) {
   return reason;
 }
 
+// Spam protection: the customer sent too many messages and the bot is quiet for now.
+export const isBotPaused = (conv, now = Date.now()) => Boolean(conv.botPausedUntil) && new Date(conv.botPausedUntil).getTime() > now;
+
 export function HandlingBar({ businessId, conv }) {
   const { t, i18n } = useTranslation();
   const { canManage } = useCurrentBusiness();
   const members = useMembers(businessId);
   const takeOver = useTakeOver(businessId);
   const resume = useResumeBot(businessId);
+  const unpause = useUnpauseBot(businessId);
   const assign = useAssign(businessId);
+  const now = useNow(15_000); // the pause ends by itself: no event tells us
   const [showHistory, setShowHistory] = useState(false);
   const me = members.data?.find((m) => m.isYou);
   const human = conv.handlingMode === 'human';
   const resolved = conv.status === 'resolved';
-  const error = takeOver.error || resume.error || assign.error;
+  const paused = !human && !resolved && isBotPaused(conv, now);
+  const error = takeOver.error || unpause.error || resume.error || assign.error;
   const reason = reasonText(conv.handoffReason, t);
   const mine = me && conv.assignedMemberId === me.id;
 
@@ -51,14 +58,19 @@ export function HandlingBar({ businessId, conv }) {
 
   return (
     <div className="border-b border-slate-200">
-      <div className={cn('flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2 text-sm', human ? 'bg-amber-50' : 'bg-slate-50')}>
+      <div className={cn('flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2 text-sm', human || paused ? 'bg-amber-50' : 'bg-slate-50')}>
         <span className="flex min-w-0 items-center gap-2">
-          {human ? <UserRound className="size-4 shrink-0 text-amber-700" aria-hidden /> : <Bot className="size-4 shrink-0 text-emerald-700" aria-hidden />}
+          {human ? <UserRound className="size-4 shrink-0 text-amber-700" aria-hidden /> : paused ? <BotOff className="size-4 shrink-0 text-amber-700" aria-hidden /> : <Bot className="size-4 shrink-0 text-emerald-700" aria-hidden />}
           <span className="min-w-0">
-            <span className={cn('font-medium', human ? 'text-amber-900' : 'text-slate-800')}>
-              {human ? t('handoff.humanMode') : t('handoff.botMode')}
+            <span className={cn('font-medium', human || paused ? 'text-amber-900' : 'text-slate-800')}>
+              {human ? t('handoff.humanMode') : paused ? t('handoff.botPaused') : t('handoff.botMode')}
             </span>
             {human && reason && <span className="text-amber-800"> · {reason}</span>}
+            {paused && (
+              <span className="block text-xs text-amber-700 sm:inline">
+                <span className="hidden sm:inline"> · </span>{t('handoff.botPausedUntil', { time: formatDateTime(conv.botPausedUntil, i18n.language) })}
+              </span>
+            )}
             {human && conv.botResumeAt && (
               <span className="block text-xs text-amber-700 sm:inline">
                 <span className="hidden sm:inline"> · </span>{t('handoff.resumesAt', { time: formatDateTime(conv.botResumeAt, i18n.language) })}
@@ -94,6 +106,11 @@ export function HandlingBar({ businessId, conv }) {
             )}
           </Menu>
 
+          {paused && (
+            <Button size="sm" variant="secondary" loading={unpause.isPending} onClick={() => unpause.mutate({ conversationId: conv.id })}>
+              <Bot className="size-4" aria-hidden />{t('handoff.unpause')}
+            </Button>
+          )}
           {human ? (
             <Button size="sm" variant="secondary" loading={resume.isPending} onClick={() => resume.mutate({ conversationId: conv.id })}>
               <Bot className="size-4" aria-hidden />{t('handoff.resume')}
@@ -141,6 +158,8 @@ function historyText(h, t) {
     case 'assigned': return t('handoff.event.assigned', { who, member: h.memberName ?? '?' });
     case 'unassigned': return t('handoff.event.unassigned', { who }) + (reason ? ` (${reason})` : '');
     case 'status_changed': return t('handoff.event.status', { who, status: t(`inbox.status.${h.to}`) });
+    case 'bot_paused': return t('handoff.event.botPaused');
+    case 'bot_unpaused': return t('handoff.event.botUnpaused', { who });
     default: return h.action;
   }
 }

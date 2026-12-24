@@ -2,7 +2,7 @@
 // `milestone` = when the page gets real content (see docs/04 roadmap).
 // `managers` = only owners and admins see it (M12: agents work in the inbox).
 import {
-  Activity, Bot, CircleHelp, Clock, Hand, Headset, LayoutDashboard, ListOrdered, MessagesSquare, Moon, Settings, Smartphone, Sparkles, Tag, UserCog, Users,
+  Activity, Bot, CircleHelp, Clock, Hand, Headset, LayoutDashboard, ListOrdered, MessagesSquare, Moon, Settings, ShieldAlert, Smartphone, Sparkles, Tag, UserCog, Users,
 } from 'lucide-react';
 
 export const NAV_GROUPS = [
@@ -26,6 +26,7 @@ export const NAV_GROUPS = [
       { key: 'workingHours', path: 'working-hours', icon: Clock, milestone: 'M9', managers: true },
       { key: 'awayMessages', path: 'away-messages', icon: Moon, milestone: 'M9', managers: true },
       { key: 'handoff', path: 'human-handoff', icon: Headset, milestone: 'M12', managers: true },
+      { key: 'spamProtection', path: 'spam-protection', icon: ShieldAlert, managers: true },
     ],
   },
   {

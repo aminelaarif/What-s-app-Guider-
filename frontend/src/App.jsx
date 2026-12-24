@@ -21,6 +21,7 @@ import { AutomatedRepliesPage } from './pages/replies/AutomatedRepliesPage.jsx';
 import { FaqsPage } from './pages/replies/FaqsPage.jsx';
 import { KeywordRulesPage } from './pages/replies/KeywordRulesPage.jsx';
 import { HandoffPage } from './pages/handoff/HandoffPage.jsx';
+import { SpamProtectionPage } from './pages/flood/SpamProtectionPage.jsx';
 import { AiAssistantPage } from './pages/ai/AiAssistantPage.jsx';
 import { TeamPage } from './pages/team/TeamPage.jsx';
 import { PlaceholderPage } from './pages/PlaceholderPage.jsx';
@@ -30,7 +31,7 @@ import { RootRedirect } from './pages/RootRedirect.jsx';
 import { NAV_ITEMS } from './components/layout/navigation.js';
 
 // Sections that have a real page; the others show a placeholder for now.
-const REAL_PAGES = new Set(['overview', 'conversations', 'settings', 'connections', 'automationStatus', 'welcomeMessages', 'workingHours', 'awayMessages', 'automatedReplies', 'faqs', 'keywordRules', 'handoff', 'aiAssistant', 'team']);
+const REAL_PAGES = new Set(['overview', 'conversations', 'settings', 'connections', 'automationStatus', 'welcomeMessages', 'workingHours', 'awayMessages', 'automatedReplies', 'faqs', 'keywordRules', 'handoff', 'spamProtection', 'aiAssistant', 'team']);
 
 export default function App() {
   return (
@@ -61,6 +62,7 @@ export default function App() {
           <Route path="faqs" element={<FaqsPage />} />
           <Route path="keyword-rules" element={<KeywordRulesPage />} />
           <Route path="human-handoff" element={<HandoffPage />} />
+          <Route path="spam-protection" element={<SpamProtectionPage />} />
           <Route path="ai-assistant" element={<AiAssistantPage />} />
           <Route path="team" element={<TeamPage />} />
           {NAV_ITEMS.filter((item) => !REAL_PAGES.has(item.key)).map((item) => (

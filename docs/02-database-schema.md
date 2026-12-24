@@ -208,11 +208,13 @@ IX `(business_id, conversation_id, created_at DESC)` (thread pagination by curso
 Volume note: messages is the biggest table. If it grows into tens of millions, partition by month. That's not needed now.
 
 #### `conversation_assignments`: history of who handled what
-| id · business_id · conversation_id · member_id null · action (`assigned`, `unassigned`, `handoff_to_human`, `returned_to_bot`, `status_changed`) · from_value · to_value · actor_type (`member`, `automation`, `system`) · actor_member_id null · note · created_at |
+| id · business_id · conversation_id · member_id null · action (`assigned`, `unassigned`, `handoff_to_human`, `returned_to_bot`, `status_changed`, `bot_paused`, `bot_unpaused`) · from_value · to_value · actor_type (`member`, `automation`, `system`) · actor_member_id null · note · created_at |
 |---|
 IX `(business_id, conversation_id, created_at)`. The current assignee lives on `conversations` for speed; this table is the audit trail.
 
 > **As built in M12:** as above. Plus `handoff_settings` (business_id, `whatsapp_account_id` null = shared by all numbers, `send_message`, `messages` jsonb `{language: text}`, `auto_resume_hours` 1–168 or null). `bot_resume_at` is set at handoff and pushed back by each agent reply when the number has an auto-resume time. Keyword rules accept `action_type = 'handoff'`.
+
+> **Spam protection (Dec 2026):** `flood_settings` (business_id, `whatsapp_account_id` null = shared by all numbers, `enabled`, `max_per_minute` 3–100, `max_per_hour` 10–1000, `pause_minutes` 1–1440, `send_notice`, `messages` jsonb `{language: text}`, `number_max_per_minute` 10–1000). On `conversations`: `bot_paused_until` (the bot is quiet until then) and `flood_counted_from` (older messages no longer count). Paused messages have a `webhook_events` row with status `skipped`, `skip_reason = 'flood_paused'`. See `milestones/spam-protection.md`.
 
 ### Automation configuration
 
