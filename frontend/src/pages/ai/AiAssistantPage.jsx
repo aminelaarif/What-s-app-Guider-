@@ -22,6 +22,7 @@ import { Spinner } from '../../components/ui/Spinner.jsx';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog.jsx';
 import { useCurrentBusiness } from '../../features/businesses/useBusinesses.js';
 import { useWhatsAppAccounts } from '../../features/whatsapp/useWhatsApp.js';
+import { useScopedSettings } from '../../features/whatsapp/useScopedSettings.js';
 import { useSelectedNumber } from '../../features/whatsapp/useSelectedNumber.js';
 import { useAiOwn, useAiSettings, useAiShared, useSaveAiSettings } from '../../features/ai/useAi.js';
 import { errorMessage } from '../../lib/errors.js';
@@ -34,8 +35,7 @@ const CONFIDENCE_CHOICES = [0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 0.95];
 export function AiAssistantPage() {
   const { t } = useTranslation();
   const { businessId, business, canManage, isPending: roleLoading } = useCurrentBusiness();
-  const [accountId] = useSelectedNumber(businessId);
-  const query = useAiSettings(businessId, accountId);
+  const { accountId, query } = useScopedSettings(businessId, useAiSettings);
 
   if (!roleLoading && !canManage) {
     return (
@@ -56,7 +56,7 @@ export function AiAssistantPage() {
       ) : (
         <div className="space-y-6">
           <HowItWorks />
-          <Scope businessId={businessId} data={query.data} canManage={canManage} />
+          <Scope businessId={businessId} accountId={accountId} data={query.data} canManage={canManage} />
           {query.data.numbers && query.data.numbers.length > 1 && <NumbersList businessId={businessId} numbers={query.data.numbers} />}
           <SettingsForm key={`${accountId ?? 'shared'}-${query.dataUpdatedAt}`} businessId={businessId} accountId={accountId} data={query.data} canManage={canManage} />
           <AiHealthCard businessId={businessId} accountId={accountId} aiEnabled={query.data.settings.enabled} />
@@ -90,15 +90,15 @@ function HowItWorks() {
 }
 
 // Which number's settings are shown, and the switch between shared and own settings.
-function Scope({ businessId, data, canManage }) {
+function Scope({ businessId, accountId, data, canManage }) {
   const { t } = useTranslation();
   const { data: accounts } = useWhatsAppAccounts(businessId);
-  const [selected, setSelected] = useSelectedNumber(businessId);
-  const own = useAiOwn(businessId, selected);
-  const shared = useAiShared(businessId, selected);
+  const [, setSelected] = useSelectedNumber(businessId);
+  const own = useAiOwn(businessId, accountId);
+  const shared = useAiShared(businessId, accountId);
   const [confirm, setConfirm] = useState(false);
   const several = accounts && accounts.length > 1;
-  const account = accounts?.find((a) => a.id === selected);
+  const account = accounts?.find((a) => a.id === accountId);
   if (!several && !account) return null;
 
   return (
@@ -117,7 +117,7 @@ function Scope({ businessId, data, canManage }) {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {several && (
-            <Select value={selected ?? ''} onChange={(e) => setSelected(e.target.value || null)} className="w-48!" aria-label={t('availability.scopeLabel')}>
+            <Select value={accountId ?? ''} onChange={(e) => setSelected(e.target.value || null)} className="w-48!" aria-label={t('availability.scopeLabel')}>
               <option value="">{t('topbar.allNumbers')}</option>
               {accounts.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}
             </Select>

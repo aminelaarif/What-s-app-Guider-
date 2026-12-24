@@ -20,6 +20,7 @@ import { Spinner } from '../../components/ui/Spinner.jsx';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog.jsx';
 import { useCurrentBusiness } from '../../features/businesses/useBusinesses.js';
 import { useWhatsAppAccounts } from '../../features/whatsapp/useWhatsApp.js';
+import { useScopedSettings } from '../../features/whatsapp/useScopedSettings.js';
 import { useSelectedNumber } from '../../features/whatsapp/useSelectedNumber.js';
 import { useHandoffOwn, useHandoffSettings, useHandoffShared, useSaveHandoff } from '../../features/handoff/useHandoff.js';
 import { LANGUAGES } from '../../i18n/index.js';
@@ -37,8 +38,7 @@ function languagesToShow(business, messages) {
 export function HandoffPage() {
   const { t } = useTranslation();
   const { businessId, business, canManage } = useCurrentBusiness();
-  const [accountId] = useSelectedNumber(businessId);
-  const query = useHandoffSettings(businessId, accountId);
+  const { accountId, query } = useScopedSettings(businessId, useHandoffSettings);
 
   return (
     <>
@@ -50,7 +50,7 @@ export function HandoffPage() {
       ) : (
         <div className="space-y-6">
           <HowItWorks businessId={businessId} />
-          <Scope businessId={businessId} data={query.data} canManage={canManage} />
+          <Scope businessId={businessId} accountId={accountId} data={query.data} canManage={canManage} />
           {query.data.numbers && query.data.numbers.length > 1 && <NumbersList businessId={businessId} numbers={query.data.numbers} />}
           <SettingsForm key={`${accountId ?? 'shared'}-${query.dataUpdatedAt}`} businessId={businessId} business={business} accountId={accountId} data={query.data} canManage={canManage} />
         </div>
@@ -79,15 +79,15 @@ function HowItWorks({ businessId }) {
 }
 
 // Which number's settings are shown, and the switch between shared and own settings.
-function Scope({ businessId, data, canManage }) {
+function Scope({ businessId, accountId, data, canManage }) {
   const { t } = useTranslation();
   const { data: accounts } = useWhatsAppAccounts(businessId);
-  const [selected, setSelected] = useSelectedNumber(businessId);
-  const own = useHandoffOwn(businessId, selected);
-  const shared = useHandoffShared(businessId, selected);
+  const [, setSelected] = useSelectedNumber(businessId);
+  const own = useHandoffOwn(businessId, accountId);
+  const shared = useHandoffShared(businessId, accountId);
   const [confirm, setConfirm] = useState(false);
   const several = accounts && accounts.length > 1;
-  const account = accounts?.find((a) => a.id === selected);
+  const account = accounts?.find((a) => a.id === accountId);
   if (!several && !account) return null;
 
   return (
@@ -106,7 +106,7 @@ function Scope({ businessId, data, canManage }) {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {several && (
-            <Select value={selected ?? ''} onChange={(e) => setSelected(e.target.value || null)} className="w-48!" aria-label={t('availability.scopeLabel')}>
+            <Select value={accountId ?? ''} onChange={(e) => setSelected(e.target.value || null)} className="w-48!" aria-label={t('availability.scopeLabel')}>
               <option value="">{t('topbar.allNumbers')}</option>
               {accounts.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}
             </Select>

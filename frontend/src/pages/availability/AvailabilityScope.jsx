@@ -3,6 +3,7 @@
 // Each WhatsApp number follows the business's shared settings ("All numbers")
 // or has its own. The page edits the scope picked in the top-bar number
 // picker: "All numbers" = the shared settings, a number = that number.
+// With one number and no picker, see useScopedSettings.js.
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
@@ -45,15 +46,15 @@ export function StatusBadge({ status, timezone }) {
 }
 
 // Which settings this page edits, and the switch between shared and own settings.
-export function ScopeBar({ businessId, data, canManage }) {
+export function ScopeBar({ businessId, accountId, data, canManage }) {
   const { t } = useTranslation();
   const { data: accounts } = useWhatsAppAccounts(businessId);
-  const [selected, setSelected] = useSelectedNumber(businessId);
-  const createOwn = useCreateOwn(businessId, selected);
-  const removeOwn = useRemoveOwn(businessId, selected);
+  const [, setSelected] = useSelectedNumber(businessId);
+  const createOwn = useCreateOwn(businessId, accountId);
+  const removeOwn = useRemoveOwn(businessId, accountId);
   const [confirm, setConfirm] = useState(false);
   const several = accounts && accounts.length > 1;
-  const account = accounts?.find((a) => a.id === selected);
+  const account = accounts?.find((a) => a.id === accountId);
 
   return (
     <Card>
@@ -75,7 +76,7 @@ export function ScopeBar({ businessId, data, canManage }) {
           {several && (
             <label className="flex items-center gap-2 text-sm text-slate-600">
               <span className="whitespace-nowrap">{t('availability.scopeLabel')}</span>
-              <Select value={selected ?? ''} onChange={(e) => setSelected(e.target.value || null)} className="w-48!">
+              <Select value={accountId ?? ''} onChange={(e) => setSelected(e.target.value || null)} className="w-48!">
                 <option value="">{t('topbar.allNumbers')}</option>
                 {accounts.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}
               </Select>

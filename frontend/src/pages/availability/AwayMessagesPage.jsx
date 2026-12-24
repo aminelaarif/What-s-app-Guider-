@@ -14,7 +14,7 @@ import { Alert } from '../../components/ui/Alert.jsx';
 import { Badge } from '../../components/ui/Badge.jsx';
 import { Spinner } from '../../components/ui/Spinner.jsx';
 import { useCurrentBusiness } from '../../features/businesses/useBusinesses.js';
-import { useSelectedNumber } from '../../features/whatsapp/useSelectedNumber.js';
+import { useScopedSettings } from '../../features/whatsapp/useScopedSettings.js';
 import { useAvailability, useSaveAway } from '../../features/availability/useAvailability.js';
 import { LANGUAGES } from '../../i18n/index.js';
 import { errorMessage } from '../../lib/errors.js';
@@ -82,8 +82,7 @@ function toForm(business, settings) {
 export function AwayMessagesPage() {
   const { t } = useTranslation();
   const { business, businessId, canManage } = useCurrentBusiness();
-  const [accountId] = useSelectedNumber(businessId);
-  const query = useAvailability(businessId, accountId);
+  const { accountId, query } = useScopedSettings(businessId, useAvailability);
   const save = useSaveAway(businessId, accountId);
   const [form, setForm] = useState(null);
   const [flash, setFlash] = useState(null);
@@ -124,7 +123,7 @@ export function AwayMessagesPage() {
             <Link to={`/b/${businessId}/settings`} className="font-medium underline">{t('nav.settings')}</Link>
           </Alert>
         )}
-        <ScopeBar businessId={businessId} data={data} canManage={canManage} />
+        <ScopeBar businessId={businessId} accountId={accountId} data={data} canManage={canManage} />
         <NumbersOverview businessId={businessId} />
 
         <form onSubmit={submit} noValidate className="space-y-6">
