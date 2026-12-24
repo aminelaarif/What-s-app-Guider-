@@ -179,10 +179,10 @@ There is no matching, language-detection, FAQ or template endpoint: n8n gets all
   │                                                                   the rule/FAQ it is based on, confidence
   └─ otherwise, or Gemini failed (no key, 5xx, 429, bad answer, unknown id) ▶ keyword fallback
 3. The plan
-  welcome (first message) → handoff (rule action, customer asked)
+  welcome (first message) → away message (once per interval) → handoff (rule action, customer asked)
                           → a keyword rule's own text, or Gemini's reply if confidence ≥ min_confidence
                           → or handoff (unsure + handoff_when_unsure)
-                          → language confirmation → away message (unless handed off)
+                          → language confirmation (before the away message)
 ```
 
 Gemini writes the reply itself, using only the knowledge in the prompt (FAQs, rules, description, hours; never customer names or phones). It is sent with `automation_source: ai` and, when it relies on an FAQ, that FAQ's id as `automation_ref` (checked against the number, counted as a hit). A keyword rule's text is always sent word for word. A 429 pauses Gemini for 60 s (or until the daily reset) in the workflow's static data, so a burst doesn't burn the quota.
@@ -238,8 +238,8 @@ The stored event holds the message and its context. `settings` and `recent_messa
   "message": { "id": "e1d2...", "provider_message_id": "3EB0A1B2C3D4E5F6", "type": "text", "text": "Aslema, 9adeh soum terrain?", "media": null, "timestamp": "2026-12-18T10:15:41Z" },
   "settings": {
     "languages": { "default": "ar-TN", "enabled": ["ar-TN", "fr"], "confirmations": { "fr": "C'est noté, je vous réponds en français." } },
-    "hours": { "state": "open", "is_open": true, "away_kind": null, "replies_when_closed": true, "timezone": "Africa/Tunis", "next_open_at": null, "uses_shared_settings": true },
-    "away": { "kind": null, "interval_minutes": 240, "recently_sent": false, "texts": {} },
+    "hours": { "state": "open", "is_open": true, "away_kind": null, "replies_when_closed": true, "timezone": "Africa/Tunis", "next_open_at": null, "back_at": {}, "uses_shared_settings": true },
+    "away": { "kind": null, "interval_minutes": 240, "recently_sent": false, "texts": {}, "assistant_note": {} },
     "welcome": { "welcomed": false, "ask_language": false, "awaiting_language_choice": false, "asked_options": [], "texts": { "ar-TN": "Aslema 👋 ..." } },
     "handoff": { "send_message": true, "auto_resume_hours": 4 },
     "keyword_rules": [{ "id": "…", "name": "Employee", "keywords": ["employé"], "keywords_normalized": ["employe"], "match_type": "contains_any", "priority": 0, "action": "handoff", "own_number": false, "replies": {} }],

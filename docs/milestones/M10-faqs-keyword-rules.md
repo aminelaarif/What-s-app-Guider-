@@ -50,7 +50,7 @@ Customer writes ─▶ backend stores message + event (flags.replies_allowed for
 3. **Automated replies** → *Test a message*: try `Bonjour, quel est le prix ?`, `aslema 9adeh soum?`, `بقداش السوم`. Each shows the FAQ, the keyword found, and the answer in that language.
 4. From a phone, write `c'est quoi le prix ?` to one of your numbers → you get the French answer. Write `9adeh` → you get it in the language saved for you.
 5. With two numbers: add a keyword rule *Answers on: (one number)*, keyword `prix`. On that number the rule answers; on the other number the FAQ still answers. The *Test a message* number picker shows the same.
-6. **Away messages**: close a number (Working hours), switch *Keep answering FAQs and keyword rules* off for it → a question gets only the away message. Switch it on → answer, then the away message.
+6. **Away messages**: close a number (Working hours), switch *Keep answering FAQs and keyword rules* off for it → a question gets only the away message. Switch it on → the away message, then the answer.
 7. The FAQ list shows "Sent N times" per item.
 8. `docker compose exec api npm test` passes.
 

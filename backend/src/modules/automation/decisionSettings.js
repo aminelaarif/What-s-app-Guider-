@@ -16,7 +16,7 @@ import * as businessesRepo from '../businesses/businesses.repository.js';
 import { fillTemplate } from '../../lib/template.js';
 import * as welcomeRepo from '../welcome/welcome.repository.js';
 import { MAX_LANGUAGE_ASKS, menuLanguages } from '../welcome/welcome.service.js';
-import { availabilityFor, awayRecentlySent, fillAwayText } from '../availability/availability.service.js';
+import { availabilityFor, awayRecentlySent, backAtText, fillAwayText } from '../availability/availability.service.js';
 import { loadForNumber } from '../replies/replies.service.js';
 import { settingsFor as handoffSettingsFor } from '../handoff/handoff.service.js';
 import { settingsFor as aiSettingsFor } from '../ai/ai.service.js';
@@ -83,6 +83,8 @@ export async function buildDecisionSettings({ business, account = null, customer
       away_kind: status.awayKind ?? null,
       closes_at: iso(status.closesAt),
       next_open_at: iso(status.nextOpenAt),
+      // The same in words, per language, while closed or away: "tomorrow at 09:00".
+      back_at: byLanguage(languages.map((l) => [l, backAtText(business, status, l)])),
       away_until: iso(status.awayUntil),
       holiday: status.holiday?.name ?? null,
       // FAQs and keyword rules may still answer while closed or away.
@@ -95,6 +97,8 @@ export async function buildDecisionSettings({ business, account = null, customer
       interval_minutes: availability.settings.awayIntervalMinutes,
       recently_sent: awayRecentlySent(conversation, availability.awayLimit),
       texts: byLanguage(availability.awayTexts.map((m) => [m.language, fillAwayText(m.body, { language: m.language, business, customerName: values.customer_name, status })])),
+      // Added by n8n when the bot keeps answering while away.
+      assistant_note: status.awayKind ? byLanguage(languages.map((l) => [l, botText('awayAssistant', l)])) : {},
     },
     welcome: {
       welcomed: Boolean(customer.welcomed_at),

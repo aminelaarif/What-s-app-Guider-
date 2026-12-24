@@ -19,6 +19,7 @@ import { errors } from '../../lib/errors.js';
 import { LANGUAGES } from '../../lib/languages.js';
 import * as audit from '../audit/audit.service.js';
 import * as membersRepo from '../businesses/members.repository.js';
+import { fillTemplate } from '../../lib/template.js';
 import { botText } from '../automation/botTexts.js';
 import { publishConversation } from '../messaging/realtime.js';
 import * as conversationsRepo from '../messaging/conversations.repository.js';
@@ -49,12 +50,17 @@ export async function settingsFor(businessId, accountId, { trx } = {}) {
 
 // The confirmation the customer gets, in their language when the business
 // wrote one, else in the default language, else the platform's own text.
+// away: the number is closed or away; backAt = when it is back ("tomorrow at
+// 09:00") if known. The platform's text then doesn't promise a quick answer.
 // Returns { language, text, custom } or null when the number doesn't send one.
-export function handoffText(settings, { language, defaultLanguage }) {
+export function handoffText(settings, { language, defaultLanguage, away = false, backAt = null }) {
   if (!settings.sendMessage) return null;
   const own = settings.messages[language] ?? settings.messages[defaultLanguage];
   if (own) return { language: settings.messages[language] ? language : defaultLanguage, text: own, custom: true };
-  return { language, text: botText('handoffConfirm', language), custom: false };
+  const text = !away
+    ? botText('handoffConfirm', language)
+    : backAt ? fillTemplate(botText('handoffAwayUntil', language), { back_at: backAt }) : botText('handoffAway', language);
+  return { language, text, custom: false };
 }
 
 // ----------------------------------------------------- inside a transaction

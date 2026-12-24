@@ -550,8 +550,8 @@
     },
     "emptyHint": "Pas encore de message dans cette langue.",
     "activeHint": "Activé : les clients qui écrivent dans cette langue le reçoivent.",
-    "repliesTitle": "Continuer à répondre aux FAQ et règles",
-    "repliesOn": "Activé : fermé ou absent, le client reçoit quand même la réponse à sa question, puis le message d’absence.",
+    "repliesTitle": "Continuer à répondre pendant l’absence",
+    "repliesOn": "Activé : le client reçoit d’abord le message d’absence, puis la réponse à sa question.",
     "repliesOff": "Désactivé : fermé ou absent, le client reçoit seulement le message d’absence.",
     "noText": "Aucun message d’absence écrit : les clients qui écrivent quand vous êtes fermé ou absent n’en sont pas informés. Écrivez-en un ci-dessous.",
     "end": {
@@ -564,7 +564,9 @@
     "usesOther": {
       "out_of_hours": "Pas de texte : le message « Pendant votre absence » est envoyé ici aussi.",
       "manual_away": "Pas de texte : le message « En dehors des horaires » est envoyé ici aussi."
-    }
+    },
+    "repliesOnAi": "Activé : le bot dit d’abord que vous êtes absent et qu’il est l’assistant automatique, puis il répond aux questions avec vos FAQ et règles.",
+    "noteHint": "Les dernières lignes sont ajoutées par le bot, car il continue à répondre pendant votre absence."
   },
   "replies": {
     "numberFilter": "Afficher les réponses de",
@@ -725,7 +727,7 @@
         },
         "away": {
           "title": "Message d’absence",
-          "description": "Quand vous êtes fermé ou absent, après la réponse. Sur la page Messages d’absence, vous choisissez si les règles et FAQ répondent encore à ce moment-là."
+          "description": "Quand vous êtes fermé ou absent, avant la réponse. Sur la page Messages d’absence, vous choisissez si le bot répond encore à ce moment-là."
         },
         "ai": {
           "title": "Gemini lit le message et répond",

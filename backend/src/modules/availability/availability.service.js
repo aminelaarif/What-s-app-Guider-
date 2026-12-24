@@ -96,6 +96,11 @@ export function fillAwayText(body, { language, business, customerName, status, n
   });
 }
 
+// "tomorrow at 09:00": when the business is back, in `language`. '' = open, or not known.
+export function backAtText(business, status, language, now = Date.now()) {
+  return status.awayKind ? formatMoment(status.nextOpenAt, { timezone: business.timezone, language, now }) : '';
+}
+
 // Did this conversation already get this away message less than `minutes` ago?
 // Not the same message, so it may go out: the other kind applies now (closed ↔
 // "I'm away"), or "I'm away" was switched on again (since) after the last one.

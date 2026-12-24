@@ -550,8 +550,8 @@
     },
     "emptyHint": "No message in this language yet.",
     "activeHint": "On: customers who write in this language get it.",
-    "repliesTitle": "Keep answering FAQs and keyword rules",
-    "repliesOn": "On: while closed or away, customers still get the answer to their question, then the away message.",
+    "repliesTitle": "Keep answering while away",
+    "repliesOn": "On: customers first get the away message, then the answer to their question.",
     "repliesOff": "Off: while closed or away, customers only get the away message.",
     "noText": "No away message written: customers who write while you are closed or away get no message about it. Write one below, or press “Use an example”.",
     "end": {
@@ -564,7 +564,9 @@
     "usesOther": {
       "out_of_hours": "Not written: the “While you’re away” message is sent here too.",
       "manual_away": "Not written: the “Outside opening hours” message is sent here too."
-    }
+    },
+    "repliesOnAi": "On: the bot first says you’re away and that it is the automatic assistant, then answers questions from your FAQs and rules.",
+    "noteHint": "The last lines are added by the bot because it keeps answering while you’re away."
   },
   "replies": {
     "numberFilter": "Show replies for",
@@ -725,7 +727,7 @@
         },
         "away": {
           "title": "Away message",
-          "description": "While you are closed or away, after the answer. You choose on the Away messages page whether rules and FAQs still answer then."
+          "description": "While you are closed or away, before the answer. You choose on the Away messages page whether the bot still answers then."
         },
         "ai": {
           "title": "Gemini reads the message and replies",

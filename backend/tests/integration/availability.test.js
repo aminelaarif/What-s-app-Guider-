@@ -187,7 +187,9 @@ describe('availability: sending the away message (n8n)', () => {
 
     const first = await write(numberA, 'Bonjour, vous êtes ouverts ?');
     const away = (await deliveredPayload(first.event)).settings.away;
-    assert.deepEqual(away, { kind: 'out_of_hours', interval_minutes: 240, recently_sent: false, texts: { fr: 'Bonjour Sami, Padel Club est fermé.' } });
+    const { assistant_note: note, ...rest } = away;
+    assert.deepEqual(rest, { kind: 'out_of_hours', interval_minutes: 240, recently_sent: false, texts: { fr: 'Bonjour Sami, Padel Club est fermé.' } });
+    assert.match(note.fr, /assistant automatique/);
 
     const send = (r, key) => internal('post', '/messages/send', tokenFor(r)).set('Idempotency-Key', key)
       .send({ type: 'text', text: 'Fermé', automation_source: 'away' });
@@ -259,6 +261,8 @@ describe('availability: sending the away message (n8n)', () => {
     assert.match(settings.away.texts.fr, /^Nous sommes absents jusqu’à aujourd’hui à \d\d:\d\d\.$|^Nous sommes absents jusqu’à demain à \d\d:\d\d\.$/);
 
     assert.equal(settings.hours.is_open, false, 'one status: away is not open');
+    assert.match(settings.hours.back_at.fr, /^(aujourd’hui|demain) à \d\d:\d\d$/, 'when the team is back, in words');
+    assert.equal((await owner.agent.get(base(owner))).body.assistantNote.fr, settings.away.assistant_note.fr, 'the page shows the line the bot adds');
 
     // Only the closed message written: it is used while away too.
     const [closedText, awayText] = AWAY_TEXTS.messages;
