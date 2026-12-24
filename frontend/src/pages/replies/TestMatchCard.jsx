@@ -75,7 +75,8 @@ export function TestMatchCard({ businessId, business }) {
 function Result({ r }) {
   const { t } = useTranslation();
   const entities = Object.entries(r.entities ?? {}).filter(([, v]) => v);
-  const sends = (r.actions ?? []).filter((a) => a.type === 'send' && a.text);
+  // Orders send a text too, but the backend does it (order_ask, order_place, order_cancel).
+  const sends = (r.actions ?? []).filter((a) => a.type.startsWith('order_') || (a.type === 'send' && a.text));
   const handoff = (r.actions ?? []).some((a) => a.type === 'handoff');
 
   if (r.stop) {
@@ -119,8 +120,8 @@ function Result({ r }) {
         <p className="text-xs font-medium text-slate-500">{t('replies.test.wouldDo')}</p>
         {sends.map((a, i) => (
           <div key={i} className="space-y-1">
-            <p className="text-xs text-slate-500">{t(`replies.test.sendLabel.${a.source}`, { defaultValue: a.source })}</p>
-            <Bubble text={a.text} language={r.language} />
+            <p className="text-xs text-slate-500">{t(`replies.test.sendLabel.${a.source ?? a.type}`, { defaultValue: a.source ?? a.type })}</p>
+            {a.text && <Bubble text={a.text} language={r.language} />}
           </div>
         ))}
         {handoff && <p className="text-sm font-medium text-amber-800">{t('replies.test.handsOver')}</p>}

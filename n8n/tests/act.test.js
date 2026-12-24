@@ -66,6 +66,28 @@ describe('runActions', () => {
     assert.equal(backend.calls[2].headers['Idempotency-Key'], 'evt-1:handoff');
     assert.equal(backend.calls.length, 3);
   });
+  it('orders: each step to its own endpoint, without the preview text; a second question is skipped quietly', async () => {
+    const backend = fakeBackend({
+      '/orders/ask': [{ status: 200, body: { sent: false, reason: 'already_asked' } }],
+      '/orders': [{ status: 503, body: {} }, { status: 201, body: { order_number: 4 } }],
+    });
+    const r = await run(backend, [
+      { type: 'order_ask', language: 'fr', items: '2 pizzas', address: null, customer_name: null, text: 'Votre adresse ?' },
+      { type: 'order_place', language: 'fr', items: '2 pizzas', address: 'Sousse', latitude: null, longitude: null, update: false, text: 'x' },
+    ]);
+    assert.deepEqual(r.done, ['order_place']);
+    assert.deepEqual(r.skipped, [{ step: 'order_ask', reason: 'already_asked' }]);
+    assert.deepEqual(backend.calls.map((c) => [c.path, c.headers['Idempotency-Key']]), [
+      ['/orders/ask', 'evt-1:order_ask'], ['/orders', 'evt-1:order_place'], ['/orders', 'evt-1:order_place'],
+    ]);
+    assert.deepEqual(backend.calls[1].body, { language: 'fr', items: '2 pizzas', address: 'Sousse', update: false });
+  });
+  it('orders: a person took over → stop', async () => {
+    const backend = fakeBackend({ '/orders': [{ status: 409, body: { error: { code: 'CONVERSATION_IN_HUMAN_MODE' } } }] });
+    const r = await run(backend, [{ type: 'order_place', language: 'fr', update: false }, { type: 'send', step: 'ai', source: 'ai', text: 'x' }]);
+    assert.deepEqual(r.done, []);
+    assert.equal(backend.calls.length, 1);
+  });
   it('result tags for the ack', () => {
     assert.equal(resultTag([]), 'ignored');
     assert.equal(resultTag(['welcome', 'faq', 'away']), 'welcome_faq_away');

@@ -217,6 +217,8 @@ IX `(business_id, conversation_id, created_at)`. The current assignee lives on `
 
 > **Spam protection (Dec 2026):** `flood_settings` (business_id, `whatsapp_account_id` null = shared by all numbers, `enabled`, `max_per_minute` 3–100, `max_per_hour` 10–1000, `pause_minutes` 1–1440, `send_notice`, `messages` jsonb `{language: text}`, `number_max_per_minute` 10–1000). On `conversations`: `bot_paused_until` (the bot is quiet until then) and `flood_counted_from` (older messages no longer count). Paused messages have a `webhook_events` row with status `skipped`, `skip_reason = 'flood_paused'`. On `customers` (per number): `spam_at` + `spam_source` (`auto` / `member`; null = not marked), `flood_count`, `last_flood_at`. See `milestones/spam-protection.md`.
 
+> **Orders (Dec 2026):** `order_settings` (business_id, `whatsapp_account_id` null = shared by all numbers, `enabled` default false, `keywords`, `keywords_normalized`, `messages` jsonb `{ask, received, confirmed, rejected}` → `{language: text}`). `orders` (`number` counts per business, whatsapp_account_id, conversation_id, customer_id, `status` new/confirmed/rejected, `items`, `address`, `latitude`/`longitude`, `customer_name`, `customer_messages`, `language`, `reject_reason`, `decided_at`, `decided_by_member_id`). While the bot waits for the details, `conversations.automation_state` says so. See `milestones/orders.md`.
+
 ### Automation configuration
 
 #### `welcome_messages`

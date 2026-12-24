@@ -2,7 +2,7 @@
 // `milestone` = when the page gets real content (see docs/04 roadmap).
 // `managers` = only owners and admins see it (M12: agents work in the inbox).
 import {
-  Activity, Bot, CircleHelp, Clock, Hand, Headset, LayoutDashboard, ListOrdered, MessagesSquare, Moon, Settings, ShieldAlert, Smartphone, Sparkles, Tag, UserCog, Users,
+  Activity, Bot, CircleHelp, Clock, Hand, Headset, LayoutDashboard, ListOrdered, MessagesSquare, Moon, Settings, ShieldAlert, ShoppingBag, Smartphone, Sparkles, Tag, UserCog, Users,
 } from 'lucide-react';
 
 export const NAV_GROUPS = [
@@ -11,6 +11,7 @@ export const NAV_GROUPS = [
     items: [
       { key: 'overview', path: 'overview', icon: LayoutDashboard, milestone: 'M13' },
       { key: 'conversations', path: 'conversations', icon: MessagesSquare, milestone: 'M6' },
+      { key: 'orders', path: 'orders', icon: ShoppingBag },
       { key: 'customers', path: 'customers', icon: Users, milestone: 'M13' },
     ],
   },

@@ -26,9 +26,10 @@ function event(over = {}) {
       { id: FAQ, keywords: ['prix', '9adeh'], keywords_normalized: ['prix', '9adeh'], match_type: 'contains_any', priority: 0, own_number: false, created_at: '2026-01-01T00:00:00Z', texts: { fr: { question: 'Prix ?', answer: '40 DT' }, en: { question: 'Price?', answer: '40 TND' } } },
     ],
     ai: { enabled: true, business_description: 'Padel club', instructions: '', min_confidence: 0.6, handoff_when_unsure: false, extract_fields: ['date', 'time', 'party_size'] },
+    orders: { enabled: false },
     ...over.settings,
   };
-  for (const k of ['hours', 'away', 'welcome', 'ai']) if (over[k]) settings[k] = { ...settings[k], ...over[k] };
+  for (const k of ['hours', 'away', 'welcome', 'ai', 'orders']) if (over[k]) settings[k] = { ...settings[k], ...over[k] };
   return {
     schema_version: '2.0', event_id: 'evt-1', context_token: 'tok',
     business: { id: 'b1', name: 'Padel Club', default_language: 'fr', enabled_languages: ['fr', 'en', 'ar-TN'], automation_enabled: true, timezone: 'Africa/Tunis', ...over.business },
@@ -164,6 +165,15 @@ describe('planActions: what gets sent, in order', () => {
 });
 
 describe('Gemini node: prompt and checking its answer', () => {
+  it('hides the customer name in our own earlier messages', () => {
+    const recent = (name, text) => JSON.parse(buildPrompt(event({ customer: { name }, recent_messages: [{ from: 'bot', text }] })).prompt).recent_messages[0].text;
+    assert.equal(recent('Sami', 'Merci Sami ! Où habitez-vous ?'), 'Merci (customer) ! Où habitez-vous ?');
+    assert.equal(recent('Al (shop)', 'Hi Al (shop), all good? $5'), 'Hi (customer), all good? $5');
+    assert.equal(recent('سامي', 'مرحبا سامي!'), 'مرحبا (customer)!');
+    assert.equal(recent('Ali', 'Alimentation'), 'Alimentation');
+    assert.equal(recent(null, 'Bonjour'), 'Bonjour');
+  });
+
   it('the prompt has the knowledge, the hours and the message, but no customer name or phone number', () => {
     const body = buildPrompt(event({ recent_messages: [{ from: 'customer', text: 'Bonjour', at: 'x' }] }), { now: new Date('2026-12-20T10:00:00Z') });
     const all = JSON.stringify(body);
@@ -222,6 +232,104 @@ describe('Gemini node: prompt and checking its answer', () => {
     assert.match(geminiError("Model output doesn't fit required format").error, /^INVALID_ANSWER/);
     assert.equal(pausedUntil({ gemini_paused_until: now + 5 }, now), now + 5);
     assert.equal(pausedUntil({ gemini_paused_until: now - 5 }, now), null);
+  });
+});
+
+// The orders block of a number that takes orders. over: awaiting_details, open_order...
+const takesOrders = (over = {}) => ({
+  enabled: true, keywords: ['veux commander', 'n7eb nechri'], keywords_normalized: ['veux commander', 'n7eb nechri'],
+  awaiting_details: false, ask_count: 0, max_asks: 2, request: null, open_order: null,
+  texts: { ask: { fr: 'Votre adresse ?', en: 'Your address?' }, received: { fr: 'Reçue n° {{order_number}}' } }, ...over,
+});
+const waiting = (over = {}) => takesOrders({ awaiting_details: true, ask_count: 1, request: { items: '2 pizzas', address: null }, ...over });
+const gemini = (e, over) => parseGeminiAnswer(e, { language: 'fr', intent: 'order', reply: '', match_kind: 'none', match_id: '', confidence: 0.9, wants_human: false, ...over });
+
+describe('orders', () => {
+  const types = (list) => list.map((a) => a.type);
+  it('off (the default): never an order, whatever Gemini says', () => {
+    const e = event();
+    const a = gemini(e, { order_step: 'wants', order_items: '2 pizzas' });
+    assert.equal(a.order, null);
+    assert.deepEqual(planActions(e, a), []);
+    assert.equal(fallbackAnalysis(event({ message: { text: 'je veux commander' } })).order, null);
+    assert.match(buildPrompt(e).system, /order_step: always "none"/);
+    assert.doesNotMatch(buildPrompt(e).system, /takes orders/);
+  });
+  it('wants to buy → asks for the details; with the address already given → places it', () => {
+    const e = event({ orders: takesOrders() });
+    const ask = planActions(e, gemini(e, { order_step: 'wants', order_items: ' 2 pizzas ' }));
+    assert.deepEqual(ask, [{ type: 'order_ask', language: 'fr', items: '2 pizzas', address: null, customer_name: null, text: 'Votre adresse ?' }]);
+    const place = planActions(e, gemini(e, { order_step: 'wants', order_items: '2 pizzas', order_address: '12 rue de Marseille' }));
+    assert.deepEqual(types(place), ['order_place']);
+    assert.equal(place[0].address, '12 rue de Marseille');
+    assert.equal(place[0].update, false);
+  });
+  it('waiting: an address places the order; without one it asks once more, then places it anyway', () => {
+    const e = event({ orders: waiting() });
+    assert.deepEqual(types(planActions(e, gemini(e, { order_step: 'details', order_address: 'Sousse' }))), ['order_place']);
+    assert.deepEqual(types(planActions(e, gemini(e, { order_step: 'details', order_items: '3 pizzas' }))), ['order_ask']);
+    const twice = event({ orders: waiting({ ask_count: 2 }) });
+    assert.deepEqual(types(planActions(twice, gemini(twice, { order_step: 'details', order_items: '3 pizzas' }))), ['order_place']);
+    const known = event({ orders: waiting({ request: { items: null, address: 'Sousse' } }) });
+    assert.deepEqual(types(planActions(known, gemini(known, { order_step: 'details', order_items: '3 pizzas' }))), ['order_place']);
+  });
+  it('waiting: a question is answered, "cancels" cancels, a person is handed over', () => {
+    const e = event({ orders: waiting() });
+    assert.deepEqual(types(planActions(e, gemini(e, { intent: 'question', order_step: 'none', reply: '40 DT', match_kind: 'faq', match_id: FAQ }))), ['send']);
+    assert.deepEqual(planActions(e, gemini(e, { order_step: 'cancels' })), [{ type: 'order_cancel', language: 'fr' }]);
+    assert.deepEqual(types(planActions(e, gemini(e, { order_step: 'details', order_address: 'Sousse', wants_human: true }))), ['handoff']);
+    assert.deepEqual(types(planActions(e, gemini(e, { order_step: 'details', order_address: 'Sousse', match_kind: 'keyword', match_id: HANDOFF_RULE }))), ['handoff']);
+  });
+  it('steps that make no sense here do nothing: details or cancel when not waiting, adding to no order', () => {
+    const e = event({ orders: takesOrders() });
+    for (const order_step of ['details', 'cancels', 'adds']) assert.deepEqual(planActions(e, gemini(e, { order_step, order_address: 'Sousse' })), [], order_step);
+  });
+  it('adds to the order the team has not confirmed yet', () => {
+    const e = event({ orders: takesOrders({ open_order: { number: 7, items: '2 pizzas', address: 'Sousse' } }) });
+    const [a] = planActions(e, gemini(e, { order_step: 'adds', order_items: '2 pizzas, 1 coca' }));
+    assert.deepEqual([a.type, a.update, a.items], ['order_place', true, '2 pizzas, 1 coca']);
+    assert.match(buildPrompt(e).system, /"adds" when/);
+    assert.equal(JSON.parse(buildPrompt(e).prompt).open_order.number, 7);
+  });
+  it('goes before a keyword rule, after welcome and away', () => {
+    const e = event({ orders: takesOrders(), hours: { away_kind: 'out_of_hours' }, away: { kind: 'out_of_hours', texts: { fr: 'Fermé' } } });
+    const list = planActions(e, gemini(e, { order_step: 'wants', match_kind: 'keyword', match_id: RULE }), { step: 'welcome' });
+    assert.deepEqual(list.map((a) => a.step ?? a.type), ['welcome', 'away', 'order_ask']);
+  });
+  it('a location pin while waiting is the address, without AI', () => {
+    const pin = { type: 'location', text: 'Café, Lac 2\n36.8441,10.2725' };
+    const r = fixedChecks(event({ orders: waiting(), message: pin }));
+    assert.equal(r.done, true);
+    assert.equal(r.analysis.intent, 'order');
+    assert.deepEqual([r.actions[0].type, r.actions[0].address, r.actions[0].latitude, r.actions[0].longitude], ['order_place', 'Café, Lac 2', 36.8441, 10.2725]);
+    const bare = fixedChecks(event({ orders: waiting(), message: { type: 'location', text: '-36.8,10' } }));
+    assert.deepEqual([bare.actions[0].address, bare.actions[0].latitude], [null, -36.8]);
+    assert.equal(fixedChecks(event({ orders: takesOrders(), message: pin })).needsAi, true, 'not waiting: an ordinary message');
+  });
+  it('closed without answers: an order already started is finished, nothing else is answered', () => {
+    const closed = { hours: { away_kind: 'out_of_hours', replies_when_closed: false } };
+    const e = event({ ...closed, orders: waiting() });
+    const r = fixedChecks(e);
+    assert.equal(r.needsAi, true);
+    assert.deepEqual(types(planActions(e, gemini(e, { order_step: 'details', order_address: 'Sousse' }), r.context)), ['order_place']);
+    assert.deepEqual(planActions(e, gemini(e, { intent: 'question', order_step: 'none', reply: '40 DT' }), r.context), []);
+    assert.equal(fixedChecks(event({ ...closed, orders: takesOrders() })).done, true);
+  });
+  it('without Gemini: order words, then the next message is the details', () => {
+    const plan = (over, text) => { const e = event({ ...over, message: { text } }); return planActions(e, fallbackAnalysis(e)); };
+    const on = { orders: takesOrders() };
+    const wait = { orders: waiting() };
+    assert.deepEqual([plan(on, 'Je veux commander 2 pizzas')[0].type, plan(on, 'Je veux commander 2 pizzas')[0].items], ['order_ask', 'Je veux commander 2 pizzas']);
+    assert.deepEqual(types(plan(on, 'Aslema, n7eb nechri')), ['order_ask']);
+    assert.deepEqual(types(plan(on, 'quel est le prix ?')), ['send'], 'an ordinary FAQ');
+    assert.deepEqual([plan(wait, '12 rue de Marseille, Tunis')[0].type, plan(wait, '12 rue de Marseille, Tunis')[0].address], ['order_place', '12 rue de Marseille, Tunis']);
+    assert.deepEqual(plan(wait, 'Merci !'), []);
+    assert.deepEqual(types(plan(wait, 'Annuler')), ['order_cancel']);
+    assert.deepEqual(types(plan(wait, 'quel est le prix ?')), ['send'], 'answered, still waiting');
+    assert.deepEqual(types(plan(wait, 'employee please')), ['handoff']);
+  });
+  it('both copies of the order code are the same', () => {
+    assert.equal(load('15-decide.json', 'Prepare').orderActions.toString(), load('15-decide.json', 'Decide').orderActions.toString());
   });
 });
 

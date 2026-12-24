@@ -5,6 +5,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { historyKey, qrKey, removeAccountFromCache, upsertAccount } from '../whatsapp/useWhatsApp.js';
 import { overviewKey } from '../overview/useOverview.js';
 import { applyStreamEvent } from '../conversations/useConversations.js';
+import { ordersKey } from '../orders/useOrders.js';
 import { analysisKey } from '../ai/useAi.js';
 
 export function useBusinessStream(businessId) {
@@ -43,8 +44,14 @@ export function useBusinessStream(businessId) {
     });
     // The inbox (M6): new messages, ticks, and removed duplicates.
     for (const name of ['message.created', 'message.updated', 'message.removed']) {
-      on(name, (data) => applyStreamEvent(queryClient, businessId, name, data));
+      on(name, (data) => {
+        applyStreamEvent(queryClient, businessId, name, data);
+        // The message about an order was sent, or failed.
+        if (data.automationSource === 'order') queryClient.invalidateQueries({ queryKey: ordersKey(businessId) });
+      });
     }
+    // A new order, more details for one, or a decision (maybe by someone else).
+    on('order.updated', () => queryClient.invalidateQueries({ queryKey: ordersKey(businessId) }));
 
     return () => source.close();
   }, [businessId, queryClient]);
