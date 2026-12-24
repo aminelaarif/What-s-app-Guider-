@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { NavLink } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Search, Inbox, UserRound } from 'lucide-react';
+import { BotOff, Search, Inbox, UserRound } from 'lucide-react';
 import { useConversationList } from '../../features/conversations/useConversations.js';
 import { Button } from '../../components/ui/Button.jsx';
 import { Spinner } from '../../components/ui/Spinner.jsx';
@@ -12,6 +12,7 @@ import { useNow } from '../../lib/relativeTime.js';
 import { customerName, initials, numberLabel, previewText, shortTime } from './format.js';
 import { useWhatsAppAccounts } from '../../features/whatsapp/useWhatsApp.js';
 import { useSelectedNumber } from '../../features/whatsapp/useSelectedNumber.js';
+import { isBotPaused } from './HandlingBar.jsx';
 import { NumberFilter } from './NumberFilter.jsx';
 
 const TABS = ['open', 'pending', 'resolved', 'all'];
@@ -41,7 +42,7 @@ export function Avatar({ name, className }) {
 
 export function ConversationList({ businessId, selectedId }) {
   const { t, i18n } = useTranslation();
-  useNow(60_000); // keeps "14:05" / "Mon" labels fresh
+  const now = useNow(60_000); // keeps "14:05" / "Mon" labels fresh
   const [status, setStatus] = useState('open');
   const [unread, setUnread] = useState(false);
   const [who, setWho] = useState('all');
@@ -159,6 +160,7 @@ export function ConversationList({ businessId, selectedId }) {
                       status={status === 'all' && c.status !== 'open' ? t(`inbox.status.${c.status}`) : null}
                       person={c.handlingMode === 'human' ? (c.assigneeName ?? t('handoff.needsPersonTag')) : null}
                       waiting={c.handlingMode === 'human' && !c.assignedMemberId}
+                      paused={c.status !== 'resolved' && isBotPaused(c, now)}
                       ai={c.ai}
                     />
                   </div>
@@ -181,13 +183,14 @@ export function ConversationList({ businessId, selectedId }) {
 
 // Small grey line under the preview: which number it came in on, and the status in "All".
 // M12: person = who handles it when the bot doesn't ("Needs a person" when nobody does yet).
+// paused = spam protection stopped the bot in this chat.
 // ai = what n8n understood from the last customer message (intent, urgent).
 const QUIET_INTENTS = new Set(['other', 'greeting', 'thanks_bye']);
-function ConversationTags({ number, status, person, waiting, ai }) {
+function ConversationTags({ number, status, person, waiting, paused, ai }) {
   const { t } = useTranslation();
   const intent = ai && !QUIET_INTENTS.has(ai.intent) ? ai.intent : null;
   const urgent = Boolean(ai?.urgent);
-  if (!number && !status && !person && !intent && !urgent) return null;
+  if (!number && !status && !person && !paused && !intent && !urgent) return null;
   return (
     <p className="mt-1 flex items-center gap-1.5 text-xs text-slate-400">
       {urgent && (
@@ -199,6 +202,12 @@ function ConversationTags({ number, status, person, waiting, ai }) {
       {intent && (
         <span className="truncate rounded bg-violet-50 px-1.5 py-0.5 text-violet-700" title={t('ai.intentTitle')}>
           {t(`ai.intent.${intent}`)}
+        </span>
+      )}
+      {paused && (
+        <span className="flex shrink-0 items-center gap-1 rounded bg-amber-100 px-1.5 py-0.5 text-amber-800">
+          <BotOff className="size-3 shrink-0" aria-hidden />
+          {t('handoff.pausedTag')}
         </span>
       )}
       {person && (

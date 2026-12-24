@@ -46,19 +46,24 @@ export function createRateLimiters(redis) {
     }),
     // Automatic replies from n8n (keys come from the verified context token):
     // a looping workflow can't spam a customer or get the number banned.
+    // Per conversation the limit follows the number's spam protection setting
+    // (req.ctx.repliesPerMinute, set by the route): a customer who is allowed
+    // 10 messages a minute must be able to get 10 answers.
     automationPerConversation: rateLimit({
       ...base,
       windowMs: 60_000,
-      limit: 5,
+      limit: (req) => req.ctx.repliesPerMinute,
       keyGenerator: (req) => `conv:${req.ctx.conversationId}`,
       store: store('auto-conv'),
     }),
-    automationPerBusiness: rateLimit({
+    // Per WhatsApp number, so a busy number never blocks the others.
+    // req.ctx.accountId is set by the route (internal.routes.js).
+    automationPerNumber: rateLimit({
       ...base,
       windowMs: 60_000,
       limit: 60,
-      keyGenerator: (req) => `biz:${req.ctx.businessId}`,
-      store: store('auto-biz'),
+      keyGenerator: (req) => `num:${req.ctx.accountId}`,
+      store: store('auto-num'),
     }),
     // General ceiling for logged-in API use.
     api: rateLimit({

@@ -20,6 +20,7 @@ import * as aiRepo from '../ai/ai.repository.js';
 import { transaction } from '../../lib/db.js';
 import * as handoffRepo from '../handoff/handoff.repository.js';
 import { handoffText, settingsFor, toHuman } from '../handoff/handoff.service.js';
+import { maxRepliesPerMinute } from '../flood/flood.service.js';
 import * as messagesRepo from '../messaging/messages.repository.js';
 import { publishConversation } from '../messaging/realtime.js';
 import { fillTemplate } from '../../lib/template.js';
@@ -172,8 +173,13 @@ export function internalRouter({ outbound, limiters, logger, broker }) {
 
   router.post(
     '/messages/send',
+    async (req, _res, next) => {
+      req.ctx.accountId = (await tokenConversation(req.ctx)).whatsapp_account_id;
+      req.ctx.repliesPerMinute = await maxRepliesPerMinute(req.ctx.businessId, req.ctx.accountId);
+      next();
+    },
     limiters.automationPerConversation,
-    limiters.automationPerBusiness,
+    limiters.automationPerNumber,
     validate({ body: sendBody }),
     async (req, res) => {
       const parsedKey = internalIdempotencyKey.safeParse(req.get('Idempotency-Key') ?? '');

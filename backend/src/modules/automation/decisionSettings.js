@@ -21,6 +21,7 @@ import { loadForNumber } from '../replies/replies.service.js';
 import { settingsFor as handoffSettingsFor } from '../handoff/handoff.service.js';
 import { settingsFor as aiSettingsFor } from '../ai/ai.service.js';
 import { botText } from './botTexts.js';
+import { numberIsFlooded } from '../flood/flood.service.js';
 
 export const RECENT_MESSAGES = 6;
 
@@ -164,5 +165,8 @@ export async function decisionPartsForEvent(event) {
     buildDecisionSettings({ business, account, customer, conversation }),
     recentMessages(event.business_id, conversation.id, event.message_id),
   ]);
+  // Spam protection: too many messages on the whole number → keyword rules and
+  // FAQs only. Same path as "AI switched off", so n8n needs no special case.
+  if (settings.ai.enabled && (await numberIsFlooded(event, account.id))) settings.ai.enabled = false;
   return { settings, recent_messages: recent };
 }

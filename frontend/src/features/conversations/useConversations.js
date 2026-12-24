@@ -180,6 +180,7 @@ function useConversationAction(businessId, path, toBody = (v) => v ?? {}) {
 
 export const useTakeOver = (businessId) => useConversationAction(businessId, 'handoff');
 export const useResumeBot = (businessId) => useConversationAction(businessId, 'resume-automation', () => ({}));
+export const useUnpauseBot = (businessId) => useConversationAction(businessId, 'unpause-bot', () => ({}));
 export const useAssign = (businessId) => useConversationAction(businessId, 'assign', ({ memberId }) => ({ memberId }));
 
 export function useConversationHistory(businessId, conversationId, enabled) {

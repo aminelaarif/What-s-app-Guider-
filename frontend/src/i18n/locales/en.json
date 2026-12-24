@@ -72,7 +72,8 @@
     "settings": "Settings",
     "handoff": "Human handoff",
     "team": "Team",
-    "aiAssistant": "AI assistant"
+    "aiAssistant": "AI assistant",
+    "spamProtection": "Spam protection"
   },
   "placeholder": {
     "overview": "Connection status, conversations, unread messages and automation activity at a glance.",
@@ -370,7 +371,8 @@
       "faq": "FAQ",
       "keyword": "Keyword rule",
       "handoff": "handed to a person",
-      "ai": "AI (Gemini)"
+      "ai": "AI (Gemini)",
+      "flood": "Spam protection"
     },
     "numberFilter": "WhatsApp number",
     "emptyForNumber": {
@@ -760,8 +762,14 @@
       "returned": "{{who}} gave the chat back to the bot",
       "assigned": "{{who}} assigned it to {{member}}",
       "unassigned": "{{who}} unassigned it",
-      "status": "{{who}} marked it {{status}}"
-    }
+      "status": "{{who}} marked it {{status}}",
+      "botPaused": "The bot was paused: too many messages",
+      "botUnpaused": "{{who}} let the bot answer again"
+    },
+    "botPaused": "The bot is paused: too many messages",
+    "botPausedUntil": "it answers again {{time}}",
+    "unpause": "Let the bot answer",
+    "pausedTag": "Bot paused"
   },
   "handoffPage": {
     "title": "Human handoff",
@@ -787,6 +795,38 @@
     "resumeNever": "Never (only when someone hands it back)",
     "resumeAfter_one": "{{count}} hour without a reply",
     "resumeAfter_other": "{{count}} hours without a reply"
+  },
+  "floodPage": {
+    "title": "Spam protection",
+    "description": "What happens when a customer sends the bot too many messages.",
+    "how1": "Over the limit, the bot stops answering that customer for a while, and the AI is not used for their messages.",
+    "how2": "You never lose a message: they all stay in Conversations, marked “Bot paused”, and your team can still reply.",
+    "how3": "If the customer keeps flooding, the pause gets longer. You can end it yourself from the chat.",
+    "limitsTitle": "Limits for one customer",
+    "limitsDescription": "Counted separately on each WhatsApp number.",
+    "enabled": "Pause the bot when a customer sends too many messages",
+    "perMinute": "Messages in a minute",
+    "perHour": "Messages in an hour",
+    "pause": "Pause the bot for (minutes)",
+    "range": "From {{min}} to {{max}}.",
+    "hourTooLow": "The hourly limit must be at least the limit per minute.",
+    "noticeTitle": "Message to the customer",
+    "noticeDescription": "Sent once, when the pause starts.",
+    "sendNotice": "Send a message when the bot is paused",
+    "numberTitle": "Limit for the whole number",
+    "numberDescription": "If many customers write at once, the bot keeps answering above this limit, but with your keyword rules and FAQs only, without the AI.",
+    "numberPerMinute": "Messages in a minute, all customers together",
+    "summary": "{{minute}} a minute, {{hour}} an hour",
+    "off": "Off",
+    "sharedHint": "Numbers without their own settings use these.",
+    "numberUsesShared": "This number uses the settings for all numbers (shown below).",
+    "numberHasOwn": "This number has its own settings.",
+    "useSharedDescription": "{{label}} will use the settings for all numbers again. Its own settings will be deleted.",
+    "numbersTitle": "Your numbers",
+    "numbersDescription": "Click a number to see or change its settings.",
+    "readOnlyShared": "This number uses the shared settings. Press “Use its own settings” to change them for this number only.",
+    "defaultLanguage": "default language",
+    "usesDefault": "Empty: the text shown in grey is sent."
   },
   "team": {
     "title": "Team",

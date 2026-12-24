@@ -9,7 +9,7 @@ import {
   assignBody, conversationParams, handoffBody, idempotencyKey, listQuery, messageParams, sendMessageBody, threadQuery, updateConversationBody,
 } from './conversations.schemas.js';
 
-export function conversationsRouter({ conversations, outbound, handoff, limiters }) {
+export function conversationsRouter({ conversations, outbound, handoff, flood, limiters }) {
   const router = Router({ mergeParams: true });
   const params = validate({ params: conversationParams });
 
@@ -38,6 +38,12 @@ export function conversationsRouter({ conversations, outbound, handoff, limiters
 
   router.post('/:conversationId/resume-automation', params, async (req, res) => {
     const row = await handoff.resumeAutomation(req.business.id, req.params.conversationId, { membership: req.membership, req });
+    res.json({ conversation: toConversationDto(row) });
+  });
+
+  // Spam protection: let the bot answer again before the pause ends.
+  router.post('/:conversationId/unpause-bot', params, async (req, res) => {
+    const row = await flood.unpause(req.business.id, req.params.conversationId, { membership: req.membership, req });
     res.json({ conversation: toConversationDto(row) });
   });
 

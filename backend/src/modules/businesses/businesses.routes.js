@@ -21,9 +21,10 @@ import { availabilityRouter } from '../availability/availability.routes.js';
 import { itemsRouter } from '../replies/replies.routes.js';
 import { aiSettingsRouter, aiUsageHandler, conversationAnalysisHandler, testMessageHandler } from '../ai/ai.routes.js';
 import { handoffSettingsRouter } from '../handoff/handoff.routes.js';
+import { floodSettingsRouter } from '../flood/flood.routes.js';
 import { membersRouter } from './members.routes.js';
 
-export function businessesRouter({ limiters, whatsapp, broker, conversations, outbound, handoff, automation }) {
+export function businessesRouter({ limiters, whatsapp, broker, conversations, outbound, handoff, flood, automation }) {
   const router = Router();
   router.use(requireAuth, limiters.api, requireCsrf);
 
@@ -43,7 +44,7 @@ export function businessesRouter({ limiters, whatsapp, broker, conversations, ou
   router.get('/:businessId/stream', requireMembership, streamHandler(broker));
   router.use('/:businessId/whatsapp', requireMembership, whatsappRouter({ whatsapp }));
   router.get('/:businessId/conversations/:conversationId/analysis', requireMembership, ...conversationAnalysisHandler());
-  router.use('/:businessId/conversations', requireMembership, conversationsRouter({ conversations, outbound, handoff, limiters }));
+  router.use('/:businessId/conversations', requireMembership, conversationsRouter({ conversations, outbound, handoff, flood, limiters }));
   // AI: "Test a message" (runs n8n's decision in dry-run) and AI usage.
   router.post('/:businessId/automation/test-match', requireMembership, ...testMessageHandler({ callN8nFn: automation?.callN8nFn }));
   router.get('/:businessId/automation/ai-usage', requireMembership, ...aiUsageHandler());
@@ -54,6 +55,7 @@ export function businessesRouter({ limiters, whatsapp, broker, conversations, ou
   router.use('/:businessId/keyword-rules', requireMembership, itemsRouter('keyword'));
   // M12
   router.use('/:businessId/handoff-settings', requireMembership, handoffSettingsRouter());
+  router.use('/:businessId/flood-settings', requireMembership, floodSettingsRouter());
   router.use('/:businessId/ai-settings', requireMembership, aiSettingsRouter());
   router.use('/:businessId/members', requireMembership, membersRouter({ broker }));
 

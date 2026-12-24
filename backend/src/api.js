@@ -15,6 +15,7 @@ import { createApps } from './app.js';
 import { createBroker } from './modules/realtime/broker.js';
 import { startEventsConsumer } from './modules/whatsapp/events.consumer.js';
 import { startInboundConsumer } from './modules/messaging/inbound.consumer.js';
+import { createOutboundService } from './modules/messaging/outbound.service.js';
 import { QUEUES, createQueue } from './lib/queues.js';
 import { startCleanupJob } from './jobs/cleanup.js';
 import { startAutoResumeJob } from './jobs/autoResume.js';
@@ -38,7 +39,9 @@ const commandsQueue = createQueue(QUEUES.commands);
 const outboundQueue = createQueue(QUEUES.outbound);
 const deliveryQueue = createDeliveryQueue();
 const eventsConsumer = startEventsConsumer({ broker, commandsQueue, logger });
-const inboundConsumer = startInboundConsumer({ broker, logger, deliveryQueue });
+const inboundConsumer = startInboundConsumer({
+  broker, logger, deliveryQueue, outbound: createOutboundService({ outboundQueue, broker }),
+});
 // N8N_DELIVERY_ENABLED=false (a machine without n8n): events are still recorded
 // and wait as "pending" until delivery is turned on again.
 const delivery = env.N8N_DELIVERY_ENABLED ? startDeliveryWorker({ queue: deliveryQueue, logger }) : null;

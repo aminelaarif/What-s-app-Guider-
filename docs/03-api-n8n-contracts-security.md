@@ -72,9 +72,11 @@ Roles: **O** owner, **A** admin, **G** agent. Lists use **cursor pagination** (`
 | POST | `.../conversations/:conversationId/assign` | `{ memberId \| null }` | G (self) · A O (anyone) |
 | POST | `.../conversations/:conversationId/handoff` | Switch to human `{ reason }` | G |
 | POST | `.../conversations/:conversationId/resume-automation` | Back to bot, clears menu state | G |
+| POST | `.../conversations/:conversationId/unpause-bot` | **(Spam protection)** End the pause, the bot answers again | G |
 | GET | `.../conversations/:conversationId/history` | **(M12)** Handling history (handoffs, assignments, status) | G |
 | GET · POST · PATCH | `/businesses/:businessId/members[/:memberId]` | **(M12)** Team: list (G), add / change role / remove (O A; admins manage agents only) | G · O A |
 | GET · PUT · POST/DELETE `/own` | `/businesses/:businessId/handoff-settings?accountId=` | **(M12)** Handoff message + auto-resume, per number or shared | G · O A |
+| GET · PUT · POST/DELETE `/own` | `/businesses/:businessId/flood-settings?accountId=` | **(Spam protection)** Message limits, pause and notice, per number or shared | G · O A |
 | GET | `/businesses/:businessId/customers` | List/search | G |
 | GET / PATCH | `/businesses/:businessId/customers/:customerId` | Detail / edit name, tags, notes, language, `is_blocked` | G |
 | GET | `.../customers/:customerId/conversations` | Customer's conversation history | G |
@@ -370,7 +372,7 @@ Layered, so one leaked secret isn't enough:
 | **Network** | n8n on the private Docker network; editor not public; webhook path not exposed by proxy | Internal API on separate port 3001, never published |
 | **Authentication** | HMAC-SHA256 over `timestamp.rawBody` with `N8N_WEBHOOK_SECRET`. n8n verifies in the first Code node (`crypto.timingSafeEqual`) and rejects if timestamp skew > 300 s (replay protection). | `Authorization: Bearer N8N_INTERNAL_API_KEY` (only its hash stored server-side; compared timing-safe) |
 | **Authorization / tenant scope** | Payload contains only that event's business data | `X-Context-Token`: a JWT (HS256, separate secret) issued by the backend per event, with claims `bus`, `conv`, `cust`, `evt`, `exp` (15 min). The backend derives tenant scope **only** from it. |
-| **Capability limits** | — | Send endpoint can only reply within the token's conversation; rate-limited per conversation (e.g. max 5 automation messages / minute) and per business |
+| **Capability limits** | — | Send endpoint can only reply within the token's conversation; rate-limited per conversation (the number's spam limit + 2 per minute, 12 by default) and per WhatsApp number (60 / minute) |
 | **Idempotency** | `event_id` + `X-Event-Id`, so n8n can dedupe if the backend retries | `Idempotency-Key` mandatory on send |
 | **Rotation** | Secrets in env vars / Docker secrets; support two active values (`_CURRENT`, `_PREVIOUS`) during rotation | Same |
 | **n8n hardening** | Owner account with strong password + 2FA, `N8N_ENCRYPTION_KEY` set and backed up, community nodes restricted, `N8N_BLOCK_ENV_ACCESS_IN_NODE` reviewed (we need `$env` for URLs/secret), executions pruned (`EXECUTIONS_DATA_MAX_AGE`) because they contain customer messages | — |
@@ -388,7 +390,7 @@ Layered, so one leaked secret isn't enough:
 | **Tenant isolation** | `requireMembership` sets `req.business`; repositories require `businessId`; composite FKs; integration tests that try to read business B's data with business A's session (must 404) |
 | **Input validation** | zod on every body/query/param, internal payloads included; max text length 4096; regex rules length-limited and run with a timeout (or use `re2`) |
 | **Output** | React escapes by default; never `dangerouslySetInnerHTML` for message bodies |
-| **Rate limiting** | express-rate-limit with Redis store: login (5/min/IP + per email), public API (300/min/user), internal send (per conversation + per business), outbound gateway throttle (≥1–2 s between messages per account) |
+| **Rate limiting** | express-rate-limit with Redis store: login (5/min/IP + per email), public API (300/min/user), internal send (per conversation + per WhatsApp number), incoming messages (spam protection, `milestones/spam-protection.md`), outbound gateway throttle (≥1–2 s between messages per account) |
 | **Security headers** | helmet, strict CORS (dashboard origin only), HTTPS via Caddy |
 | **Session file protection** | Volume only on gateway, non-root, `0700`, not in image, not in backups unencrypted, never in API responses or logs |
 | **Secrets** | `.env` never committed; `.env.example` documents them; zod refuses to boot if missing; integration secrets AES-256-GCM encrypted at rest |

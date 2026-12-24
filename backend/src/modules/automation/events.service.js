@@ -9,6 +9,7 @@ import { randomUUID } from 'node:crypto';
 import { prisma } from '../../lib/db.js';
 import * as businessesRepo from '../businesses/businesses.repository.js';
 import * as eventsRepo from './webhookEvents.repository.js';
+import { checkFlood } from '../flood/flood.service.js';
 
 // 2.0 (AI in n8n): the backend no longer analyses the text (no normalized text,
 // no language guesses, no flags). The webhook carries the number's settings
@@ -50,7 +51,7 @@ function contextParts({ business, account, customer, conversation, isNewCustomer
   };
 }
 
-// Why an event is recorded but not sent. Human mode arrives with M12.
+// Why an event is recorded but not sent (a flood is checked after these).
 function skipReason({ business, customer, conversation }) {
   if (!business.automation_enabled) return 'automation_off';
   if (customer.is_blocked) return 'customer_blocked';
@@ -59,7 +60,8 @@ function skipReason({ business, customer, conversation }) {
 }
 
 // Called inside the inbound transaction, for customer messages only.
-// Returns the event row (status pending or skipped).
+// Returns { event, floodPause }: the event row (status pending or skipped), and
+// the pause this message just started (flood.service.js), or null.
 export async function recordMessageReceived(trx, { businessId, account, customer, conversation, message }) {
   const business = await businessesRepo.findById(businessId, { trx });
   const id = randomUUID();
@@ -80,8 +82,15 @@ export async function recordMessageReceived(trx, { businessId, account, customer
       timestamp: iso(message.provider_timestamp),
     },
   };
-  const reason = skipReason(parts);
-  return eventsRepo.insertEvent(
+  let reason = skipReason(parts);
+  let floodPause = null;
+  // Only when the bot would answer: spam protection has nothing to stop otherwise.
+  if (!reason) {
+    const flood = await checkFlood(trx, { businessId, conversation, at: message.provider_timestamp });
+    if (flood.paused) reason = 'flood_paused';
+    floodPause = flood.started;
+  }
+  const event = await eventsRepo.insertEvent(
     businessId,
     {
       id,
@@ -95,6 +104,7 @@ export async function recordMessageReceived(trx, { businessId, account, customer
     },
     { trx },
   );
+  return { event, floodPause };
 }
 
 // Fresh context for GET /internal/v1/context: same shape as the event, without
