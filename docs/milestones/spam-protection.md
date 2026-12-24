@@ -29,6 +29,14 @@ message ─▶ gateway ─▶ wa-inbound ─▶ API: stored, shown in the inbox 
 - Messages are counted by **WhatsApp's time**, not arrival: messages that waited while the number was offline are not a flood.
 - Counts come from PostgreSQL under the conversation's row lock, so a restart (or an emptied Redis) loses nothing and two messages can't both start a pause.
 
+## Marked spammers
+
+- Going over the limit marks the customer as a **Spammer** (`customers.spam_at`), with how many times and when. The migration also marks customers who triggered a pause before this existed.
+- **Per number:** customers are per WhatsApp number, so someone who floods Shop isn't marked on Courts.
+- It is only a label. The bot still answers a marked customer; the pause is what stops it.
+- Shown as a tag in the inbox and the chat header, with an inbox filter **Spammers**, and in the **Who spammed** list on the Spam protection page.
+- The team can add or remove the mark (chat header menu, or the list). After *Not a spammer*, the next flood marks the customer again; the count is kept.
+
 ## The bot's own reply caps
 
 These protect customers from a looping workflow, and changed with this feature:
@@ -41,13 +49,14 @@ These protect customers from a looping workflow, and changed with this feature:
 | Area | File | Change |
 |---|---|---|
 | DB | `prisma/migrations/20261224000000_flood_protection` | `flood_settings`, two columns on `conversations`, two history actions |
+| | `prisma/migrations/20261224100000_spam_marks` | The spammer mark on `customers` |
 | Backend | `src/modules/flood/*` | Limits, pause, notice, settings API |
 | | `src/modules/automation/events.service.js`, `messaging/inbound.service.js` | The check, in the transaction that stores the message |
 | | `src/modules/automation/decisionSettings.js` | The whole-number limit |
 | | `src/middleware/rateLimit.js`, `automation/internal.routes.js` | The reply caps above |
 | Frontend | `pages/flood/SpamProtectionPage.jsx` | The settings page |
 | | `pages/conversations/HandlingBar.jsx`, `ConversationList.jsx` | *Bot paused*, *Let the bot answer* |
-| Tests | `tests/integration/flood.test.js` | 13 tests |
+| Tests | `tests/integration/flood.test.js` | 16 tests |
 
 ## How you'll test it
 

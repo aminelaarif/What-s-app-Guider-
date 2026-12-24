@@ -226,7 +226,7 @@ describe('handoff: inbox filters', () => {
     assert.equal((await owner.agent.get(`${inboxBase(owner)}?assigned=someone`)).status, 422);
 
     const counts = (await agent.agent.get(inboxBase(owner))).body.counts;
-    assert.deepEqual(counts, { needsPerson: 1, human: 2, mine: 1 });
+    assert.deepEqual(counts, { needsPerson: 1, human: 2, mine: 1, spammers: 0 });
     await gw.stop();
   });
 });

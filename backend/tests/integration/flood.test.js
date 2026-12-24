@@ -203,6 +203,61 @@ describe('spam protection: per WhatsApp number', () => {
   });
 });
 
+describe('spam protection: marked spammers', () => {
+  const list = async (u, accountId) => (await u.agent.get(`/api/v1/businesses/${u.businessId}/flood-settings/spammers${accountId ? `?accountId=${accountId}` : ''}`)).body.items;
+  const inbox = async (u, query) => (await u.agent.get(`${inboxBase(u)}?${query}`)).body;
+
+  it('a flood marks the customer on that number only; the list and the inbox filter show them', async () => {
+    const { gw, owner, id: a } = await setup();
+    const { id: b } = await connectedAccount(t, gw, { phone: '21698000001', owner });
+    const [spam] = await send(a, 5);
+    await send(a, 1, { who: customer(2, 'Leila') });
+    await send(b, 1); // the same person, quiet on the other number
+
+    const all = await list(owner);
+    assert.deepEqual(all.map((s) => [s.name, s.accountId, s.source, s.floodCount, s.conversationId]), [['Sami', a, 'auto', 1, spam.conversation.id]]);
+    assert.ok(all[0].lastFloodAt);
+    assert.equal((await list(owner, a)).length, 1);
+    assert.equal((await list(owner, b)).length, 0);
+
+    const filtered = await inbox(owner, 'spam=true');
+    assert.deepEqual(filtered.items.map((c) => c.id), [spam.conversation.id]);
+    assert.equal(filtered.items[0].customer.spam.source, 'auto');
+    assert.equal(filtered.counts.spammers, 1);
+    assert.equal((await inbox(owner, `accountId=${b}`)).counts.spammers, 0);
+    assert.equal((await inbox(owner, 'status=open')).items.length, 3);
+  });
+
+  it('unmark, mark by hand, and marked again by the next flood; the bot still answers a marked customer', async () => {
+    const { owner, id } = await setup();
+    const [r] = await send(id, 4);
+    const spam = (value) => post(owner, `${conv(owner, r)}/spam`, { spam: value });
+    assert.equal((await spam(false)).body.conversation.customer.spam, null);
+    assert.equal((await list(owner)).length, 0);
+
+    await post(owner, `${conv(owner, r)}/unpause-bot`);
+    assert.equal((await spam(true)).body.conversation.customer.spam.source, 'member');
+    assert.equal((await spam(true)).status, 200, 'twice is harmless');
+    await new Promise((x) => setTimeout(x, 5));
+    assert.deepEqual(reasons(await send(id, 1)), [null], 'only a label');
+
+    await spam(false);
+    await send(id, 4);
+    const [again] = await list(owner);
+    assert.deepEqual([again.source, again.floodCount], ['auto', 2]);
+    const history = (await owner.agent.get(`${conv(owner, r)}/history`)).body.items;
+    assert.deepEqual(history.map((h) => h.action), ['bot_paused', 'unmarked_spam', 'marked_spam', 'bot_unpaused', 'unmarked_spam', 'bot_paused']);
+  });
+
+  it('another business sees and changes nothing', async () => {
+    const { id } = await setup();
+    const [r] = await send(id, 4);
+    const stranger = await registerUser(t.app);
+    assert.equal((await list(stranger)).length, 0);
+    assert.equal((await post(stranger, `${conv(stranger, r)}/spam`, { spam: false })).status, 404);
+  });
+});
+
 describe('spam protection: settings', () => {
   it('defaults, validation, and access', async () => {
     const owner = await registerUser(t.app);

@@ -19,6 +19,8 @@ export const listQuery = z.object({
   q: z.string().trim().max(100).optional().transform((v) => v || undefined),
   // M12: who answers. mode: bot / human. assigned: me / none / a member id.
   mode: z.enum(['bot', 'human']).optional(),
+  // Only customers marked as spammers.
+  spam: z.enum(['true', 'false']).optional().transform((v) => v === 'true'),
   assigned: z.union([z.enum(['me', 'none']), z.uuid()], { error: 'Use me, none or a member id' }).optional(),
   cursor,
   limit: z.coerce.number().int().min(1).max(100).default(30),
@@ -43,6 +45,8 @@ export const idempotencyKey = z.string().regex(/^[A-Za-z0-9_-]{8,128}$/, 'Invali
 export const overviewQuery = z.object({
   accountId: z.uuid({ error: 'Invalid account id' }).optional(),
 });
+
+export const spamBody = z.object({ spam: z.boolean() }).strict();
 
 // M12
 export const handoffBody = z.object({

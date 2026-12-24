@@ -160,6 +160,8 @@ function historyText(h, t) {
     case 'status_changed': return t('handoff.event.status', { who, status: t(`inbox.status.${h.to}`) });
     case 'bot_paused': return t('handoff.event.botPaused');
     case 'bot_unpaused': return t('handoff.event.botUnpaused', { who });
+    case 'marked_spam': return t('spam.eventMarked', { who });
+    case 'unmarked_spam': return t('spam.eventUnmarked', { who });
     default: return h.action;
   }
 }

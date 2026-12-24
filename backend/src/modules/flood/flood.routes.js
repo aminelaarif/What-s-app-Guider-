@@ -5,6 +5,7 @@
 // numbers") unless it has its own. ?accountId=<id> picks a number.
 //
 //   GET    /                 settings for the scope (+ every number's in the "All numbers" view)
+//   GET    /spammers         customers marked as spammers (one number, or all)
 //   PUT    /                 save them                                    (owner/admin)
 //   POST   /own?accountId=   give this number its own (a copy of the shared ones)
 //   DELETE /own?accountId=   this number follows the shared settings again
@@ -72,6 +73,25 @@ export function floodSettingsRouter() {
   router.get('/', validate({ query: scopeQuery }), async (req, res) => {
     await checkAccount(req.business.id, req.validatedQuery.accountId);
     res.json(await pageDto(req.business, req.validatedQuery.accountId));
+  });
+
+  router.get('/spammers', validate({ query: scopeQuery }), async (req, res) => {
+    const { accountId } = req.validatedQuery;
+    await checkAccount(req.business.id, accountId);
+    const rows = await repo.listSpammers(req.business.id, { accountId });
+    res.json({
+      items: rows.map((r) => ({
+        customerId: r.id,
+        conversationId: r.conversation_id,
+        accountId: r.whatsapp_account_id,
+        name: r.display_name || r.profile_name || null,
+        phoneNumber: r.phone_number,
+        markedAt: r.spam_at,
+        source: r.spam_source,
+        floodCount: r.flood_count,
+        lastFloodAt: r.last_flood_at,
+      })),
+    });
   });
 
   router.put('/', manage, validate({ query: scopeQuery, body: putSettingsBody }), async (req, res) => {

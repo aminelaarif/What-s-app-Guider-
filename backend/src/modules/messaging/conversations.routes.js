@@ -6,7 +6,7 @@ import { validate } from '../../middleware/validate.js';
 import { errors } from '../../lib/errors.js';
 import { toConversationDto, toHistoryDto, toMessageDto } from './messaging.serializers.js';
 import {
-  assignBody, conversationParams, handoffBody, idempotencyKey, listQuery, messageParams, sendMessageBody, threadQuery, updateConversationBody,
+  assignBody, conversationParams, handoffBody, idempotencyKey, listQuery, messageParams, sendMessageBody, spamBody, threadQuery, updateConversationBody,
 } from './conversations.schemas.js';
 
 export function conversationsRouter({ conversations, outbound, handoff, flood, limiters }) {
@@ -44,6 +44,12 @@ export function conversationsRouter({ conversations, outbound, handoff, flood, l
   // Spam protection: let the bot answer again before the pause ends.
   router.post('/:conversationId/unpause-bot', params, async (req, res) => {
     const row = await flood.unpause(req.business.id, req.params.conversationId, { membership: req.membership, req });
+    res.json({ conversation: toConversationDto(row) });
+  });
+
+  // Mark or unmark the customer as a spammer (a label, the bot still answers).
+  router.post('/:conversationId/spam', validate({ params: conversationParams, body: spamBody }), async (req, res) => {
+    const row = await flood.setSpam(req.business.id, req.params.conversationId, req.body.spam, { membership: req.membership, req });
     res.json({ conversation: toConversationDto(row) });
   });
 

@@ -3,7 +3,9 @@
 //   - the limits per minute and per hour, and how long the bot stays quiet
 //   - the message the customer gets when that happens (per language)
 //   - a limit for the whole number: above it, the bot answers without the AI
+// and who spammed: the customers marked as spammers.
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { ShieldAlert, Smartphone } from 'lucide-react';
 import { PageHeader } from '../../components/ui/PageHeader.jsx';
@@ -18,7 +20,11 @@ import { SettingsScope } from '../../components/numbers/SettingsScope.jsx';
 import { useCurrentBusiness } from '../../features/businesses/useBusinesses.js';
 import { useScopedSettings } from '../../features/whatsapp/useScopedSettings.js';
 import { useSelectedNumber } from '../../features/whatsapp/useSelectedNumber.js';
-import { useFloodOwn, useFloodSettings, useFloodShared, useSaveFlood } from '../../features/flood/useFlood.js';
+import { useFloodOwn, useFloodSettings, useFloodShared, useSaveFlood, useSpammers } from '../../features/flood/useFlood.js';
+import { useMarkSpam } from '../../features/conversations/useConversations.js';
+import { useWhatsAppAccounts } from '../../features/whatsapp/useWhatsApp.js';
+import { customerName, numberLabel } from '../conversations/format.js';
+import { formatDateTime } from '../../lib/relativeTime.js';
 import { LANGUAGES } from '../../i18n/index.js';
 import { errorMessage } from '../../lib/errors.js';
 
@@ -54,6 +60,7 @@ export function SpamProtectionPage() {
         <div className="space-y-6">
           <HowItWorks />
           <Scope businessId={businessId} accountId={accountId} data={query.data} canManage={canManage} />
+          <Spammers businessId={businessId} accountId={accountId} />
           {query.data.numbers && query.data.numbers.length > 1 && <NumbersList businessId={businessId} numbers={query.data.numbers} />}
           {/* A new form per scope, not per refetch: that would drop "Saved" and unsaved edits. */}
           <SettingsForm key={`${accountId ?? 'shared'}-${query.data.scope.usesShared}`} businessId={businessId} business={business} accountId={accountId} data={query.data} canManage={canManage} />
@@ -98,6 +105,51 @@ function Scope({ businessId, accountId, data, canManage }) {
         useSharedDescription: 'floodPage.useSharedDescription',
       }}
     />
+  );
+}
+
+// Who spammed, on this number or all of them.
+function Spammers({ businessId, accountId }) {
+  const { t, i18n } = useTranslation();
+  const spammers = useSpammers(businessId, accountId);
+  const { data: accounts } = useWhatsAppAccounts(businessId);
+  const markSpam = useMarkSpam(businessId);
+  const error = spammers.error || markSpam.error;
+  return (
+    <Card>
+      <CardHeader title={t('spam.listTitle')} description={t('spam.listDescription')} />
+      {error && <p className="bg-red-50 px-5 py-2 text-sm text-red-700">{errorMessage(t, error)}</p>}
+      {spammers.isPending && <div className="flex justify-center p-5"><Spinner /></div>}
+      {spammers.data?.length === 0 && <p className="px-5 py-5 text-sm text-slate-500">{t('spam.listEmpty')}</p>}
+      {spammers.data?.length > 0 && (
+        <ul className="max-h-96 divide-y divide-slate-100 overflow-y-auto">
+          {spammers.data.map((s) => {
+            const number = accountId ? null : numberLabel(accounts, s.accountId, t);
+            return (
+              <li key={s.customerId} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-5 py-3">
+                <div className="min-w-0 flex-1">
+                  <p className="flex items-center gap-2">
+                    <Link to={`/b/${businessId}/conversations/${s.conversationId}`} className="truncate text-sm font-medium text-emerald-700 hover:underline" dir="auto">
+                      {customerName(s, t)}
+                    </Link>
+                    {number && <Badge>{number}</Badge>}
+                  </p>
+                  <p className="text-xs text-slate-500">
+                    {s.phoneNumber && <><span dir="ltr">{s.phoneNumber}</span>{' · '}</>}
+                    {s.floodCount > 0
+                      ? <>{t('spam.times', { count: s.floodCount })}{' · '}{t('spam.last', { time: formatDateTime(s.lastFloodAt, i18n.language) })}</>
+                      : t('spam.byTeam', { time: formatDateTime(s.markedAt, i18n.language) })}
+                  </p>
+                </div>
+                <Button size="sm" variant="secondary" disabled={markSpam.isPending} onClick={() => markSpam.mutate({ conversationId: s.conversationId, spam: false })}>
+                  {t('spam.unmark')}
+                </Button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </Card>
   );
 }
 

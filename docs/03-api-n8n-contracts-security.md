@@ -73,10 +73,12 @@ Roles: **O** owner, **A** admin, **G** agent. Lists use **cursor pagination** (`
 | POST | `.../conversations/:conversationId/handoff` | Switch to human `{ reason }` | G |
 | POST | `.../conversations/:conversationId/resume-automation` | Back to bot, clears menu state | G |
 | POST | `.../conversations/:conversationId/unpause-bot` | **(Spam protection)** End the pause, the bot answers again | G |
+| POST | `.../conversations/:conversationId/spam` | **(Spam protection)** `{ spam: true \| false }`: mark or unmark the customer as a spammer | G |
 | GET | `.../conversations/:conversationId/history` | **(M12)** Handling history (handoffs, assignments, status) | G |
 | GET · POST · PATCH | `/businesses/:businessId/members[/:memberId]` | **(M12)** Team: list (G), add / change role / remove (O A; admins manage agents only) | G · O A |
 | GET · PUT · POST/DELETE `/own` | `/businesses/:businessId/handoff-settings?accountId=` | **(M12)** Handoff message + auto-resume, per number or shared | G · O A |
 | GET · PUT · POST/DELETE `/own` | `/businesses/:businessId/flood-settings?accountId=` | **(Spam protection)** Message limits, pause and notice, per number or shared | G · O A |
+| GET | `/businesses/:businessId/flood-settings/spammers?accountId=` | **(Spam protection)** Customers marked as spammers | G |
 | GET | `/businesses/:businessId/customers` | List/search | G |
 | GET / PATCH | `/businesses/:businessId/customers/:customerId` | Detail / edit name, tags, notes, language, `is_blocked` | G |
 | GET | `.../customers/:customerId/conversations` | Customer's conversation history | G |
