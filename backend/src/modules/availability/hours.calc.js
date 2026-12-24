@@ -114,32 +114,50 @@ export function manualAwayActive({ on, until }, now) {
   return Boolean(on) && (!until || new Date(until).getTime() > now);
 }
 
-// The status of one profile at `now`.
+// The one status of a profile at `now`:
+//   open                the opening hours say so (or there are none)
+//   away, closed        automatic: outside the hours, or a holiday
+//   away, by you        "I'm away" is on: it pauses the hours until it ends
+//
 //   state:    'always_open' (no opening hours set) | 'open' | 'closed' | 'holiday' | 'away'
-//   isOpen:   open according to the hours (manual away doesn't change it)
+//   isOpen:   the bot treats the business as open
 //   awayKind: which away message applies now: 'manual_away' | 'out_of_hours' | null
-//   closesAt / nextOpenAt: Date or null (null = unknown / not within two weeks)
+//   closesAt: when it closes next, null when not open or unknown
+//   nextOpenAt: when it is back, null when open or unknown ("I'm away" without
+//             an end, or nothing within two weeks). With an end time: the first
+//             moment from then on that the hours allow.
+//   scheduleNextOpenAt: the next opening in the hours, whatever the status is
+//             (the "until your next opening time" choice of "I'm away").
 export function computeAvailability({ now = Date.now(), timezone, hoursEnabled, weekly = [], holidays = [], manualAway = {} }) {
   const nowMs = now instanceof Date ? now.getTime() : now;
-  const away = manualAwayActive(manualAway, nowMs);
+  const periodsFrom = (ms) => openPeriods({ now: ms, timezone, weekly, holidays });
   const result = {
-    state: 'always_open', isOpen: true, isAway: away, awayKind: away ? 'manual_away' : null,
-    closesAt: null, nextOpenAt: null, holiday: null, awayUntil: away && manualAway.until ? new Date(manualAway.until) : null,
+    state: 'always_open', isOpen: true, isAway: false, awayKind: null,
+    closesAt: null, nextOpenAt: null, holiday: null, awayUntil: null, scheduleNextOpenAt: null,
   };
   if (hoursEnabled) {
-    const periods = openPeriods({ now: nowMs, timezone, weekly, holidays });
+    const periods = periodsFrom(nowMs);
     const current = periods.find(([s, e]) => s <= nowMs && nowMs < e);
     const next = periods.find(([s]) => s > nowMs);
     const holiday = holidayOn(holidays, zonedParts(nowMs, timezone));
+    result.scheduleNextOpenAt = next ? new Date(next[0]) : null;
     result.isOpen = Boolean(current);
     result.closesAt = current ? new Date(current[1]) : null;
-    result.nextOpenAt = current ? null : next ? new Date(next[0]) : null;
+    result.nextOpenAt = current ? null : result.scheduleNextOpenAt;
     result.holiday = holiday ? { name: holiday.name } : null;
     result.state = current ? 'open' : holiday ? 'holiday' : 'closed';
-    if (!away && !current) result.awayKind = 'out_of_hours';
+    if (!current) result.awayKind = 'out_of_hours';
   }
-  if (away) result.state = 'away';
-  return result;
+  if (!manualAwayActive(manualAway, nowMs)) return result;
+
+  const until = manualAway.until ? new Date(manualAway.until) : null;
+  let back = until;
+  if (until && hoursEnabled) {
+    // Away until 20:00 but closed at 18:00: back at the next opening after that.
+    const period = periodsFrom(until.getTime()).find(([, e]) => e > until.getTime());
+    back = period ? new Date(Math.max(period[0], until.getTime())) : null;
+  }
+  return { ...result, state: 'away', isOpen: false, isAway: true, awayKind: 'manual_away', closesAt: null, nextOpenAt: back, awayUntil: until };
 }
 
 // ---- Words for {{opens_at}} / {{away_until}} in away messages ----------------

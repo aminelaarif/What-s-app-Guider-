@@ -48,7 +48,19 @@ export function toStatusDto(status) {
     nextOpenAt: iso(status.nextOpenAt),
     awayUntil: iso(status.awayUntil),
     holiday: status.holiday,
+    scheduleNextOpenAt: iso(status.scheduleNextOpenAt),
   };
+}
+
+// The away texts that apply now: { kind, messages }. With only one of the two
+// messages written, it is used for both cases, so customers never get silence.
+// A message that is written but switched off stays off. kind = whose texts they are.
+export function awayTextsFor(business, settings, awayKind) {
+  if (!awayKind) return { kind: null, messages: [] };
+  const written = (kind) => settings.awayMessages.filter((m) => m.kind === kind && m.body.trim() && business.enabled_languages.includes(m.language));
+  const other = AWAY_KINDS.find((k) => k !== awayKind);
+  const kind = !written(awayKind).length && written(other).length ? other : awayKind;
+  return { kind, messages: written(kind).filter((m) => m.isEnabled) };
 }
 
 // The scope's settings + live status, in one object (used by routes, events and n8n).
@@ -56,29 +68,31 @@ export async function availabilityFor(business, accountId, { trx, now = Date.now
   const { profile, usesShared } = await repo.effectiveProfile(business.id, accountId, { trx });
   const settings = toSettingsDto(profile);
   const status = statusFor(business, settings, now);
+  const awayTexts = awayTextsFor(business, settings, status.awayKind);
   return {
     settings,
     usesShared,
     hasOwn: Boolean(accountId) && !usesShared,
     status,
+    awayTexts: awayTexts.messages,
     // When may an away message go out again? See awayRecentlySent.
     awayLimit: {
       minutes: settings.awayIntervalMinutes,
-      kind: status.awayKind,
+      kind: awayTexts.kind,
       since: status.awayKind === 'manual_away' ? profile?.manual_away_since ?? null : null,
     },
   };
 }
 
-// {{opens_at}} = when the business opens next, {{away_until}} = when manual away ends,
-// both in the text's language and the business's timezone ("demain à 09:00").
+// {{opens_at}} = when the business is back, {{away_until}} = when "I'm away" ends
+// (or the next opening, when the away text is used while closed), both in the text's language and the business's timezone ("demain à 09:00").
 export function fillAwayText(body, { language, business, customerName, status, now = Date.now() }) {
   const moment = (date) => formatMoment(date, { timezone: business.timezone, language, now });
   return fillTemplate(body, {
     customer_name: customerName,
     business_name: business.name,
     opens_at: moment(status.nextOpenAt),
-    away_until: moment(status.awayUntil),
+    away_until: moment(status.awayUntil ?? status.nextOpenAt),
   });
 }
 
