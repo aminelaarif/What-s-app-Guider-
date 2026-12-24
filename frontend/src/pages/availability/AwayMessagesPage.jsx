@@ -187,6 +187,7 @@ export function AwayMessagesPage() {
                   <Link to={`/b/${businessId}/working-hours`} className="font-medium underline">{t('nav.workingHours')}</Link>
                 </Alert>
               )}
+              {kind === 'out_of_hours' && data.settings.hoursEnabled && !hasText(kind) && <Alert tone="warning">{t('away.hoursNoText')}</Alert>}
               {Object.entries(form.texts[kind]).map(([lng, value]) => (
                 <AwayTextCard
                   key={lng}

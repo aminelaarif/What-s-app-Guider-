@@ -134,6 +134,8 @@ model conversations {
   last_inbound_at      DateTime?           @db.Timestamptz(6)
   unread_count         Int                 @default(0)
   last_away_sent_at    DateTime?           @db.Timestamptz(6)
+  /// Which away text that was: out_of_hours | manual_away.
+  last_away_kind       String?
   resolved_at          DateTime?           @db.Timestamptz(6)
   created_at           DateTime            @default(now()) @db.Timestamptz(6)
   updated_at           DateTime            @default(now()) @db.Timestamptz(6)
@@ -396,6 +398,8 @@ model availability_profiles {
   hours_enabled         Boolean             @default(false)
   manual_away           Boolean             @default(false)
   manual_away_until     DateTime?           @db.Timestamptz(6)
+  /// When "I'm away" was last switched on: a new absence may send its message again.
+  manual_away_since     DateTime?           @db.Timestamptz(6)
   away_interval_minutes Int                 @default(240)
   /// M10: FAQs and keyword rules still answer while closed or away.
   replies_when_closed   Boolean             @default(true)

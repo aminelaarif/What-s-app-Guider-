@@ -4,6 +4,7 @@
 // Scope: accountId null = the business's shared settings ("All numbers");
 // an account id = that number's own settings.
 import { prisma } from '../../lib/db.js';
+import { manualAwayActive } from './hours.calc.js';
 
 const WITH_CHILDREN = {
   business_hours: { orderBy: [{ day_of_week: 'asc' }, { opens_at: 'asc' }] },
@@ -50,6 +51,7 @@ export async function ensureProfile(businessId, accountId, { trx }) {
       hours_enabled: shared?.hours_enabled ?? false,
       manual_away: shared?.manual_away ?? false,
       manual_away_until: shared?.manual_away_until ?? null,
+      manual_away_since: shared?.manual_away_since ?? null,
       away_interval_minutes: shared?.away_interval_minutes ?? 240,
       replies_when_closed: shared?.replies_when_closed ?? true,
     },
@@ -91,12 +93,17 @@ export async function replaceHours(businessId, profileId, { hoursEnabled, weekly
 }
 
 // Saves the "Away messages" page: the manual switch, the interval and the texts.
+// Switching "I'm away" on starts a new absence (manual_away_since); saving the
+// page again while it is already on doesn't.
 export async function replaceAway(businessId, profileId, { manualAway, awayIntervalMinutes, repliesWhenClosed, messages }, { trx }) {
   const base = { business_id: businessId, profile_id: profileId };
+  const before = await trx.availability_profiles.findFirst({ where: { business_id: businessId, id: profileId } });
+  const wasAway = manualAwayActive({ on: before?.manual_away, until: before?.manual_away_until }, Date.now());
   await trx.availability_profiles.updateMany({
     where: { business_id: businessId, id: profileId },
     data: {
       manual_away: manualAway.on,
+      ...(manualAway.on && !wasAway ? { manual_away_since: new Date() } : {}),
       manual_away_until: manualAway.on && manualAway.until ? new Date(manualAway.until) : null,
       away_interval_minutes: awayIntervalMinutes,
       // M10: left as it is when the request doesn't say.

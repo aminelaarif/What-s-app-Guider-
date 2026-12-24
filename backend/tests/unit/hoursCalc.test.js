@@ -149,8 +149,14 @@ describe('away message helpers', () => {
 
   it('knows when an away message went out recently', () => {
     const now = at('2026-12-21T20:00:00Z');
-    assert.equal(awayRecentlySent({ last_away_sent_at: new Date(now - 60 * 60_000) }, 240, now), true);
-    assert.equal(awayRecentlySent({ last_away_sent_at: new Date(now - 5 * 60 * 60_000) }, 240, now), false);
-    assert.equal(awayRecentlySent({ last_away_sent_at: null }, 240, now), false);
+    assert.equal(awayRecentlySent({ last_away_sent_at: new Date(now - 60 * 60_000) }, { minutes: 240 }, now), true);
+    assert.equal(awayRecentlySent({ last_away_sent_at: new Date(now - 5 * 60 * 60_000) }, { minutes: 240 }, now), false);
+    assert.equal(awayRecentlySent({ last_away_sent_at: null }, { minutes: 240 }, now), false);
+
+    const hourAgo = { last_away_sent_at: new Date(now - 60 * 60_000), last_away_kind: 'manual_away' };
+    const limit = (over) => ({ minutes: 240, kind: 'manual_away', since: new Date(now - 2 * 60 * 60_000), ...over });
+    assert.equal(awayRecentlySent(hourAgo, limit(), now), true, 'same absence');
+    assert.equal(awayRecentlySent(hourAgo, limit({ since: new Date(now - 60_000) }), now), false, 'switched on again');
+    assert.equal(awayRecentlySent(hourAgo, limit({ kind: 'out_of_hours', since: null }), now), false, 'the other message');
   });
 });

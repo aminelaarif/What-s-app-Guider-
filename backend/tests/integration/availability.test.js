@@ -214,6 +214,37 @@ describe('availability: sending the away message (n8n)', () => {
     assert.equal(await t.prisma.messages.count({ where: { automation_source: 'away' } }), 2);
   });
 
+  it('switching "I’m away" on again, or closing, sends again; saving the page does not', async () => {
+    const { owner, numberA, numberB, write } = await setup();
+    const setAway = (on, accountId) => put(owner, '/away', { ...AWAY_TEXTS, manualAway: { on, until: null } }, accountId);
+    // One customer message: what n8n is told, then what the backend accepts.
+    const message = async (accountId = numberA) => {
+      const r = await write(accountId);
+      const { recently_sent: recent } = (await deliveredPayload(r.event)).settings.away;
+      const { status } = await internal('post', '/messages/send', tokenFor(r)).set('Idempotency-Key', `${r.event.id}:away`)
+        .send({ type: 'text', text: 'Absent', automation_source: 'away' });
+      assert.equal(status, recent ? 409 : 202, 'the webhook and the send check agree');
+      return !recent;
+    };
+    await setAway(true);
+    assert.equal(await message(), true);
+    assert.equal(await message(), false);
+    await setAway(true);
+    assert.equal(await message(), false, 'saved again, still the same absence');
+    await setAway(false);
+    await setAway(true);
+    assert.equal(await message(), true, 'a new absence');
+    assert.equal(await message(), false);
+    await setAway(false);
+    await put(owner, '/hours', CLOSED_ALL_WEEK);
+    assert.equal(await message(), true, 'the closed message is another message');
+    assert.equal(await message(), false);
+    // Per number: B goes away on its own, A is not affected.
+    await setAway(true, numberB);
+    assert.equal(await message(numberB), true);
+    assert.equal(await message(numberA), false);
+  });
+
   it('manual away uses its own text, even when open; no text = nothing to send', async () => {
     const { owner, numberA, write } = await setup();
     const until = new Date(Date.now() + 2 * 3600_000).toISOString();

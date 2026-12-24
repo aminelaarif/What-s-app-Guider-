@@ -188,10 +188,11 @@ export function internalRouter({ outbound, limiters, logger, broker }) {
       }
       // M9: an away message goes out at most once per conversation in the
       // number's interval (default 4 h), even if two events ask at once.
-      let claimAwayMinutes = null;
+      // A new absence or the other kind of away message starts again.
+      let claimAway = null;
       if (req.body.automation_source === 'away') {
         const conversation = await tokenConversation(req.ctx);
-        claimAwayMinutes = (await availabilityFor(req.ctx.business, conversation.whatsapp_account_id)).settings.awayIntervalMinutes;
+        claimAway = (await availabilityFor(req.ctx.business, conversation.whatsapp_account_id)).awayLimit;
       }
       // A FAQ or keyword rule behind this reply must answer on this number.
       const refKind = REF_KINDS[req.body.automation_source];
@@ -205,7 +206,7 @@ export function internalRouter({ outbound, limiters, logger, broker }) {
           // A welcome is sent at most once per customer, even if two events ask
           // for it at the same moment (two quick first messages): 409 ALREADY_WELCOMED.
           claimWelcome: req.body.automation_source === 'welcome',
-          claimAwayMinutes,
+          claimAway,
           // Namespaced, so an n8n key can never collide with a dashboard key.
           idempotencyKey: `n8n:${parsedKey.data}`,
         });

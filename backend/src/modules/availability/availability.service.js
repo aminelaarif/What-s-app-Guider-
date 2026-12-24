@@ -55,7 +55,19 @@ export function toStatusDto(status) {
 export async function availabilityFor(business, accountId, { trx, now = Date.now() } = {}) {
   const { profile, usesShared } = await repo.effectiveProfile(business.id, accountId, { trx });
   const settings = toSettingsDto(profile);
-  return { settings, usesShared, hasOwn: Boolean(accountId) && !usesShared, status: statusFor(business, settings, now) };
+  const status = statusFor(business, settings, now);
+  return {
+    settings,
+    usesShared,
+    hasOwn: Boolean(accountId) && !usesShared,
+    status,
+    // When may an away message go out again? See awayRecentlySent.
+    awayLimit: {
+      minutes: settings.awayIntervalMinutes,
+      kind: status.awayKind,
+      since: status.awayKind === 'manual_away' ? profile?.manual_away_since ?? null : null,
+    },
+  };
 }
 
 // {{opens_at}} = when the business opens next, {{away_until}} = when manual away ends,
@@ -70,10 +82,16 @@ export function fillAwayText(body, { language, business, customerName, status, n
   });
 }
 
-// Was an away message sent to this conversation less than `minutes` ago?
-export function awayRecentlySent(conversation, minutes, now = Date.now()) {
-  const last = conversation?.last_away_sent_at;
-  return Boolean(last) && new Date(last).getTime() > now - minutes * 60_000;
+// Did this conversation already get this away message less than `minutes` ago?
+// Not the same message, so it may go out: the other kind applies now (closed ↔
+// "I'm away"), or "I'm away" was switched on again (since) after the last one.
+// outbound.service.js checks the same rule in SQL when the message is sent.
+export function awayRecentlySent(conversation, { minutes, kind = null, since = null }, now = Date.now()) {
+  if (!conversation?.last_away_sent_at) return false;
+  const last = new Date(conversation.last_away_sent_at).getTime();
+  if (kind && conversation.last_away_kind !== kind) return false;
+  if (since && last < new Date(since).getTime()) return false;
+  return last > now - minutes * 60_000;
 }
 
 // Example values for the dashboard preview: the real next opening when known,
