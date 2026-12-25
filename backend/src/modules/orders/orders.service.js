@@ -23,8 +23,8 @@ import { botText } from '../automation/botTexts.js';
 import { cleanKeywords } from '../replies/keywords.js';
 import * as repo from './orders.repository.js';
 
-// The four texts the business can write, and the platform's own version of each.
-export const MESSAGE_KINDS = { ask: 'orderAsk', received: 'orderReceived', confirmed: 'orderConfirmed', rejected: 'orderRejected' };
+// The five texts the business can write, and the platform's own version of each.
+export const MESSAGE_KINDS = { ask: 'orderAsk', ask_address: 'orderAskAddress', received: 'orderReceived', confirmed: 'orderConfirmed', rejected: 'orderRejected' };
 
 // How often the bot asks before it takes the order without an address.
 export const MAX_ASKS = 2;
@@ -64,8 +64,9 @@ export async function settingsFor(businessId, accountId, { trx } = {}) {
 // The business's text in the customer's language, else in its default
 // language, else the platform's own. Placeholders are still in it.
 export function templateFor(settings, kind, { language, defaultLanguage }) {
-  const own = settings.messages[kind];
-  const text = own[language] ?? own[defaultLanguage] ?? botText(MESSAGE_KINDS[kind], language);
+  const ownText = (k) => settings.messages[k][language] ?? settings.messages[k][defaultLanguage];
+  // No text for "only the address is missing": the business's own question before ours.
+  const text = ownText(kind) ?? (kind === 'ask_address' ? ownText('ask') : null) ?? botText(MESSAGE_KINDS[kind], language);
   // A reason the team typed always reaches the customer.
   return kind === 'rejected' && !/\{\{\s*reason\s*\}\}/.test(text) ? `${text}\n{{reason}}` : text;
 }
@@ -107,7 +108,7 @@ export async function decisionPart({ business, accountId, customer, conversation
     // Placed, but not confirmed or rejected yet: the customer may still add to it.
     open_order: open ? { number: open.number, items: open.items, address: open.address } : null,
     // What the customer will get (sent by the backend; here for the dashboard's test).
-    texts: { ask: texts('ask'), received: texts('received') },
+    texts: { ask: texts('ask'), ask_address: texts('ask_address'), received: texts('received') },
   };
 }
 
@@ -193,7 +194,7 @@ export function createOrdersService({ outbound, broker }) {
               address: body.address || state?.address || null,
               customer_name: body.customer_name || state?.customer_name || null,
             }));
-            return fillTemplate(templateFor(c.settings, 'ask', { language, defaultLanguage: c.business.default_language }), namesFor(c.business, c.customer));
+            return fillTemplate(templateFor(c.settings, body.only_address ? 'ask_address' : 'ask', { language, defaultLanguage: c.business.default_language }), namesFor(c.business, c.customer));
           },
         });
         if (merged) await publish(c.business.id, merged);

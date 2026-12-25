@@ -19,7 +19,7 @@ beforeEach(async () => { await gw?.stop(); await t.reset(); gw = await t.startFa
 const base = (u) => `/api/v1/businesses/${u.businessId}`;
 const settingsPath = (u, id, own = '') => `${base(u)}/order-settings${own}${id ? `?accountId=${id}` : ''}`;
 const send = (u, method, path, body = {}) => u.agent[method](path).set('X-CSRF-Token', u.csrf).send(body);
-const empty = { ask: {}, received: {}, confirmed: {}, rejected: {} };
+const empty = { ask: {}, ask_address: {}, received: {}, confirmed: {}, rejected: {} };
 const enable = async (u, id, over = {}) => {
   if (id) await send(u, 'post', settingsPath(u, id, '/own'));
   const res = await send(u, 'put', settingsPath(u, id), { enabled: true, keywords: ['je veux commander'], messages: { ...empty, ...over } });
@@ -122,6 +122,22 @@ describe('collecting an order', () => {
     const after = await ordersSeen(await says(id, 'merci'));
     assert.deepEqual([after.awaiting_details, after.open_order.number], [false, 1]);
     await waitFor(async () => (await t.prisma.messages.count({ where: { automation_source: 'order', status: { in: ['sent', 'delivered', 'read'] } } })) === 2, { message: 'sent by the gateway' });
+  });
+
+  it('the product is known: asks only for the address, in the business’s words when it has some', async () => {
+    const { owner, id } = await connectedAccount(t, gw);
+    let n = 0;
+    const asked = async (over, body) => {
+      await enable(owner, null, over);
+      const from = customer(10 + (n += 1), 'Sami');
+      const r = await says(id, 'je veux 2 pizzas', { customer: from });
+      assert.equal((await n8n(r, '/orders/ask', { language: 'fr', items: '2 pizzas', ...body })).status, 200);
+      return (await botMessages()).at(-1);
+    };
+    assert.match(await asked({}, { only_address: true }), /^Parfait ! Envoyez-nous votre adresse/);
+    assert.match(await asked({}, {}), /ce que vous souhaitez commander/);
+    assert.equal(await asked({ ask: { fr: 'Où habitez-vous ?' } }, { only_address: true }), 'Où habitez-vous ?');
+    assert.equal(await asked({ ask: { fr: 'Quoi, et où ?' }, ask_address: { fr: 'Et l’adresse ?' } }, { only_address: true }), 'Et l’adresse ?');
   });
 
   it('quick messages: one question, one order, nothing lost', async () => {

@@ -187,9 +187,10 @@ describe('availability: sending the away message (n8n)', () => {
 
     const first = await write(numberA, 'Bonjour, vous êtes ouverts ?');
     const away = (await deliveredPayload(first.event)).settings.away;
-    const { assistant_note: note, ...rest } = away;
+    const { assistant_note: note, assistant_note_answering: answering, ...rest } = away;
     assert.deepEqual(rest, { kind: 'out_of_hours', interval_minutes: 240, recently_sent: false, texts: { fr: 'Bonjour Sami, Padel Club est fermé.' } });
-    assert.match(note.fr, /assistant automatique/);
+    assert.match(note.fr, /assistant automatique.*\?$/);
+    assert.match(answering.fr, /assistant automatique[^?]*$/, 'no question when an answer follows');
 
     const send = (r, key) => internal('post', '/messages/send', tokenFor(r)).set('Idempotency-Key', key)
       .send({ type: 'text', text: 'Fermé', automation_source: 'away' });

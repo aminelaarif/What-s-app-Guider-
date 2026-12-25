@@ -61,13 +61,19 @@ export const handoffBody = z.object({
 
 // POST /orders/ask, /orders and /orders/cancel: what n8n understood of the order so far.
 const orderDetail = (max) => z.string().trim().max(max).nullish().transform((v) => v || null);
-export const orderAskBody = z.object({
+const orderDetails = {
   language: z.enum(LANGUAGES).nullish().transform((v) => v ?? null),
   items: orderDetail(1000),
   address: orderDetail(1000),
   customer_name: orderDetail(200),
+};
+export const orderAskBody = z.object({
+  ...orderDetails,
+  // The customer already said what they want: ask for the address only.
+  only_address: z.boolean().default(false),
 }).strict();
-export const orderBody = orderAskBody.extend({
+export const orderBody = z.object({
+  ...orderDetails,
   // A location pin.
   latitude: z.number().min(-90).max(90).nullish().transform((v) => v ?? null),
   longitude: z.number().min(-180).max(180).nullish().transform((v) => v ?? null),

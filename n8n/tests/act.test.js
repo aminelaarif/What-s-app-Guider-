@@ -72,7 +72,7 @@ describe('runActions', () => {
       '/orders': [{ status: 503, body: {} }, { status: 201, body: { order_number: 4 } }],
     });
     const r = await run(backend, [
-      { type: 'order_ask', language: 'fr', items: '2 pizzas', address: null, customer_name: null, text: 'Votre adresse ?' },
+      { type: 'order_ask', language: 'fr', items: '2 pizzas', address: null, customer_name: null, only_address: true, text: 'Votre adresse ?' },
       { type: 'order_place', language: 'fr', items: '2 pizzas', address: 'Sousse', latitude: null, longitude: null, update: false, text: 'x' },
     ]);
     assert.deepEqual(r.done, ['order_place']);
@@ -80,6 +80,7 @@ describe('runActions', () => {
     assert.deepEqual(backend.calls.map((c) => [c.path, c.headers['Idempotency-Key']]), [
       ['/orders/ask', 'evt-1:order_ask'], ['/orders', 'evt-1:order_place'], ['/orders', 'evt-1:order_place'],
     ]);
+    assert.deepEqual(backend.calls[0].body, { language: 'fr', items: '2 pizzas', only_address: true });
     assert.deepEqual(backend.calls[1].body, { language: 'fr', items: '2 pizzas', address: 'Sousse', update: false });
   });
   it('orders: a person took over → stop', async () => {

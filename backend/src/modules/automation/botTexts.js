@@ -38,6 +38,13 @@ const TEXTS = {
     ar: 'لا يمكن لأحد من الفريق الرد الآن، لكنني المساعد الآلي ويمكنني مساعدتك. بماذا أخدمك؟',
     'ar-TN': 'حتى حد من الفريق ما ينجم يجاوب توّا، أما أنا المساعد الأوتوماتيكي ونجم نعاونك. شنوّة تحب؟',
   },
+  // The same when the bot's answer follows right away: the customer already said what they need.
+  awayAssistantAnswering: {
+    en: 'No one from the team can answer for now, but I’m the automatic assistant and I can already help.',
+    fr: 'Personne de l’équipe ne peut répondre pour le moment, mais je suis l’assistant automatique et je peux déjà vous aider.',
+    ar: 'لا يمكن لأحد من الفريق الرد الآن، لكنني المساعد الآلي ويمكنني مساعدتك.',
+    'ar-TN': 'حتى حد من الفريق ما ينجم يجاوب توّا، أما أنا المساعد الأوتوماتيكي ونجم نعاونك.',
+  },
   // Spam protection: sent once when the bot goes quiet for a customer who
   // wrote too many messages, unless the business wrote its own text.
   floodPaused: {
@@ -53,6 +60,13 @@ const TEXTS = {
     fr: 'Parfait ! Dites-nous ce que vous souhaitez commander et votre adresse complète, nous nous occupons du reste.',
     ar: 'رائع! أخبرنا بما تريد طلبه وبعنوانك الكامل، وسنتولى الباقي.',
     'ar-TN': 'باهي! قلّنا شنوّة تحب تطلب ووين تسكن بالضبط، واحنا نتلهاو بالباقي.',
+  },
+  // The customer already said what they want.
+  orderAskAddress: {
+    en: 'Great! Please send us your full address, and we will take care of the rest.',
+    fr: 'Parfait ! Envoyez-nous votre adresse complète, nous nous occupons du reste.',
+    ar: 'رائع! أرسل لنا عنوانك الكامل، وسنتولى الباقي.',
+    'ar-TN': 'باهي! قلّنا وين تسكن بالضبط، واحنا نتلهاو بالباقي.',
   },
   orderReceived: {
     en: 'Thank you! We received your order #{{order_number}}. We will write to you here once it is confirmed.',

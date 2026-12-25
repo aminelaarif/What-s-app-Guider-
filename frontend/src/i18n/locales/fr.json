@@ -1094,16 +1094,20 @@
         "title": "1. Question au client",
         "description": "Envoyée quand quelqu’un veut commander. Demandez ce qu’il vous faut, comme son adresse."
       },
+      "ask_address": {
+        "title": "2. Il ne manque que l’adresse",
+        "description": "Envoyé à la place de la première question quand le client a déjà dit ce qu’il veut. Demandez seulement l’adresse."
+      },
       "received": {
-        "title": "2. Commande reçue",
+        "title": "3. Commande reçue",
         "description": "Envoyé quand le client a répondu et que la commande est dans votre liste."
       },
       "confirmed": {
-        "title": "3. Commande confirmée",
+        "title": "4. Commande confirmée",
         "description": "Envoyé quand vous appuyez sur Confirmer."
       },
       "rejected": {
-        "title": "4. Commande refusée",
+        "title": "5. Commande refusée",
         "description": "Envoyé quand vous appuyez sur Refuser."
       }
     },

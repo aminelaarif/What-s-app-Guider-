@@ -101,6 +101,7 @@ export async function buildDecisionSettings({ business, account = null, customer
       texts: byLanguage(availability.awayTexts.map((m) => [m.language, fillAwayText(m.body, { language: m.language, business, customerName: values.customer_name, status })])),
       // Added by n8n when the bot keeps answering while away.
       assistant_note: status.awayKind ? byLanguage(languages.map((l) => [l, botText('awayAssistant', l)])) : {},
+      assistant_note_answering: status.awayKind ? byLanguage(languages.map((l) => [l, botText('awayAssistantAnswering', l)])) : {},
     },
     welcome: {
       welcomed: Boolean(customer.welcomed_at),
