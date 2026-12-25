@@ -82,9 +82,8 @@ Roles: **O** owner, **A** admin, **G** agent. Lists use **cursor pagination** (`
 | GET | `/businesses/:businessId/orders?accountId=&status=&cursor=` · `/orders/counts` · `/orders/:orderId/message?status=` | **(Orders)** The list, the counts per status and number, the message the customer would get | G |
 | POST | `/businesses/:businessId/orders/:orderId/confirm` · `/reject` `{reason?}` | **(Orders)** Decide and tell the customer. 409 `ORDER_ALREADY_DECIDED` | O A G |
 | GET · PUT · POST/DELETE `/own` | `/businesses/:businessId/order-settings?accountId=` | **(Orders)** On/off, words and messages, per number or shared | G · O A |
-| GET | `/businesses/:businessId/customers` | List/search | G |
-| GET / PATCH | `/businesses/:businessId/customers/:customerId` | Detail / edit name, tags, notes, language, `is_blocked` | G |
-| GET | `.../customers/:customerId/conversations` | Customer's conversation history | G |
+| GET | `/businesses/:businessId/customers?accountId=&filter=&tag=&q=&cursor=` · `/customers/summary?accountId=` | The list (`filter` = all, blocked, spam); counts per number and the tags in use | G |
+| GET / PATCH | `/businesses/:businessId/customers/:customerId` | Detail with chats, orders and the same person on other numbers / edit `displayName`, `tags`, `notes`, `language`, `isBlocked`, `spam` | G |
 
 ### 7.5 Public API: automation configuration
 
@@ -102,8 +101,7 @@ Roles: **O** owner, **A** admin, **G** agent. Lists use **cursor pagination** (`
 | POST / DELETE | `.../ai-settings/own?accountId=` | Give a number its own AI settings / send it back to the shared ones | O A |
 | GET | `.../automation/ai-usage?accountId=` | Last 24 h: messages read by the AI, by the keyword fallback, by fixed steps, errors, 429s, last error | O A |
 | GET | `.../conversations/:conversationId/analysis` | The last 5 analyses n8n reported for the conversation ("What the bot understood") | G |
-| GET / POST | `/businesses/:businessId/menus` | | read G · write O A |
-| GET / PUT / DELETE | `.../menus/:menuId` | Menu + options in one document | O A |
+| GET · PUT · POST/DELETE `/own` | `/businesses/:businessId/chat-menu?accountId=` | **(M11)** The menu with all its options in one document, per number or shared. `422 MENU_FAQ_NOT_FOUND` | G · O A |
 | GET | `/businesses/:businessId/availability?accountId=` | **(M9)** Hours, holidays, away settings and live status of the shared settings (no `accountId`) or of one number (its own, or the shared ones it follows) | G |
 | GET | `/businesses/:businessId/availability/numbers` | **(M9)** Every number's live status and whether it uses the shared settings | G |
 | PUT | `.../availability/hours?accountId=` · `.../availability/away?accountId=` | **(M9)** Save hours + holidays, or manual away + interval + texts. A number without its own settings gets them (copied from the shared ones) | O A |
@@ -137,6 +135,7 @@ Every call needs `Authorization: Bearer <N8N_INTERNAL_API_KEY>` **and** `X-Conte
 | POST | `/internal/v1/language-menu` | Numbered language list for a new customer; remembers it's waiting for the answer. `{ send, text, options }` or `{ send: false, reason }` |
 | POST | `/internal/v1/conversation/handoff` | `{ reason, language?, rule_id?, send_message? }` + `Idempotency-Key`: sends the handoff message (rule text → number's text → built-in) and switches to human in one transaction; answers `{ handed_off, already_human, message_sent, message_id, duplicate }`. A `rule_id` that doesn't answer on this number → `422 AUTOMATION_REF_NOT_ON_NUMBER`. |
 | POST | `/internal/v1/orders/ask` · `/internal/v1/orders` · `/internal/v1/orders/cancel` | Order details (`language`, `items?`, `address?`, `customer_name?`, `latitude?`, `longitude?`; for `ask` also `only_address?`) + `Idempotency-Key`: sends the question, creates the order (or adds to the open one) and tells the customer, or drops the request. 422 `ORDERS_OFF` when Orders is off for this number |
+| POST | `/internal/v1/menu/show` | **(M11)** `{ menu_id: "main" or a submenu's id, language?, lost? }` + `Idempotency-Key`: sends the list and remembers which options the customer sees. 422 `MENU_OFF`, 409 `MENU_ALREADY_SHOWN` (two quick messages) |
 | POST | `/internal/v1/messages/send` | **Outgoing Message Request.** Header `Idempotency-Key` required. `automation_source` = `welcome` (one per customer, `409 ALREADY_WELCOMED`), `away` (one per interval, `409 AWAY_ALREADY_SENT`), `faq` / `keyword` with `automation_ref` (must answer on this number, else `422 AUTOMATION_REF_NOT_ON_NUMBER`; counts "times sent"), `language`, `test`. `409 CONVERSATION_IN_HUMAN_MODE` while a person handles the chat. |
 | POST | `/internal/v1/automation/errors` | n8n reports a failure |
 | POST | `/internal/v1/automation/ack` | n8n confirms it finished processing `event_id` (`result` = what was sent, e.g. `welcome_faq`, `handoff`, `ignored`) |
@@ -165,7 +164,7 @@ There is no matching, language-detection, FAQ or template endpoint: n8n gets all
 | 00 | **Incoming Message Handler** | Webhook `POST /webhook/wa-incoming` | Verify HMAC → respond 200 → 15 Decide → 80 Act → `POST /ai/analysis` → `automation/ack` |
 | 15 | **Decide** | Execute Workflow | Fixed checks, then one Gemini call (or the keyword fallback), then the plan of actions (see 8.3) |
 | 16 | **Test a Message** | Webhook `POST /webhook/ai-test` | The dashboard's "Test a message": runs 15 with `dry_run: true` and answers the analysis and the planned actions. Nothing is sent or saved. |
-| 80 | **Act** | Execute Workflow | Runs the actions in order: `messages/send` (idempotency key `{event_id}:{step}`), `conversation/handoff`, `language-menu`, `orders/ask`, `orders`, `orders/cancel`. 409 → stop quietly; 5xx/429 → retry ×3; other 4xx → report error |
+| 80 | **Act** | Execute Workflow | Runs the actions in order: `messages/send` (idempotency key `{event_id}:{step}`), `conversation/handoff`, `language-menu`, `orders/ask`, `orders`, `orders/cancel`, `menu/show`. 409 → stop quietly; 5xx/429 → retry ×3; other 4xx → report error |
 | 90 | **Automation Error Handler** | n8n *Error Trigger* (error workflow for all others) | `POST /internal/v1/automation/errors` with workflow, node, message and `event_id` |
 
 ### 8.3 Decision order inside 15 Decide
@@ -177,7 +176,8 @@ There is no matching, language-detection, FAQ or template endpoint: n8n gets all
   ├─ new customer, several languages ──────────────────────────────▶ numbered language list
   ├─ the message is a language ("2" after the list, "français") ───▶ save it → welcome or confirmation
   ├─ waiting for order details and a location pin arrives ─────────▶ the order is placed
-  └─ closed and replies_when_closed = false, or no text ───────────▶ away message only
+  ├─ closed and replies_when_closed = false, or no text ───────────▶ away message only
+  └─ a word that opens the menu, or a number right after it ───────▶ menu (settings.menu.enabled)
 2. Understanding (text messages)
   ├─ settings.ai.enabled and not paused ───────────────────────────▶ n8n Gemini node (LLM chain + structured
   │                                                                   output): intent, language, its own reply,
@@ -186,9 +186,11 @@ There is no matching, language-detection, FAQ or template endpoint: n8n gets all
 3. The plan
   welcome (first message) → away message (once per interval) → handoff (rule action, customer asked)
                           → order (settings.orders.enabled): ask for the details, place, add to it, or cancel
+                          → a menu option Gemini recognised
                           → wants to buy but orders are off, no keyword rule: handoff (ai:wants_to_order)
                           → a keyword rule's own text, or Gemini's reply if confidence ≥ min_confidence
-                          → or handoff (unsure + handoff_when_unsure)
+                            (a greeting gets the menu instead, if show_on_greeting)
+                          → or handoff (unsure + handoff_when_unsure), or the menu again (show_when_lost)
                           → language confirmation (before the away message)
 ```
 
@@ -207,8 +209,8 @@ Gemini writes the reply itself, using only the knowledge in the prompt (FAQs, ru
   4️⃣ نحكي مع موظف
   اكتب الرقم · 0 = القائمة الرئيسية
   ```
-- Selection accepts `1`, `١` (Arabic-Indic digit), `1️⃣`, and option-label keywords.
-- Invalid input → `invalid_input_text`; after `max_invalid_attempts` → offer handoff.
+- Selection accepts `1`, `١` (Arabic-Indic digit), `1️⃣`, and an option's exact name.
+- Unclear input → the menu again; the third time in a row → a person (`menu_lost`).
 - **Official Cloud API, for comparison:** native *reply buttons* (max 3) and *list messages* (max 10 rows), plus approved templates. When an account migrates, the same menu definition can be rendered as an interactive message by the Cloud API provider. The menu **data model doesn't change**, only the renderer does.
 
 ### 8.5 Webhook contract: backend → n8n

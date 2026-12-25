@@ -1,5 +1,5 @@
 // Left pane: filters, search and the list of conversations.
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { NavLink } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { BotOff, OctagonAlert, Search, Inbox, UserRound } from 'lucide-react';
@@ -9,6 +9,7 @@ import { Spinner } from '../../components/ui/Spinner.jsx';
 import { cn } from '../../components/ui/cn.js';
 import { errorMessage } from '../../lib/errors.js';
 import { useNow } from '../../lib/relativeTime.js';
+import { useDebounced } from '../../lib/useDebounced.js';
 import { customerName, initials, numberLabel, previewText, shortTime } from './format.js';
 import { useWhatsAppAccounts } from '../../features/whatsapp/useWhatsApp.js';
 import { useSelectedNumber } from '../../features/whatsapp/useSelectedNumber.js';
@@ -23,15 +24,6 @@ const WHO = {
   mine: { assigned: 'me' },
   spammers: { spam: true },
 };
-
-function useDebounced(value, ms) {
-  const [debounced, setDebounced] = useState(value);
-  useEffect(() => {
-    const id = setTimeout(() => setDebounced(value), ms);
-    return () => clearTimeout(id);
-  }, [value, ms]);
-  return debounced;
-}
 
 export function Avatar({ name, className }) {
   return (
@@ -163,6 +155,7 @@ export function ConversationList({ businessId, selectedId }) {
                       waiting={c.handlingMode === 'human' && !c.assignedMemberId}
                       paused={c.status !== 'resolved' && isBotPaused(c, now)}
                       spam={Boolean(c.customer.spam)}
+                      blocked={c.customer.isBlocked}
                       ai={c.ai}
                     />
                   </div>
@@ -185,15 +178,15 @@ export function ConversationList({ businessId, selectedId }) {
 
 // Small grey line under the preview: which number it came in on, and the status in "All".
 // M12: person = who handles it when the bot doesn't ("Needs a person" when nobody does yet).
-// spam = the customer is marked as a spammer.
+// spam = the customer is marked as a spammer. blocked = the bot doesn't answer them.
 // paused = spam protection stopped the bot in this chat.
 // ai = what n8n understood from the last customer message (intent, urgent).
 const QUIET_INTENTS = new Set(['other', 'greeting', 'thanks_bye']);
-function ConversationTags({ number, status, person, waiting, paused, spam, ai }) {
+function ConversationTags({ number, status, person, waiting, paused, spam, blocked, ai }) {
   const { t } = useTranslation();
   const intent = ai && !QUIET_INTENTS.has(ai.intent) ? ai.intent : null;
   const urgent = Boolean(ai?.urgent);
-  if (!number && !status && !person && !paused && !spam && !intent && !urgent) return null;
+  if (!number && !status && !person && !paused && !spam && !blocked && !intent && !urgent) return null;
   return (
     <p className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-slate-400">
       {urgent && (
@@ -207,6 +200,7 @@ function ConversationTags({ number, status, person, waiting, paused, spam, ai })
           {t(`ai.intent.${intent}`)}
         </span>
       )}
+      {blocked && <span className="shrink-0 rounded bg-red-100 px-1.5 py-0.5 font-medium text-red-800">{t('customersPage.blocked')}</span>}
       {spam && (
         <span className="flex shrink-0 items-center gap-1 rounded bg-red-100 px-1.5 py-0.5 font-medium text-red-800">
           <OctagonAlert className="size-3 shrink-0" aria-hidden />

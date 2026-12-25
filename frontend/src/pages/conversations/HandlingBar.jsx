@@ -27,6 +27,8 @@ export function reasonText(reason, t) {
   if (reason === 'ai:unsure') return t('handoff.reason.aiUnsure');
   if (reason === 'ai:customer_asked') return t('handoff.reason.aiAsked');
   if (reason === 'ai:wants_to_order') return t('handoff.reason.aiWantsToOrder'); // Orders is off on this number
+  if (reason.startsWith('menu:')) return t('handoff.reason.menu', { name: reason.slice(5) }); // an option of the chat menu
+  if (reason === 'menu_lost') return t('handoff.reason.menuLost');
   if (KNOWN_REASONS.includes(reason)) return t(`handoff.reason.${reason}`);
   return reason;
 }

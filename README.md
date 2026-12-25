@@ -2,7 +2,7 @@
 
 A multi-tenant SaaS that lets service businesses (padel clubs, restaurants, gyms, salons, hotels, real-estate agencies…) automate WhatsApp customer communication: welcome messages, menus, FAQs, keyword replies, working hours, away messages and human handoff, all managed from a web dashboard.
 
-> **Status: M10 (FAQs and keyword rules, per WhatsApp number and per language, with a "Test a message" tool) built; real-phone tests for M3 to M10 pending.** Next milestone: M11 (chat menus). See [docs/milestones/M10-faqs-keyword-rules.md](docs/milestones/M10-faqs-keyword-rules.md). The WhatsApp gateway now uses **Baileys** instead of whatsapp-web.js + Chromium (see `docs/milestones/baileys-switch.md`): after pulling, rebuild and scan the QR code once more for each number. The backend now uses **Prisma** for PostgreSQL (switched after M7, see `docs/milestones/prisma-switch.md`): after pulling, run `docker compose up -d --build`.
+> **Status: M11 (chat menus) and the Customers page built, per WhatsApp number; real-phone tests for M3 to M12 pending.** Next: the rest of M13 (overview, errors page, notifications). See [docs/milestones/M11-chat-menus.md](docs/milestones/M11-chat-menus.md) and [customers.md](docs/milestones/customers.md). The WhatsApp gateway now uses **Baileys** instead of whatsapp-web.js + Chromium (see `docs/milestones/baileys-switch.md`): after pulling, rebuild and scan the QR code once more for each number. The backend now uses **Prisma** for PostgreSQL (switched after M7, see `docs/milestones/prisma-switch.md`): after pulling, run `docker compose up -d --build`.
 
 ## Stack
 

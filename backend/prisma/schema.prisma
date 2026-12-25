@@ -113,6 +113,7 @@ model businesses {
   message_analyses   message_analyses[]
   order_settings           order_settings[]
   orders                   orders[]
+  chat_menus               chat_menus[]
 }
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
@@ -172,6 +173,8 @@ model customers {
   phone_number        String?
   profile_name        String?
   display_name        String?
+  /// Earlier display names. Older messages hold them: they are hidden from Gemini too.
+  former_names        String[]          @default([])
   /// Language for automatic replies (M8): chosen by the customer or detected from their messages.
   language            String?
   tags                String[]          @default([])
@@ -348,6 +351,7 @@ model whatsapp_accounts {
   ai_settings                ai_settings[]
   message_analyses           message_analyses[]
   order_settings             order_settings[]
+  chat_menus                 chat_menus[]
   orders                     orders[]
 
   @@unique([business_id, id], map: "whatsapp_accounts_business_id_id_unique")
@@ -684,6 +688,31 @@ model order_settings {
 
   @@unique([business_id], map: "order_settings_shared_unique", where: raw("(whatsapp_account_id IS NULL)"))
   @@unique([whatsapp_account_id], map: "order_settings_account_unique", where: raw("(whatsapp_account_id IS NOT NULL)"))
+}
+
+/// M11: one menu tree per scope (whatsapp_account_id null = shared by "All numbers").
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model chat_menus {
+  id                  String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  business_id         String             @db.Uuid
+  whatsapp_account_id String?            @db.Uuid
+  enabled             Boolean            @default(false)
+  keywords            String[]           @default([])
+  keywords_normalized String[]           @default([])
+  show_on_greeting    Boolean            @default(true)
+  show_when_lost      Boolean            @default(true)
+  handoff_when_lost   Boolean            @default(true)
+  /// { language: text }
+  header              Json               @default("{}")
+  /// The options, as a tree (menus.schemas.js)
+  items               Json               @default("[]")
+  created_at          DateTime           @default(now()) @db.Timestamptz(6)
+  updated_at          DateTime           @default(now()) @db.Timestamptz(6)
+  businesses          businesses         @relation(fields: [business_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "chat_menus_business_id_foreign")
+  whatsapp_accounts   whatsapp_accounts? @relation(fields: [business_id, whatsapp_account_id], references: [business_id, id], onDelete: Cascade, onUpdate: NoAction, map: "chat_menus_account_foreign")
+
+  @@unique([business_id], map: "chat_menus_shared_unique", where: raw("(whatsapp_account_id IS NULL)"))
+  @@unique([whatsapp_account_id], map: "chat_menus_account_unique", where: raw("(whatsapp_account_id IS NOT NULL)"))
 }
 
 /// Orders: one order a customer placed in a chat; the team confirms or rejects it.

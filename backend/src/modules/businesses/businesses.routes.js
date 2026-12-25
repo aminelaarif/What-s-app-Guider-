@@ -23,9 +23,11 @@ import { aiSettingsRouter, aiUsageHandler, conversationAnalysisHandler, testMess
 import { handoffSettingsRouter } from '../handoff/handoff.routes.js';
 import { floodSettingsRouter } from '../flood/flood.routes.js';
 import { orderSettingsRouter, ordersRouter } from '../orders/orders.routes.js';
+import { chatMenuRouter } from '../menus/menus.routes.js';
+import { customersRouter } from '../customers/customers.routes.js';
 import { membersRouter } from './members.routes.js';
 
-export function businessesRouter({ limiters, whatsapp, broker, conversations, outbound, handoff, flood, orders, automation }) {
+export function businessesRouter({ limiters, whatsapp, broker, conversations, outbound, handoff, flood, orders, customers, automation }) {
   const router = Router();
   router.use(requireAuth, limiters.api, requireCsrf);
 
@@ -59,6 +61,8 @@ export function businessesRouter({ limiters, whatsapp, broker, conversations, ou
   router.use('/:businessId/flood-settings', requireMembership, floodSettingsRouter());
   router.use('/:businessId/orders', requireMembership, ordersRouter({ orders }));
   router.use('/:businessId/order-settings', requireMembership, orderSettingsRouter());
+  router.use('/:businessId/chat-menu', requireMembership, chatMenuRouter());
+  router.use('/:businessId/customers', requireMembership, customersRouter({ customers }));
   router.use('/:businessId/ai-settings', requireMembership, aiSettingsRouter());
   router.use('/:businessId/members', requireMembership, membersRouter({ broker }));
 

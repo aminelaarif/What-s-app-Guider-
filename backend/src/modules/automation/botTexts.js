@@ -99,6 +99,32 @@ const TEXTS = {
     ar: 'لا مشكلة، لن نسجل الطلب. راسلنا متى شئت.',
     'ar-TN': 'ما فمّا حتى مشكل، ما نسجلوش الكوموند. اكتبلنا وقت اللي تحب.',
   },
+  // Chat menus. The line above the options, unless the business wrote its own.
+  menuHeader: {
+    en: 'How can we help you?',
+    fr: 'Comment pouvons-nous vous aider ?',
+    ar: 'كيف يمكننا مساعدتك؟',
+    'ar-TN': 'كيفاش نجمو نعاونوك؟',
+  },
+  menuFooter: {
+    en: 'Reply with the number.',
+    fr: 'Répondez avec le numéro.',
+    ar: 'أرسل الرقم فقط.',
+    'ar-TN': 'ابعث النومرو برك.',
+  },
+  // Next to 0️⃣, under a submenu and under an answer.
+  menuBack: {
+    en: 'Main menu',
+    fr: 'Menu principal',
+    ar: 'القائمة الرئيسية',
+    'ar-TN': 'المنيو الرئيسي',
+  },
+  menuLost: {
+    en: 'Sorry, I didn’t understand. Here is what I can do for you:',
+    fr: 'Désolé, je n’ai pas compris. Voici ce que je peux faire pour vous :',
+    ar: 'عذرًا، لم أفهم. إليك ما يمكنني فعله من أجلك:',
+    'ar-TN': 'سامحني، ما فهمتش. هاو شنوّة نجم نعملك:',
+  },
 };
 
 export function botText(key, language) {
@@ -118,7 +144,7 @@ const GREETING = { 'ar-TN': 'عسلامة', ar: 'مرحبًا', fr: 'Bonjour', e
 const CHOOSE = { 'ar-TN': 'اختار اللغة', ar: 'اختر اللغة', fr: 'Choisissez votre langue', en: 'Choose your language' };
 const REPLY_WITH_NUMBER = { 'ar-TN': 'ابعث النومرو برك', ar: 'أرسل الرقم فقط', fr: 'Répondez avec le numéro', en: 'Reply with the number' };
 const NATIVE_NAME = { 'ar-TN': 'تونسي', ar: 'العربية', fr: 'Français', en: 'English' };
-const KEYCAPS = ['1️⃣', '2️⃣', '3️⃣', '4️⃣', '5️⃣', '6️⃣', '7️⃣', '8️⃣', '9️⃣'];
+export const KEYCAPS = ['1️⃣', '2️⃣', '3️⃣', '4️⃣', '5️⃣', '6️⃣', '7️⃣', '8️⃣', '9️⃣'];
 
 export function languageMenuText(options, { businessName, retry = false } = {}) {
   const line = (words) => options.map((l) => words[l]).join(' · ');

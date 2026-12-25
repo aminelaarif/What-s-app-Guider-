@@ -75,8 +75,9 @@ export function TestMatchCard({ businessId, business }) {
 function Result({ r }) {
   const { t } = useTranslation();
   const entities = Object.entries(r.entities ?? {}).filter(([, v]) => v);
-  // Orders send a text too, but the backend does it (order_ask, order_place, order_cancel).
-  const sends = (r.actions ?? []).filter((a) => a.type.startsWith('order_') || (a.type === 'send' && a.text));
+  // Orders and menus send a text too, but the backend does it (order_ask, menu_show…).
+  const sends = (r.actions ?? []).filter((a) => a.type.startsWith('order_') || a.type === 'menu_show' || (a.type === 'send' && a.text));
+  const menu = sends.some((a) => a.type === 'menu_show' || a.source === 'menu');
   const handoff = (r.actions ?? []).some((a) => a.type === 'handoff');
 
   if (r.stop) {
@@ -101,7 +102,7 @@ function Result({ r }) {
           <span className="font-medium" dir="auto">{r.match.label ?? '—'}</span>
           {r.match.confidence != null && <span className="text-xs text-slate-500">{t('ai.confidenceValue', { value: Math.round(r.match.confidence * 100) })}</span>}
         </p>
-      ) : (
+      ) : !menu && (
         <p className="text-sm text-slate-600">{t('replies.test.noMatch')}</p>
       )}
 

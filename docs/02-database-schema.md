@@ -36,7 +36,6 @@ erDiagram
     businesses ||--o{ faq_items : has
     businesses ||--o{ automation_rules : "keyword rules"
     businesses ||--o{ chat_menus : has
-    chat_menus ||--o{ chat_menu_options : has
     businesses ||--o{ business_hours : has
     businesses ||--o{ business_holidays : has
     businesses ||--o{ away_messages : has
@@ -149,6 +148,7 @@ IX `(business_id, whatsapp_account_id, created_at DESC)`. Retention: 90 days (sc
 | notes | text | |
 | first_contact_at, last_contact_at | timestamptz | |
 | welcomed_at | timestamptz null | **Set when the welcome is sent → prevents repeats** |
+| former_names | text[] | Names the team gave before: older messages hold them, so n8n hides them from Gemini too |
 | is_blocked | boolean | Automation ignores blocked customers |
 
 **UQ** `(business_id, wa_id)`; **UQ** `(business_id, id)`; IX `(business_id, last_contact_at DESC)`; trigram IX on `(display_name, profile_name, phone_number)` for search (`pg_trgm`).
@@ -165,7 +165,7 @@ IX `(business_id, whatsapp_account_id, created_at DESC)`. Retention: 90 days (sc
 | assigned_member_id | uuid null | FK `(business_id, assigned_member_id)` → business_members |
 | handoff_at, handoff_reason | timestamptz/text null | |
 | bot_resume_at | timestamptz null | Optional: auto-return to bot after X hours of human inactivity |
-| automation_state | jsonb | Menu position etc. `{ "menu_id": "...", "awaiting": "menu_choice", "invalid_count": 1 }` |
+| automation_state | jsonb | What the bot waits for: a pending order, and `menu`: the list the customer sees `{ menu_id, options: [ids], language, shown_at, lost_count }` |
 | last_message_at | timestamptz | |
 | last_message_preview | text | |
 | last_inbound_at | timestamptz | Needed later for the Cloud API 24-h window |
@@ -261,14 +261,11 @@ IX `(business_id, is_enabled, language)`; GIN IX on `keywords`.
 
 IX `(business_id, trigger_type, is_enabled, priority DESC)`; GIN on `keywords`. The dashboard warns when two enabled rules share a keyword at the same priority.
 
-> **As built in M10:** the table is `keyword_rules` (name, `whatsapp_account_id`, keywords, `match_type`, priority 0–100, `action_type` = `reply_text` only for now) with the reply per language in `keyword_rule_replies (rule_id, language, body)`. M11/M12 add the `show_menu` and `handoff` actions. Winner order: rules before FAQs → priority → this number's own item before an all-numbers one → longer matched keyword → older. `availability_profiles.replies_when_closed` (default true) says whether rules and FAQs still answer while a number is closed or away.
+> **As built in M10:** the table is `keyword_rules` (name, `whatsapp_account_id`, keywords, `match_type`, priority 0–100, `action_type` = `reply_text` only for now) with the reply per language in `keyword_rule_replies (rule_id, language, body)`. M12 added the `handoff` action. Winner order: rules before FAQs → priority → this number's own item before an all-numbers one → longer matched keyword → older. `availability_profiles.replies_when_closed` (default true) says whether rules and FAQs still answer while a number is closed or away.
 
-#### `chat_menus` and `chat_menu_options`
-`chat_menus`: id · business_id · name · language · header_text · footer_text ("Reply with a number. 0 = main menu") · is_main bool · invalid_input_text · max_invalid_attempts (then offer handoff) · is_enabled
-**Partial UQ** `(business_id, language) WHERE is_main`.
-
-`chat_menu_options`: id · business_id · menu_id FK `(business_id, menu_id)` · position int (1..9) · label · action_type (`reply_text`, `submenu`, `faq`, `handoff`, `booking` later) · action_payload jsonb · is_enabled
-**UQ** `(menu_id, position)`.
+#### `chat_menus` (M11)
+id · business_id · `whatsapp_account_id` null (null = shared "All numbers" menu, else one number's own) · enabled (default false) · keywords, keywords_normalized (words that open it) · show_on_greeting · show_when_lost · handoff_when_lost · header jsonb `{language: text}` · items jsonb: the tree of options `[{id, action (reply, faq, submenu, order, handoff), labels, texts, faqId, items}]`
+**Partial UQ** `(business_id) WHERE whatsapp_account_id IS NULL`, `(whatsapp_account_id) WHERE NOT NULL`. The tree is saved as one document, because it is always read and written whole.
 
 #### `availability_profiles` (M9)
 | id · business_id · whatsapp_account_id null (null = shared "All numbers" settings, else one number's own) · hours_enabled · manual_away · manual_away_until · away_interval_minutes (default 240) |

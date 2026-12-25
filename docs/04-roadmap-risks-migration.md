@@ -38,7 +38,7 @@ Each milestone is small enough to finish and understand in a few sessions. Befor
 | **M8** ✅ | **Welcome messages** (multi-language, once per customer) + **Customer Identification** workflow (language selection). | First message → welcome; second message → no welcome; language honoured |
 | **M9** ✅ | **Working hours, holidays, away messages** + `is_open_now` calculator (timezone, split shifts, overnight) + throttle. | Unit tests for calculator across DST-free `Africa/Tunis` and a DST zone; out-of-hours message sent once per 4 h |
 | **M10** ✅ | **FAQs + keyword rules** with normalizer, priority/conflict handling, `test-match` tool in dashboard (matching moved to n8n in the AI milestone). | Test-match shows chosen rule and reason; Arabizi + Arabic keywords both match |
-| **M11** | **Chat menus** (numbered), menu state, invalid input, back to main, decided in n8n's 15 Decide. | Walk through a 2-level menu from a phone; garbage input 3× → handoff offered |
+| **M11** ✅ | **Chat menus** (numbered), menu state, invalid input, back to main, decided in n8n's 15 Decide. | Walk through a 2-level menu from a phone; garbage input 3× → handoff |
 | **M12** ✅ | **Human handoff & assignments**: handling_mode, assign, statuses, resume automation, 409 guard, agent role. | Agent replies → bot stops; n8n send returns 409; resume → bot answers again |
 | **AI** ✅ | **Message analysis in n8n** (Dec 2026, see `milestones/AI-message-analysis.md`): the backend stops reading messages. The webhook carries every setting of the number; n8n decides with Google Gemini (intent, language, which FAQ/rule answers, details) and falls back to keywords. Replaces the backend matcher, the language guesser and workflows 10/20/30/40/50/70. | A message in Arabizi gets the right FAQ through Gemini; with no key the keywords answer; 429 → fallback; the dashboard shows what the bot understood |
 
@@ -46,7 +46,7 @@ Each milestone is small enough to finish and understand in a few sessions. Befor
 
 | # | Milestone | Done when (test) |
 |---|---|---|
-| **M13** | **Overview, Automation Status, errors page**, retry dead events, Customers page (block, notes), "needs a person" notifications. | Kill n8n → error visible + retry button works |
+| **M13** | **Overview, Automation Status, errors page**, retry dead events, Customers page (block, notes; ✅ done, see `milestones/customers.md`), "needs a person" notifications. | Kill n8n → error visible + retry button works |
 | **M14** | **Hardening**: rate limits everywhere, helmet/CORS/CSRF review, audit log coverage, log redaction, backups + restore drill, Caddy HTTPS, production compose. | Restore DB backup to a fresh machine; security checklist in 03 ticked |
 | **M15** | **Pilot** with 1–2 real businesses (e.g. a padel club) on dedicated numbers; monitor for 2–4 weeks. Move Gemini to a paid plan first (the free plan may use the data). | Feedback list → next module plan (booking) |
 

@@ -38,6 +38,8 @@ function contextParts({ business, account, customer, conversation, isNewCustomer
       id: customer.id,
       phone_number: customer.phone_number ?? null,
       name: customer.display_name || customer.profile_name || null,
+      // Every name older messages may hold: n8n hides them from Gemini.
+      names: [...new Set([customer.display_name, customer.profile_name, ...(customer.former_names ?? [])].filter(Boolean))],
       language: customer.language ?? null,
       is_new: Boolean(isNewCustomer),
       is_blocked: customer.is_blocked,

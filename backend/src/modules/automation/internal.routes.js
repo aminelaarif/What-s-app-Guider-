@@ -5,7 +5,7 @@ import { AppError, errors } from '../../lib/errors.js';
 import { validate } from '../../middleware/validate.js';
 import { requireContextToken, requireInternalKey } from './internal.auth.js';
 import {
-  ackBody, analysisBody, errorBody, handoffBody, internalIdempotencyKey, orderAskBody, orderBody, orderCancelBody, sendBody, workflowErrorBody,
+  ackBody, analysisBody, errorBody, handoffBody, internalIdempotencyKey, menuShowBody, orderAskBody, orderBody, orderCancelBody, sendBody, workflowErrorBody,
 } from './internal.schemas.js';
 import { loadContext } from './events.service.js';
 import * as eventsRepo from './webhookEvents.repository.js';
@@ -26,7 +26,7 @@ import { publishConversation } from '../messaging/realtime.js';
 import { fillTemplate } from '../../lib/template.js';
 
 // automation_source of a reply → which counter its automation_ref belongs to (M10).
-const REF_KINDS = { faq: 'faq', keyword: 'keyword', ai: 'faq' }; // ai = Gemini's reply based on an FAQ
+const REF_KINDS = { faq: 'faq', keyword: 'keyword', ai: 'faq', menu: 'faq' }; // ai = Gemini's reply based on an FAQ, menu = an option that sends one
 
 // The token's conversation (the token decides, never the body).
 async function tokenConversation(ctx) {
@@ -66,7 +66,7 @@ function offlineOr(err, res) {
   });
 }
 
-export function internalRouter({ outbound, orders, limiters, logger, broker }) {
+export function internalRouter({ outbound, orders, menus, limiters, logger, broker }) {
   const router = Router();
 
   // No token: lets n8n check the backend is up.
@@ -324,6 +324,13 @@ export function internalRouter({ outbound, orders, limiters, logger, broker }) {
   router.post('/orders/cancel', validate({ body: orderCancelBody }), async (req, res) => {
     try {
       res.json(await orders.cancel(req.ctx, req.body, requireIdempotencyKey(req)));
+    } catch (err) { offlineOr(err, res); }
+  });
+
+  // Chat menus (menus.service.js): sends a list and remembers what the customer sees.
+  router.post('/menu/show', validate({ body: menuShowBody }), async (req, res) => {
+    try {
+      res.json(await menus.show(req.ctx, req.body, requireIdempotencyKey(req)));
     } catch (err) { offlineOr(err, res); }
   });
 

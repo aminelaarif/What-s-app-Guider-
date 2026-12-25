@@ -25,14 +25,12 @@ import { SpamProtectionPage } from './pages/flood/SpamProtectionPage.jsx';
 import { OrdersPage } from './pages/orders/OrdersPage.jsx';
 import { AiAssistantPage } from './pages/ai/AiAssistantPage.jsx';
 import { TeamPage } from './pages/team/TeamPage.jsx';
-import { PlaceholderPage } from './pages/PlaceholderPage.jsx';
+import { ChatMenusPage } from './pages/menus/ChatMenusPage.jsx';
+import { CustomersPage } from './pages/customers/CustomersPage.jsx';
+import { CustomerPage } from './pages/customers/CustomerPage.jsx';
 import { NotFoundPage } from './pages/NotFoundPage.jsx';
 import { StatusPage } from './pages/StatusPage.jsx';
 import { RootRedirect } from './pages/RootRedirect.jsx';
-import { NAV_ITEMS } from './components/layout/navigation.js';
-
-// Sections that have a real page; the others show a placeholder for now.
-const REAL_PAGES = new Set(['overview', 'conversations', 'orders', 'settings', 'connections', 'automationStatus', 'welcomeMessages', 'workingHours', 'awayMessages', 'automatedReplies', 'faqs', 'keywordRules', 'handoff', 'spamProtection', 'aiAssistant', 'team']);
 
 export default function App() {
   return (
@@ -54,6 +52,9 @@ export default function App() {
           <Route path="conversations" element={<ConversationsPage />} />
           <Route path="conversations/:conversationId" element={<ConversationsPage />} />
           <Route path="orders" element={<OrdersPage />} />
+          <Route path="customers" element={<CustomersPage />} />
+          <Route path="customers/:customerId" element={<CustomerPage />} />
+          <Route path="menus" element={<ChatMenusPage />} />
           <Route path="settings" element={<SettingsPage />} />
           <Route path="connections" element={<ConnectionsPage />} />
           <Route path="automation-status" element={<AutomationStatusPage />} />
@@ -67,9 +68,6 @@ export default function App() {
           <Route path="spam-protection" element={<SpamProtectionPage />} />
           <Route path="ai-assistant" element={<AiAssistantPage />} />
           <Route path="team" element={<TeamPage />} />
-          {NAV_ITEMS.filter((item) => !REAL_PAGES.has(item.key)).map((item) => (
-            <Route key={item.key} path={item.path} element={<PlaceholderPage item={item} />} />
-          ))}
           <Route path="*" element={<NotFoundPage />} />
         </Route>
       </Route>
