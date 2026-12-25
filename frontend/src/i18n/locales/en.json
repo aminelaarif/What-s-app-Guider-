@@ -779,7 +779,8 @@
       "auto_resume": "nobody replied in time",
       "member_removed": "the member was removed",
       "aiUnsure": "the AI wasn't sure how to answer",
-      "aiAsked": "the customer asked for a person"
+      "aiAsked": "the customer asked for a person",
+      "aiWantsToOrder": "the customer wants to order"
     },
     "actor": {
       "automation": "The bot",
@@ -1107,6 +1108,7 @@
     },
     "placeholders": "Empty: the text shown in grey is sent. You can use:",
     "wordsTitle": "Words that start an order",
-    "wordsDescription": "Only used when the AI is off or not available. Short phrases work best: “want to order” rather than “order”."
+    "wordsDescription": "Only used when the AI is off or not available. Short phrases work best: “want to order” rather than “order”.",
+    "offHandoff": "While this is off, a customer who wants to buy goes to your team: the bot hands the chat over and never says an order was taken."
   }
 }

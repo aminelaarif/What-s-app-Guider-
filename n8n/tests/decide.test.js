@@ -246,14 +246,28 @@ const gemini = (e, over) => parseGeminiAnswer(e, { language: 'fr', intent: 'orde
 
 describe('orders', () => {
   const types = (list) => list.map((a) => a.type);
-  it('off (the default): never an order, whatever Gemini says', () => {
-    const e = event();
-    const a = gemini(e, { order_step: 'wants', order_items: '2 pizzas' });
-    assert.equal(a.order, null);
-    assert.deepEqual(planActions(e, a), []);
-    assert.equal(fallbackAnalysis(event({ message: { text: 'je veux commander' } })).order, null);
-    assert.match(buildPrompt(e).system, /order_step: always "none"/);
-    assert.doesNotMatch(buildPrompt(e).system, /takes orders/);
+  it('off (the default): never an order; a customer who wants to buy goes to the team', () => {
+    const orders = { enabled: false, keywords_normalized: ['veux commander'] };
+    const e = event({ orders });
+    const buyer = [{ type: 'handoff', reason: 'ai:wants_to_order', rule_id: null, language: 'fr' }];
+    // Also when Gemini wrote a reply: it is not sent.
+    const wants = { order_step: 'wants', order_items: '2 pizzas', reply: 'Votre adresse ?' };
+    assert.deepEqual(planActions(e, gemini(e, wants)), buyer);
+    assert.deepEqual(planAfterGemini(e, gemini(e, wants)), buyer);
+    assert.deepEqual(planActions(e, gemini(e, { ...wants, match_kind: 'faq', match_id: FAQ })), buyer);
+    assert.equal(planActions(e, gemini(e, { ...wants, match_kind: 'keyword', match_id: RULE }))[0].text, 'Promo -20%', 'the business wrote a rule for it');
+    assert.equal(planActions(e, gemini(e, { ...wants, wants_human: true }))[0].reason, 'ai:customer_asked');
+    for (const order_step of ['details', 'adds', 'cancels', 'none']) assert.deepEqual(planActions(e, gemini(e, { order_step })), [], order_step);
+    assert.deepEqual(types(planActions(e, gemini(e, { intent: 'question', order_step: 'none', reply: '40 DT' }))), ['send']);
+    // Closed without answers: only the away message.
+    assert.deepEqual(planActions(e, gemini(e, wants), { answersAllowed: false }), []);
+    // Without Gemini: the order words.
+    const plain = (text, over = { orders }) => { const x = event({ ...over, message: { text } }); return planActions(x, fallbackAnalysis(x)); };
+    assert.deepEqual(plain('je veux commander'), buyer);
+    assert.deepEqual(types(plain('quel est le prix ?')), ['send']);
+    assert.deepEqual(plain('je veux commander', {}), [], 'no order words');
+    assert.match(buildPrompt(e).system, /does not take orders/);
+    assert.doesNotMatch(buildPrompt(e).system, /This business takes orders|order_address:/);
   });
   it('wants to buy → asks for the details; with the address already given → places it', () => {
     const e = event({ orders: takesOrders() });

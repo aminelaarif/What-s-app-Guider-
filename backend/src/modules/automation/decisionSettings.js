@@ -141,7 +141,7 @@ export async function buildDecisionSettings({ business, account = null, customer
         .filter((t) => languages.includes(t.language) && t.answer.trim())
         .map((t) => [t.language, { question: t.question, answer: fillTemplate(t.answer, values) }])),
     })),
-    // { enabled: false } when the number doesn't take orders.
+    // Off: only the order words, so a customer who wants to buy goes to the team.
     orders,
     ai: {
       enabled: ai.settings.enabled,

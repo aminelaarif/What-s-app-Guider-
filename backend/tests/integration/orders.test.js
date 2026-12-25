@@ -54,7 +54,10 @@ describe('order settings', () => {
     assert.ok(first.settings.keywords.includes('veux commander'));
     assert.match(first.defaults.ask.en, /address/);
     assert.deepEqual(first.numbers.map((n) => n.enabled), [false, false]);
-    assert.deepEqual(await ordersSeen(await says(shop, 'je veux 2 pizzas')), { enabled: false });
+    const off = await ordersSeen(await says(shop, 'je veux 2 pizzas'));
+    assert.deepEqual(Object.keys(off).sort(), ['enabled', 'keywords', 'keywords_normalized'], 'off: only the words that spot a buyer for the team');
+    assert.equal(off.enabled, false);
+    assert.ok(off.keywords_normalized.includes('veux commander'));
 
     const saved = await enable(owner, shop, { ask: { fr: ' Où habitez-vous {{customer_name}} ? ', en: '' } });
     assert.deepEqual(saved.settings.messages.ask, { fr: 'Où habitez-vous {{customer_name}} ?' });
@@ -66,7 +69,7 @@ describe('order settings', () => {
     assert.equal(seen.texts.ask.fr, 'Où habitez-vous Sami ?');
     assert.equal(seen.texts.ask.en, 'Où habitez-vous Sami ?', 'no English text: the default language');
     assert.deepEqual(seen.keywords_normalized, ['je veux commander']);
-    assert.deepEqual(await ordersSeen(await says(courts, 'je veux 2 pizzas')), { enabled: false });
+    assert.equal((await ordersSeen(await says(courts, 'je veux 2 pizzas'))).enabled, false);
 
     const back = await send(owner, 'delete', settingsPath(owner, shop, '/own'));
     assert.equal(back.body.settings.enabled, false);

@@ -86,14 +86,15 @@ export function pendingRequest(state) {
 // The `settings.orders` block of n8n's webhook (decisionSettings.js).
 export async function decisionPart({ business, accountId, customer, conversation, languages }) {
   const { settings } = await settingsFor(business.id, accountId);
-  if (!settings.enabled) return { enabled: false };
+  const { keywords, normalized } = cleanKeywords(settings.keywords);
+  // Off: the order words still tell n8n that a buyer should go to the team.
+  if (!settings.enabled) return { enabled: false, keywords, keywords_normalized: normalized };
   const pending = pendingRequest(conversation.automation_state);
   const open = conversation.id && !pending ? await repo.findOpen(business.id, conversation.id) : null;
   const names = namesFor(business, customer);
   const texts = (kind) => Object.fromEntries(languages.map((l) => [
     l, fillTemplate(templateFor(settings, kind, { language: l, defaultLanguage: business.default_language }), names),
   ]));
-  const { keywords, normalized } = cleanKeywords(settings.keywords);
   return {
     enabled: true,
     keywords,

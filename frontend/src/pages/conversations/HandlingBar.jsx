@@ -26,6 +26,7 @@ export function reasonText(reason, t) {
   if (reason.startsWith('keyword:')) return t('handoff.reason.keyword', { name: reason.slice(8) });
   if (reason === 'ai:unsure') return t('handoff.reason.aiUnsure');
   if (reason === 'ai:customer_asked') return t('handoff.reason.aiAsked');
+  if (reason === 'ai:wants_to_order') return t('handoff.reason.aiWantsToOrder'); // Orders is off on this number
   if (KNOWN_REASONS.includes(reason)) return t(`handoff.reason.${reason}`);
   return reason;
 }
