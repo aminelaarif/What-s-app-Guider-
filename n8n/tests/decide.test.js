@@ -134,8 +134,9 @@ describe('planActions: what gets sent, in order', () => {
   it('while away: the away message says the bot can help, then the answer', () => {
     const awayEvent = (over = {}) => event({
       hours: { away_kind: 'manual_away', ...over.hours },
-      away: { kind: 'manual_away', texts: { fr: 'Absents' }, assistant_note: { fr: 'Je suis l’assistant.', en: 'I am the assistant.' }, ...over.away },
+      away: { kind: 'manual_away', texts: { fr: 'Absents' }, assistant_note: { fr: 'Je suis l’assistant. Que cherchez-vous ?', en: 'I am the assistant. What do you need?' }, assistant_note_answering: { fr: 'Je suis l’assistant.', en: 'I am the assistant.' }, ...over.away },
       ai: over.ai,
+      orders: over.orders,
     });
     const answer = ai({ confidence: 0.9, reply: '40 DT de l’heure.' });
     const steps = (e, a, c) => planActions(e, a, c).map((x) => x.step ?? x.type);
@@ -147,6 +148,9 @@ describe('planActions: what gets sent, in order', () => {
 
     const hello = ai({ intent: 'greeting', confidence: 1, reply: 'Bonjour ! Comment puis-je vous aider ?' });
     assert.deepEqual(steps(awayEvent(), hello), ['away'], 'one message, not two greetings');
+    assert.equal(planActions(awayEvent(), hello)[0].text, 'Absents\n\nJe suis l’assistant. Que cherchez-vous ?', 'asks only when nothing follows');
+    const buys = planActions(awayEvent({ orders: takesOrders() }), { ...answer, reply: '', order: { step: 'wants', items: 'AMD Ryzen 5 5600' } });
+    assert.deepEqual(buys.map((a) => a.text), ['Absents\n\nJe suis l’assistant.', 'Juste votre adresse ?']);
     assert.deepEqual(steps(awayEvent({ away: { recently_sent: true } }), hello), ['ai'], 'later greetings are answered');
     assert.deepEqual(steps(awayEvent({ away: { texts: {} } }), hello), ['ai'], 'no away text: still answered');
     assert.deepEqual(steps(event(), hello), ['ai']);
@@ -239,7 +243,7 @@ describe('Gemini node: prompt and checking its answer', () => {
 const takesOrders = (over = {}) => ({
   enabled: true, keywords: ['veux commander', 'n7eb nechri'], keywords_normalized: ['veux commander', 'n7eb nechri'],
   awaiting_details: false, ask_count: 0, max_asks: 2, request: null, open_order: null,
-  texts: { ask: { fr: 'Votre adresse ?', en: 'Your address?' }, received: { fr: 'Reçue n° {{order_number}}' } }, ...over,
+  texts: { ask: { fr: 'Votre commande et votre adresse ?', en: 'Your order and address?' }, ask_address: { fr: 'Juste votre adresse ?' }, received: { fr: 'Reçue n° {{order_number}}' } }, ...over,
 });
 const waiting = (over = {}) => takesOrders({ awaiting_details: true, ask_count: 1, request: { items: '2 pizzas', address: null }, ...over });
 const gemini = (e, over) => parseGeminiAnswer(e, { language: 'fr', intent: 'order', reply: '', match_kind: 'none', match_id: '', confidence: 0.9, wants_human: false, ...over });
@@ -272,7 +276,11 @@ describe('orders', () => {
   it('wants to buy → asks for the details; with the address already given → places it', () => {
     const e = event({ orders: takesOrders() });
     const ask = planActions(e, gemini(e, { order_step: 'wants', order_items: ' 2 pizzas ' }));
-    assert.deepEqual(ask, [{ type: 'order_ask', language: 'fr', items: '2 pizzas', address: null, customer_name: null, text: 'Votre adresse ?' }]);
+    assert.deepEqual(ask, [{ type: 'order_ask', language: 'fr', items: '2 pizzas', address: null, customer_name: null, only_address: true, text: 'Juste votre adresse ?' }]);
+    const bare = planActions(e, gemini(e, { order_step: 'wants' }))[0];
+    assert.deepEqual([bare.only_address, bare.text], [false, 'Votre commande et votre adresse ?'], 'no product yet: the full question');
+    const started = event({ orders: waiting() });
+    assert.equal(planActions(started, gemini(started, { order_step: 'details', order_name: 'Sami' }))[0].only_address, true, 'the product came with an earlier message');
     const place = planActions(e, gemini(e, { order_step: 'wants', order_items: '2 pizzas', order_address: '12 rue de Marseille' }));
     assert.deepEqual(types(place), ['order_place']);
     assert.equal(place[0].address, '12 rue de Marseille');
@@ -335,6 +343,7 @@ describe('orders', () => {
     const wait = { orders: waiting() };
     assert.deepEqual([plan(on, 'Je veux commander 2 pizzas')[0].type, plan(on, 'Je veux commander 2 pizzas')[0].items], ['order_ask', 'Je veux commander 2 pizzas']);
     assert.deepEqual(types(plan(on, 'Aslema, n7eb nechri')), ['order_ask']);
+    assert.equal(plan(on, 'Aslema, n7eb nechri')[0].only_address, false, 'the words can’t tell if there is a product');
     assert.deepEqual(types(plan(on, 'quel est le prix ?')), ['send'], 'an ordinary FAQ');
     assert.deepEqual([plan(wait, '12 rue de Marseille, Tunis')[0].type, plan(wait, '12 rue de Marseille, Tunis')[0].address], ['order_place', '12 rue de Marseille, Tunis']);
     assert.deepEqual(plan(wait, 'Merci !'), []);

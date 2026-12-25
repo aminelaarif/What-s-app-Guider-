@@ -15,7 +15,8 @@ Orders page: Confirm / Reject ─▶ bot: confirmed / rejected
 ```
 
 - **Who spots an order:** Gemini, in the same call that reads every message. When Gemini is off or fails, the *words that start an order* are used, and the next message is taken as the answer.
-- **The bot's four messages** (question, received, confirmed, rejected) are sent word for word, in the customer's language. Empty = the platform's own text.
+- **When the customer already said what they want**, the bot asks only for the address (its own text, *Only the address is missing*). Empty = the business's own first question if it wrote one, else the platform's text. Without Gemini the bot can't tell, so it sends the full question.
+- **The bot's messages** (question, only the address, received, confirmed, rejected) are sent word for word, in the customer's language. Empty = the platform's own text.
 - **While waiting for the details** (24 hours at most) other questions are still answered. "Forget it" cancels. If the address is missing the bot asks once more, then saves what it has.
 - A WhatsApp **location pin** counts as the address (the order links to the map).
 - "Add a coke" while the order is still new goes into the same order.

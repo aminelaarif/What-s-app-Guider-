@@ -1093,16 +1093,20 @@
         "title": "1. Question to the customer",
         "description": "Sent when someone wants to order. Ask for what you need, such as their address."
       },
+      "ask_address": {
+        "title": "2. Only the address is missing",
+        "description": "Sent instead of the first question when the customer already said what they want. Ask only for the address."
+      },
       "received": {
-        "title": "2. Order received",
+        "title": "3. Order received",
         "description": "Sent when the customer has answered and the order is in your list."
       },
       "confirmed": {
-        "title": "3. Order confirmed",
+        "title": "4. Order confirmed",
         "description": "Sent when you press Confirm."
       },
       "rejected": {
-        "title": "4. Order rejected",
+        "title": "5. Order rejected",
         "description": "Sent when you press Reject."
       }
     },

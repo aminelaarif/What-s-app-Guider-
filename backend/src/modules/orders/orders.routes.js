@@ -46,7 +46,7 @@ const texts = z.partialRecord(z.enum(LANGUAGES), z.string().trim().max(1000, 'At
 export const putSettingsBody = z.object({
   enabled: z.boolean(),
   keywords: z.array(z.string().trim().min(1).max(60)).max(30, 'At most 30 words.'),
-  messages: z.object({ ask: texts, received: texts, confirmed: texts, rejected: texts }).strict(),
+  messages: z.object({ ask: texts, ask_address: texts, received: texts, confirmed: texts, rejected: texts }).strict(),
 }).strict();
 
 async function checkAccount(businessId, id) {

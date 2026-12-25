@@ -1,4 +1,4 @@
-// Orders → Settings, for all numbers or one number: on/off, the bot's four
+// Orders → Settings, for all numbers or one number: on/off, the bot's five
 // messages in each language, and the words that start an order without the AI.
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -20,6 +20,7 @@ import { KeywordsInput, languagesFor, RTL } from '../replies/parts.jsx';
 const MAX_LENGTH = 1000;
 const PLACEHOLDERS = {
   ask: ['customer_name', 'business_name'],
+  ask_address: ['customer_name', 'business_name'],
   received: ['customer_name', 'business_name', 'order_number'],
   confirmed: ['customer_name', 'business_name', 'order_number'],
   rejected: ['customer_name', 'business_name', 'order_number', 'reason'],
@@ -120,7 +121,7 @@ function SettingsForm({ businessId, business, accountId, data, canManage }) {
       </Card>
 
       {form.enabled && KINDS.map((kind) => (
-        <MessageCard key={kind} kind={kind} business={business} value={form.messages[kind]} saved={data.settings.messages[kind]} defaults={data.defaults[kind]} readOnly={readOnly} onChange={setText} />
+        <MessageCard key={kind} kind={kind} business={business} value={form.messages[kind]} saved={data.settings.messages[kind]} defaults={defaultsFor(kind, form, data, business)} readOnly={readOnly} onChange={setText} />
       ))}
 
       <Card>
@@ -143,6 +144,15 @@ function SettingsForm({ businessId, business, accountId, data, canManage }) {
       </Card>
     </form>
   );
+}
+
+// What is sent when a text is empty (shown in grey). "Only the address is
+// missing" uses the business's own first question before the platform's text.
+function defaultsFor(kind, form, data, business) {
+  const defaults = data.defaults[kind];
+  if (kind !== 'ask_address') return defaults;
+  const own = (lng) => form.messages.ask[lng]?.trim();
+  return Object.fromEntries(Object.keys(defaults).map((lng) => [lng, own(lng) || own(business.defaultLanguage) || defaults[lng]]));
 }
 
 function MessageCard({ kind, business, value, saved, defaults, readOnly, onChange }) {
