@@ -69,6 +69,16 @@ They contain no secrets: they read the variables above from n8n's environment.
 ./n8n/scripts/export.sh   # after editing a workflow in n8n: writes the 5 workflows back to n8n/workflows/
 ```
 
+Importing switches the workflows off and publishes them again, so the bot pauses
+for about a minute; messages that arrive meanwhile are retried. The script ends
+with "Done" only when n8n really answers on both webhooks. If it ends with
+"FAILED", read the lines with `!!`.
+
+**The api logs say `HTTP 404 ... not published`?** Workflow 00 is off in n8n:
+run `./n8n/scripts/import.sh`. "There is a conflict with one of the webhooks"
+means another copy of a workflow (for example one imported by hand in the
+editor) uses the same webhook: unpublish or delete that copy, then run it again.
+
 There is no build step: the JSON in `n8n/workflows/` is the source of truth.
 After changing a workflow in the editor, press *Publish* (n8n 3's word for
 activating) so the webhook uses the new version, then run `export.sh`, `npm test`

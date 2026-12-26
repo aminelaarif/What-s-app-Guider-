@@ -122,6 +122,15 @@ describe('events to n8n', () => {
     assert.equal(await t.prisma.automation_errors.count(), 0);
   });
 
+  it('404 (workflow not published) says how to fix it', async () => {
+    const { accountId } = await setup();
+    n8n.status = 404;
+    startDelivery({ retryDelaysMs: [60_000] });
+    await inbound.storeIncoming(gatewayMessage(accountId));
+    await waitFor(async () => (await events())[0]?.last_response_code === 404, { message: 'first attempt' });
+    assert.match((await events())[0].last_error, /^HTTP 404: .*not published.*import\.sh/);
+  });
+
   it('a timeout counts as a failure; after the last retry the event is dead and an error is recorded', async () => {
     const { accountId } = await setup();
     n8n.status = 'hang';

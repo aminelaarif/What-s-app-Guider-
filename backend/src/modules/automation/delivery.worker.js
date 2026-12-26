@@ -23,6 +23,8 @@ import { decisionPartsForEvent } from './decisionSettings.js';
 
 export const DELIVERY_QUEUE = 'n8n-delivery';
 const TARGETS = { 'n8n.incoming': '/webhook/wa-incoming', 'n8n.ai-test': '/webhook/ai-test' };
+// n8n answers 404 when no published workflow has this webhook.
+const NOT_PUBLISHED = 'HTTP 404: the n8n workflow is not published, run ./n8n/scripts/import.sh';
 const SWEEP_INTERVAL_MS = 60_000;
 const ACK_TIMEOUT_MS = 5 * 60_000; // delivered but no "finished" from n8n after 5 min → error
 
@@ -80,7 +82,8 @@ async function post(url, { event, timeoutMs }) {
       signal: AbortSignal.timeout(timeoutMs),
     });
     await res.body?.cancel().catch(() => {});
-    return res.ok ? { ok: true, status: res.status } : { ok: false, status: res.status, error: `HTTP ${res.status}` };
+    if (res.ok) return { ok: true, status: res.status };
+    return { ok: false, status: res.status, error: res.status === 404 ? NOT_PUBLISHED : `HTTP ${res.status}` };
   } catch (err) {
     const reason = err?.name === 'TimeoutError' ? 'timeout' : (err?.cause?.code ?? err?.code ?? err?.message ?? 'error');
     return { ok: false, status: null, error: String(reason) };
