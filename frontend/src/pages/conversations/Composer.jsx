@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { SendHorizontal } from 'lucide-react';
 import { useSendReply } from '../../features/conversations/useConversations.js';
 import { errorMessage } from '../../lib/errors.js';
+import { newId } from '../../lib/newId.js';
 
 const MAX = 4096;
 
@@ -17,7 +18,8 @@ export function Composer({ businessId, conversationId, connected, botAnswering =
   const submit = () => {
     const body = text.trim();
     if (!body || !connected || body.length > MAX) return;
-    send.mutate({ body, key: crypto.randomUUID() });
+    // Not sent: put the text back (unless a new one was started), next to the error.
+    send.mutate({ body, key: newId() }, { onError: () => setText((current) => current || body) });
     setText('');
     requestAnimationFrame(() => ref.current?.focus());
   };
