@@ -3,7 +3,7 @@
 // of reply, and the "Test a message" tool.
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { ArrowRight, CircleHelp, Hand, Moon, Sparkles, Tag } from 'lucide-react';
+import { ArrowRight, CircleHelp, Hand, ListOrdered, Moon, Sparkles, Tag } from 'lucide-react';
 import { PageHeader } from '../../components/ui/PageHeader.jsx';
 import { Card, CardHeader } from '../../components/ui/Card.jsx';
 import { Alert } from '../../components/ui/Alert.jsx';
@@ -11,6 +11,7 @@ import { Badge } from '../../components/ui/Badge.jsx';
 import { Spinner } from '../../components/ui/Spinner.jsx';
 import { NumberPills } from '../../components/numbers/NumberPills.jsx';
 import { useCurrentBusiness } from '../../features/businesses/useBusinesses.js';
+import { useChatMenu } from '../../features/menus/useChatMenu.js';
 import { useReplyItems } from '../../features/replies/useReplies.js';
 import { useNumberScope } from './parts.jsx';
 import { TestMatchCard } from './TestMatchCard.jsx';
@@ -21,12 +22,16 @@ export function AutomatedRepliesPage() {
   const { selected } = useNumberScope(businessId);
   const faqs = useReplyItems(businessId, 'faqs');
   const rules = useReplyItems(businessId, 'keyword-rules');
+  const menu = useChatMenu(businessId, selected);
   if (!business) return <div className="flex justify-center p-10"><Spinner /></div>;
 
   // What answers on the number picked (all-numbers items + its own), switched on.
   const active = (items) => (items ?? []).filter((i) => i.isEnabled && (!selected || !i.accountId || i.accountId === selected)).length;
+  // "All numbers": on if any number has it on (a number can have its own menu).
+  const menuOn = selected ? menu.data?.settings.enabled : menu.data?.numbers?.length ? menu.data.numbers.some((n) => n.enabled) : menu.data?.settings.enabled;
   const steps = [
     { key: 'welcome', icon: Hand, to: 'welcome-messages' },
+    { key: 'menu', icon: ListOrdered, to: 'menus', on: menuOn },
     { key: 'ai', icon: Sparkles, to: 'ai-assistant' },
     { key: 'keyword', icon: Tag, to: 'keyword-rules', count: rules.data && active(rules.data) },
     { key: 'faq', icon: CircleHelp, to: 'faqs', count: faqs.data && active(faqs.data) },
@@ -55,6 +60,7 @@ export function AutomatedRepliesPage() {
                   <span className="min-w-0 flex-1">
                     <span className="flex flex-wrap items-center gap-2 text-sm font-medium text-slate-900">
                       {t(`replies.overview.steps.${s.key}.title`)}
+                      {s.on !== undefined && <Badge tone={s.on ? 'success' : 'neutral'}>{t(s.on ? 'ordersPage.on' : 'ordersPage.off')}</Badge>}
                       {s.count !== undefined && <Badge tone={s.count ? 'success' : 'neutral'}>{t('replies.overview.activeCount', { count: s.count })}</Badge>}
                     </span>
                     <span className="mt-0.5 block text-sm text-slate-500">{t(`replies.overview.steps.${s.key}.description`)}</span>
@@ -64,7 +70,6 @@ export function AutomatedRepliesPage() {
               </li>
             ))}
           </ol>
-          <p className="border-t border-slate-100 px-5 py-3 text-xs text-slate-500">{t('replies.overview.later')}</p>
         </Card>
         {canManage ? <TestMatchCard businessId={businessId} business={business} /> : <Alert tone="info">{t('replies.test.ownersOnly')}</Alert>}
       </div>

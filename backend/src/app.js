@@ -17,6 +17,8 @@ import { internalRouter } from './modules/automation/internal.routes.js';
 import { createHandoffService } from './modules/handoff/handoff.service.js';
 import { createFloodService } from './modules/flood/flood.service.js';
 import { createOrdersService } from './modules/orders/orders.service.js';
+import { createMenusService } from './modules/menus/menus.service.js';
+import { createCustomersService } from './modules/customers/customers.service.js';
 
 // broker: live updates (modules/realtime/broker.js)
 // commandsQueue / outboundQueue: BullMQ queues to the WhatsApp gateway
@@ -29,6 +31,8 @@ export function createApps({ redis, logger, broker, commandsQueue, outboundQueue
   const handoff = createHandoffService({ broker });
   const flood = createFloodService({ broker });
   const orders = createOrdersService({ outbound, broker });
+  const menus = createMenusService({ outbound });
+  const customers = createCustomersService({ broker });
 
   async function healthReport() {
     const [dbOk, redisOk] = await Promise.all([checkDb(), checkRedis(redis)]);
@@ -64,7 +68,7 @@ export function createApps({ redis, logger, broker, commandsQueue, outboundQueue
   apiV1.use(requireJson);
   apiV1.get('/health', health);
   apiV1.use('/auth', authRouter({ limiters }));
-  apiV1.use('/businesses', businessesRouter({ limiters, whatsapp, broker, conversations, outbound, handoff, flood, orders, automation }));
+  apiV1.use('/businesses', businessesRouter({ limiters, whatsapp, broker, conversations, outbound, handoff, flood, orders, customers, automation }));
   publicApp.use('/api/v1', apiV1);
 
   publicApp.use(notFoundHandler);
@@ -76,7 +80,7 @@ export function createApps({ redis, logger, broker, commandsQueue, outboundQueue
   const internalApp = express();
   internalApp.disable('x-powered-by');
   internalApp.use(express.json({ limit: '100kb' }));
-  internalApp.use('/internal/v1', internalRouter({ outbound, orders, limiters, logger, broker }));
+  internalApp.use('/internal/v1', internalRouter({ outbound, orders, menus, limiters, logger, broker }));
   internalApp.use(notFoundHandler);
   internalApp.use(createErrorHandler(logger));
 

@@ -1,5 +1,4 @@
-// One list drives both the sidebar and the routes, so they can't drift apart.
-// `milestone` = when the page gets real content (see docs/04 roadmap).
+// The sidebar. The routes are in App.jsx.
 // `managers` = only owners and admins see it (M12: agents work in the inbox).
 import {
   Activity, Bot, CircleHelp, Clock, Hand, Headset, LayoutDashboard, ListOrdered, MessagesSquare, Moon, Settings, ShieldAlert, ShoppingBag, Smartphone, Sparkles, Tag, UserCog, Users,
@@ -9,39 +8,37 @@ export const NAV_GROUPS = [
   {
     key: 'inbox',
     items: [
-      { key: 'overview', path: 'overview', icon: LayoutDashboard, milestone: 'M13' },
-      { key: 'conversations', path: 'conversations', icon: MessagesSquare, milestone: 'M6' },
+      { key: 'overview', path: 'overview', icon: LayoutDashboard },
+      { key: 'conversations', path: 'conversations', icon: MessagesSquare },
       { key: 'orders', path: 'orders', icon: ShoppingBag },
-      { key: 'customers', path: 'customers', icon: Users, milestone: 'M13' },
+      { key: 'customers', path: 'customers', icon: Users },
     ],
   },
   {
     key: 'automation',
     items: [
-      { key: 'aiAssistant', path: 'ai-assistant', icon: Sparkles, milestone: 'AI', managers: true },
-      { key: 'automatedReplies', path: 'automated-replies', icon: Bot, milestone: 'M10', managers: true },
-      { key: 'welcomeMessages', path: 'welcome-messages', icon: Hand, milestone: 'M8', managers: true },
-      { key: 'faqs', path: 'faqs', icon: CircleHelp, milestone: 'M10', managers: true },
-      { key: 'menus', path: 'menus', icon: ListOrdered, milestone: 'M11', managers: true },
-      { key: 'keywordRules', path: 'keyword-rules', icon: Tag, milestone: 'M10', managers: true },
-      { key: 'workingHours', path: 'working-hours', icon: Clock, milestone: 'M9', managers: true },
-      { key: 'awayMessages', path: 'away-messages', icon: Moon, milestone: 'M9', managers: true },
-      { key: 'handoff', path: 'human-handoff', icon: Headset, milestone: 'M12', managers: true },
+      { key: 'aiAssistant', path: 'ai-assistant', icon: Sparkles, managers: true },
+      { key: 'automatedReplies', path: 'automated-replies', icon: Bot, managers: true },
+      { key: 'welcomeMessages', path: 'welcome-messages', icon: Hand, managers: true },
+      { key: 'faqs', path: 'faqs', icon: CircleHelp, managers: true },
+      { key: 'menus', path: 'menus', icon: ListOrdered, managers: true },
+      { key: 'keywordRules', path: 'keyword-rules', icon: Tag, managers: true },
+      { key: 'workingHours', path: 'working-hours', icon: Clock, managers: true },
+      { key: 'awayMessages', path: 'away-messages', icon: Moon, managers: true },
+      { key: 'handoff', path: 'human-handoff', icon: Headset, managers: true },
       { key: 'spamProtection', path: 'spam-protection', icon: ShieldAlert, managers: true },
     ],
   },
   {
     key: 'system',
     items: [
-      { key: 'connections', path: 'connections', icon: Smartphone, milestone: 'M3', managers: true },
-      { key: 'automationStatus', path: 'automation-status', icon: Activity, milestone: 'M7', managers: true },
-      { key: 'team', path: 'team', icon: UserCog, milestone: 'M12' },
+      { key: 'connections', path: 'connections', icon: Smartphone, managers: true },
+      { key: 'automationStatus', path: 'automation-status', icon: Activity, managers: true },
+      { key: 'team', path: 'team', icon: UserCog },
       { key: 'settings', path: 'settings', icon: Settings },
     ],
   },
 ];
-
-export const NAV_ITEMS = NAV_GROUPS.flatMap((g) => g.items);
 
 // The groups and items a member with this role sees.
 export function navFor(role) {

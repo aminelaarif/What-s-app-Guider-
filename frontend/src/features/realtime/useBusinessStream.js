@@ -6,6 +6,7 @@ import { historyKey, qrKey, removeAccountFromCache, upsertAccount } from '../wha
 import { overviewKey } from '../overview/useOverview.js';
 import { applyStreamEvent } from '../conversations/useConversations.js';
 import { ordersKey } from '../orders/useOrders.js';
+import { customersKey } from '../customers/useCustomers.js';
 import { analysisKey } from '../ai/useAi.js';
 
 export function useBusinessStream(businessId) {
@@ -39,6 +40,7 @@ export function useBusinessStream(businessId) {
     // Also sent after n8n reported what it understood (the thread's AI panel).
     on('conversation.updated', (conversation) => {
       queryClient.invalidateQueries({ queryKey: overviewKey(businessId) });
+      queryClient.invalidateQueries({ queryKey: customersKey(businessId) }); // last contact, new customers, blocked
       if (conversation?.id) queryClient.invalidateQueries({ queryKey: analysisKey(businessId, conversation.id) });
       applyStreamEvent(queryClient, businessId, 'conversation.updated', conversation);
     });
@@ -50,6 +52,8 @@ export function useBusinessStream(businessId) {
         if (data.automationSource === 'order') queryClient.invalidateQueries({ queryKey: ordersKey(businessId) });
       });
     }
+    // The team changed a customer (maybe someone else, in another tab).
+    on('customer.updated', () => queryClient.invalidateQueries({ queryKey: customersKey(businessId) }));
     // A new order, more details for one, or a decision (maybe by someone else).
     on('order.updated', () => queryClient.invalidateQueries({ queryKey: ordersKey(businessId) }));
 

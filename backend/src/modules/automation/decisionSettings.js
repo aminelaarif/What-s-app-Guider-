@@ -21,6 +21,7 @@ import { loadForNumber } from '../replies/replies.service.js';
 import { settingsFor as handoffSettingsFor } from '../handoff/handoff.service.js';
 import { settingsFor as aiSettingsFor } from '../ai/ai.service.js';
 import { decisionPart as ordersPart } from '../orders/orders.service.js';
+import { decisionPart as menuPart } from '../menus/menus.service.js';
 import { botText } from './botTexts.js';
 import { numberIsFlooded } from '../flood/flood.service.js';
 
@@ -59,13 +60,14 @@ async function recentMessages(businessId, conversationId, beforeMessageId) {
 export async function buildDecisionSettings({ business, account = null, customer = {}, conversation = {} }) {
   const accountId = account?.id ?? null;
   const values = { customer_name: customer.display_name || customer.profile_name, business_name: business.name };
-  const [templates, availability, items, handoff, ai, orders] = await Promise.all([
+  const [templates, availability, items, handoff, ai, orders, menu] = await Promise.all([
     welcomeRepo.listForBusiness(business.id),
     availabilityFor(business, accountId),
     loadForNumber(business.id, accountId),
     handoffSettingsFor(business.id, accountId),
     aiSettingsFor(business.id, accountId),
     ordersPart({ business, accountId, customer, conversation, languages: business.enabled_languages }),
+    menuPart({ business, accountId, customer, conversation, languages: business.enabled_languages }),
   ]);
   const languages = business.enabled_languages;
   const status = availability.status;
@@ -144,6 +146,8 @@ export async function buildDecisionSettings({ business, account = null, customer
     })),
     // Off: only the order words, so a customer who wants to buy goes to the team.
     orders,
+    // The numbered menu, and what the customer has in front of them.
+    menu,
     ai: {
       enabled: ai.settings.enabled,
       business_description: ai.settings.businessDescription,

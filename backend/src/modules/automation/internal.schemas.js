@@ -14,7 +14,7 @@ export const sendBody = z.object({
   automation_source: automationSource,
   reply_to_message_id: z.string().max(200).nullish(), // accepted for the contract, quoting comes later
   // The FAQ or keyword rule behind this reply (automation_source "faq" /
-  // "keyword", or "ai" = Gemini's own reply based on an FAQ), so its "times
+  // "keyword", "menu" = a menu option that sends an FAQ, or "ai" = Gemini's own reply based on an FAQ), so its "times
   // sent" counter goes up once it's stored.
   automation_ref: z.uuid().nullish(),
 }).strict();
@@ -81,6 +81,14 @@ export const orderBody = z.object({
   update: z.boolean().default(false),
 }).strict();
 export const orderCancelBody = z.object({ language: z.enum(LANGUAGES).nullish().transform((v) => v ?? null) }).strict();
+
+// POST /menu/show: "main" or the id of a submenu's option.
+export const menuShowBody = z.object({
+  menu_id: z.union([z.literal('main'), z.uuid()]).default('main'),
+  language: z.enum(LANGUAGES).nullish().transform((v) => v ?? null),
+  // The bot didn't understand the customer: says so above the list.
+  lost: z.boolean().default(false),
+}).strict();
 
 // POST /ai/analysis: what n8n understood from the event's message, and what it did.
 // source: ai (Gemini), fallback (n8n's keyword rules), rules (a fixed check, no AI needed).

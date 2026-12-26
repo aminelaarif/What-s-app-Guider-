@@ -2,17 +2,15 @@
 // messages in each language, and the words that start an order without the AI.
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Smartphone } from 'lucide-react';
 import { Card, CardBody, CardFooter, CardHeader } from '../../components/ui/Card.jsx';
 import { Textarea } from '../../components/ui/Input.jsx';
 import { Toggle } from '../../components/ui/Toggle.jsx';
 import { Button } from '../../components/ui/Button.jsx';
 import { Alert } from '../../components/ui/Alert.jsx';
-import { Badge } from '../../components/ui/Badge.jsx';
 import { Spinner } from '../../components/ui/Spinner.jsx';
+import { NumbersList } from '../../components/numbers/NumbersList.jsx';
 import { SettingsScope } from '../../components/numbers/SettingsScope.jsx';
 import { useScopedSettings } from '../../features/whatsapp/useScopedSettings.js';
-import { useSelectedNumber } from '../../features/whatsapp/useSelectedNumber.js';
 import { useOrderSettings, useOrderSettingsOwn, useOrderSettingsShared, useSaveOrderSettings } from '../../features/orders/useOrders.js';
 import { errorMessage } from '../../lib/errors.js';
 import { KeywordsInput, languagesFor, RTL } from '../replies/parts.jsx';
@@ -36,7 +34,7 @@ export function OrderSettings({ businessId, business, canManage }) {
   return (
     <div className="space-y-6">
       <Scope businessId={businessId} accountId={accountId} data={data} canManage={canManage} />
-      {data.numbers?.length > 1 && <NumbersList businessId={businessId} numbers={data.numbers} />}
+      {data.numbers?.length > 1 && <NumbersList businessId={businessId} numbers={data.numbers} title={t('ordersPage.numbersTitle')} description={t('ordersPage.numbersDescription')} />}
       {/* A new form per scope, not per refetch: that would drop "Saved" and unsaved edits. */}
       <SettingsForm key={`${accountId ?? 'shared'}-${data.scope.usesShared}`} businessId={businessId} business={business} accountId={accountId} data={data} canManage={canManage} />
     </div>
@@ -61,33 +59,6 @@ function Scope({ businessId, accountId, data, canManage }) {
         useSharedDescription: 'floodPage.useSharedDescription',
       }}
     />
-  );
-}
-
-function NumbersList({ businessId, numbers }) {
-  const { t } = useTranslation();
-  const [, setSelected] = useSelectedNumber(businessId);
-  return (
-    <Card>
-      <CardHeader title={t('ordersPage.numbersTitle')} description={t('ordersPage.numbersDescription')} />
-      <ul className="divide-y divide-slate-100">
-        {numbers.map((n) => (
-          <li key={n.accountId}>
-            <button type="button" onClick={() => setSelected(n.accountId)} className="flex w-full flex-wrap items-center gap-3 px-5 py-3 text-start hover:bg-slate-50">
-              <Smartphone className="size-4 shrink-0 text-slate-400" aria-hidden />
-              <span className="min-w-0">
-                <span className="block truncate text-sm font-medium text-slate-900">{n.label}</span>
-                {n.phoneNumber && <span className="block text-xs text-slate-500" dir="ltr">{n.phoneNumber}</span>}
-              </span>
-              <Badge tone={n.usesShared ? 'neutral' : 'info'}>{n.usesShared ? t('availability.sharedBadge') : t('availability.ownBadge')}</Badge>
-              <span className={n.enabled ? 'ms-auto text-sm font-medium text-emerald-700' : 'ms-auto text-sm text-slate-500'}>
-                {t(n.enabled ? 'ordersPage.on' : 'ordersPage.off')}
-              </span>
-            </button>
-          </li>
-        ))}
-      </ul>
-    </Card>
   );
 }
 

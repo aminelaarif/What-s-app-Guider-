@@ -86,7 +86,8 @@ export function Thread({ businessId, conversationId }) {
         <Avatar name={name} className="size-9" />
         <div className="min-w-0 flex-1">
           <p className="flex items-center gap-2">
-            <span className="truncate font-medium text-slate-900" dir="auto">{name}</span>
+            <Link to={`/b/${businessId}/customers/${conv.customer.id}`} title={t('customersPage.open')} className="truncate font-medium text-slate-900 hover:underline" dir="auto">{name}</Link>
+            {conv.customer.isBlocked && <Badge tone="danger" className="shrink-0">{t('customersPage.blocked')}</Badge>}
             {conv.customer.spam && (
               <Badge tone="danger" className="shrink-0">
                 <OctagonAlert className="size-3" aria-hidden />

@@ -38,7 +38,7 @@ export function ScopeBadge({ accountId, accounts }) {
 
 // Keywords as chips. Enter, comma or Tab adds what's typed; Backspace on an
 // empty field removes the last one.
-export function KeywordsInput({ id, value, onChange, disabled, invalid, describedBy }) {
+export function KeywordsInput({ id, value, onChange, disabled, invalid, describedBy, placeholder }) {
   const { t } = useTranslation();
   const [draft, setDraft] = useState('');
   const add = (raw) => {
@@ -72,7 +72,7 @@ export function KeywordsInput({ id, value, onChange, disabled, invalid, describe
         dir="auto"
         aria-invalid={invalid || undefined}
         aria-describedby={describedBy}
-        placeholder={value.length ? '' : t('replies.keywordsPlaceholder')}
+        placeholder={value.length ? '' : placeholder ?? t('replies.keywordsPlaceholder')}
         onChange={(e) => (/[,،]/.test(e.target.value) ? add(e.target.value) : setDraft(e.target.value))}
         onKeyDown={(e) => {
           if ((e.key === 'Enter' || e.key === 'Tab') && draft.trim()) { e.preventDefault(); add(draft); }

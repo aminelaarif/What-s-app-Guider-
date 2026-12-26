@@ -14,7 +14,6 @@
     "retry": "Try again",
     "optional": "optional",
     "readOnly": "Only owners and admins can change these settings.",
-    "comingIn": "Coming in milestone {{milestone}}",
     "errorGeneric": "Something went wrong. Please try again.",
     "errorNetwork": "Can't reach the server. Check your connection and try again."
   },
@@ -75,20 +74,6 @@
     "aiAssistant": "AI assistant",
     "spamProtection": "Spam protection",
     "orders": "Orders"
-  },
-  "placeholder": {
-    "overview": "Connection status, conversations, unread messages and automation activity at a glance.",
-    "conversations": "Your WhatsApp inbox: read and reply to customers, assign conversations and hand them over between the bot and your team.",
-    "customers": "Everyone who has contacted your business, with their history, language, tags and notes.",
-    "automatedReplies": "One place to see every automatic reply: welcome messages, FAQs, keyword rules and menus.",
-    "welcomeMessages": "The message new customers receive the first time they write to you, in each of your languages.",
-    "faqs": "Questions customers ask often, with the keywords that trigger each answer.",
-    "menus": "Numbered menus customers can navigate by replying 1, 2, 3…",
-    "keywordRules": "Automatic actions triggered by words like “price”, “location” or “booking”.",
-    "workingHours": "Your opening hours for each day, holidays and timezone.",
-    "awayMessages": "Automatic replies sent outside working hours or when you're away.",
-    "connections": "Connect your WhatsApp number by scanning a QR code, and monitor the connection.",
-    "automationStatus": "Health of the automation engine, recent activity and errors."
   },
   "topbar": {
     "switchBusiness": "Switch business",
@@ -166,7 +151,8 @@
     "REPLIES_LIMIT_REACHED": "You've reached the maximum number of items here. Delete some to add more.",
     "CONVERSATION_RESOLVED": "This conversation is resolved. Reopen it first.",
     "ALREADY_MEMBER": "This person is already in the team.",
-    "ORDER_ALREADY_DECIDED": "This order was already confirmed or rejected."
+    "ORDER_ALREADY_DECIDED": "This order was already confirmed or rejected.",
+    "MENU_FAQ_NOT_FOUND": "An FAQ of this menu was deleted. Choose another one."
   },
   "connections": {
     "title": "WhatsApp connections",
@@ -375,7 +361,8 @@
       "handoff": "handed to a person",
       "ai": "AI (Gemini)",
       "flood": "Spam protection",
-      "order": "Orders"
+      "order": "Orders",
+      "menu": "Chat menu"
     },
     "numberFilter": "WhatsApp number",
     "emptyForNumber": {
@@ -711,7 +698,9 @@
         "ai": "Gemini’s reply",
         "order_ask": "Orders: asks for the details",
         "order_place": "Orders: a new order, and this message",
-        "order_cancel": "Orders: the request is dropped"
+        "order_cancel": "Orders: the request is dropped",
+        "menu_show": "Chat menu",
+        "menu": "Menu answer"
       }
     },
     "overview": {
@@ -738,11 +727,14 @@
         "ai": {
           "title": "Gemini reads the message and replies",
           "description": "It finds what the customer wants and their language, and writes the answer from your FAQs, rules and hours. Keywords are used if the AI is off."
+        },
+        "menu": {
+          "title": "Chat menu",
+          "description": "If you switched it on: a numbered list for greetings, unclear messages and the words you choose. A number is answered right away, without the AI."
         }
       },
       "activeCount_one": "{{count}} on",
-      "activeCount_other": "{{count}} on",
-      "later": "Coming next: chat menus (M11)."
+      "activeCount_other": "{{count}} on"
     }
   },
   "handoff": {
@@ -780,7 +772,9 @@
       "member_removed": "the member was removed",
       "aiUnsure": "the AI wasn't sure how to answer",
       "aiAsked": "the customer asked for a person",
-      "aiWantsToOrder": "the customer wants to order"
+      "aiWantsToOrder": "the customer wants to order",
+      "menu": "the customer chose “{{name}}” in the menu",
+      "menuLost": "the bot didn’t understand several messages in a row"
     },
     "actor": {
       "automation": "The bot",
@@ -968,7 +962,9 @@
       "ai": "sent Gemini’s reply",
       "order_ask": "asked for the order details",
       "order_place": "saved the order",
-      "order_cancel": "cancelled the order request"
+      "order_cancel": "cancelled the order request",
+      "menu_show": "sent the chat menu",
+      "menu_reply": "sent a menu answer"
     },
     "when": "When",
     "health": {
@@ -1114,5 +1110,120 @@
     "wordsTitle": "Words that start an order",
     "wordsDescription": "Only used when the AI is off or not available. Short phrases work best: “want to order” rather than “order”.",
     "offHandoff": "While this is off, a customer who wants to buy goes to your team: the bot hands the chat over and never says an order was taken."
+  },
+  "menuPage": {
+    "description": "A numbered list your customers answer with 1, 2, 3…",
+    "enabled": "Use a chat menu",
+    "enabledHint": "Off by default. Customers can still write in their own words: the bot answers them as usual.",
+    "sharedHint": "Numbers without their own menu use this one.",
+    "numberUsesShared": "This number uses the menu for all numbers (shown below).",
+    "numberHasOwn": "This number has its own menu.",
+    "useSharedDescription": "{{label}} will use the menu for all numbers again. Its own menu will be deleted.",
+    "numbersTitle": "The menu on each number",
+    "numbersDescription": "Pick a number to give it its own menu.",
+    "optionsTitle": "The menu",
+    "optionsDescription": "Up to 9 options in a list. An option can open another list.",
+    "languageLabel": "Language you are writing in",
+    "missingDot": "Some texts are missing",
+    "missing_one": "{{count}} text is not written in this language: customers get it in {{language}} or another language you wrote.",
+    "missing_other": "{{count}} texts are not written in this language: customers get them in {{language}} or another language you wrote.",
+    "header": "Text above the options",
+    "addOption": "Add an option",
+    "maxOptions": "A list can have {{max}} options at most. Use a submenu for more.",
+    "optionName": "Name of option {{number}}",
+    "optionNamePlaceholder": "Opening hours",
+    "optionAction": "What option {{number}} does",
+    "actions": {
+      "reply": "Sends a text",
+      "faq": "Sends an FAQ answer",
+      "submenu": "Opens another list",
+      "order": "Starts an order",
+      "handoff": "Calls a person"
+    },
+    "moveUp": "Move option {{number}} up",
+    "moveDown": "Move option {{number}} down",
+    "removeOption": "Remove option {{number}}",
+    "answer": "The text it sends",
+    "answerPlaceholder": "We are open every day from 8:00 to 23:00.",
+    "faq": "FAQ",
+    "chooseFaq": "Choose an FAQ…",
+    "noFaqs": "No FAQ on this number yet",
+    "faqGone": "This FAQ is off or was deleted: customers don’t see this option",
+    "submenuHeader": "Text above this list (empty: the option’s name)",
+    "orderHint": "The bot asks for what they want and their address, as on the Orders page.",
+    "orderOffHint": "Orders are off here: the chat goes to your team instead.",
+    "handoffHint": "The bot stops and your team answers.",
+    "whenTitle": "When the menu is sent",
+    "whenDescription": "Each number remembers which list its customer has in front of them.",
+    "words": "Words that open it",
+    "when": {
+      "showOnGreeting": {
+        "title": "When a customer says hello",
+        "description": "And after the welcome message."
+      },
+      "showWhenLost": {
+        "title": "When the bot has no answer",
+        "description": "Instead of staying quiet."
+      },
+      "handoffWhenLost": {
+        "title": "After 3 unclear messages in a row, call a person",
+        "description": "Off: the bot stops repeating the menu and stays quiet."
+      }
+    },
+    "previewTitle": "What the customer gets",
+    "previewDescription": "Click a number to try it.",
+    "previewCustomer": "Sami",
+    "previewActions": {
+      "order": "The bot asks for the order details.",
+      "handoff": "The chat goes to your team."
+    },
+    "errors": {
+      "labels": "Give this option a name.",
+      "texts": "Write the text to send.",
+      "faqId": "Choose an FAQ.",
+      "items": "Add at least one option.",
+      "action": "No more lists inside this one."
+    }
+  },
+  "customersPage": {
+    "description": "Everyone who wrote to you, with what your team knows about them.",
+    "search": "Search a name, number, tag or note",
+    "filterLabel": "Show customers",
+    "filters": {
+      "all": "All",
+      "blocked": "Blocked",
+      "spam": "Spammers"
+    },
+    "tags": "Tags",
+    "empty": "No customers yet",
+    "emptyHint": "Everyone who writes to your WhatsApp number appears here by themselves.",
+    "noResults": "No customer matches.",
+    "blocked": "Blocked",
+    "open": "Open the customer’s page",
+    "notFound": "This customer doesn’t exist, or their WhatsApp number was removed.",
+    "writesTo": "Writes to {{label}}",
+    "alsoOn": "Also writes to:",
+    "perNumber": "Each of your numbers keeps its own name, tags, notes and block for a customer.",
+    "chats": "Chats",
+    "noChats": "No messages yet.",
+    "noOrders": "No orders yet.",
+    "details": "What you know",
+    "detailsDescription": "Only your team sees the tags and notes.",
+    "name": "Name",
+    "nameHint": "Empty: the name they use on WhatsApp. The bot uses it where you wrote {{placeholder}}.",
+    "language": "Language",
+    "languageHint": "The bot answers in the language they write in; this one is used when it can’t tell.",
+    "languageUnknown": "Not known yet",
+    "tagsPlaceholder": "VIP, wholesale…",
+    "notes": "Notes",
+    "notesHint": "Never sent to the customer or to the AI.",
+    "protection": "Block and spam",
+    "block": "Block",
+    "unblock": "Unblock",
+    "blockHint": "Blocking stops the bot for this customer. Their messages still arrive in Conversations.",
+    "blockedHint": "The bot doesn’t answer this customer. Your team still can.",
+    "blockTitle": "Block {{name}}?",
+    "blockDescription": "The bot won’t answer them any more on this number. You still see their messages, and you can unblock them at any time. They are not blocked in WhatsApp itself.",
+    "spamHint": "The spammer mark is only a label for your team."
   }
 }

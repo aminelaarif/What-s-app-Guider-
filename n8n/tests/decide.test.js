@@ -369,3 +369,113 @@ describe('fallbackAnalysis (no AI)', () => {
     assert.equal(fallbackAnalysis(event({ message: { text: 'merci' }, customer: { language: 'en' } })).language, 'en');
   });
 });
+
+describe('chat menu', () => {
+  const HOURS = 'opt-hours', PRICE = 'opt-price', BOOK = 'opt-book', TEAM = 'opt-team', MORE = 'opt-more', CLUB = 'opt-club';
+  const option = (id, action, label, over = {}) => ({ id, action, labels: { fr: label, en: `${label} (en)` }, texts: {}, faq_id: null, ...over });
+  const menu = (over = {}) => ({
+    enabled: true, keywords: ['menu', 'القائمة'], keywords_normalized: ['menu', 'القايمه'],
+    show_on_greeting: true, show_when_lost: true, handoff_when_lost: true, max_lost: 3, shown: null,
+    back_hint: { fr: '0 = menu', en: '0 = menu (en)' },
+    menus: [
+      { id: 'main', texts: { fr: 'MENU fr', en: 'MENU en' }, options: [
+        option(HOURS, 'reply', 'Horaires', { texts: { fr: 'De 8h à 23h, Sami' } }),
+        option(PRICE, 'faq', 'Tarifs', { faq_id: FAQ }),
+        option(BOOK, 'order', 'Réserver'),
+        option(MORE, 'submenu', 'Le club'),
+        option(TEAM, 'handoff', 'Équipe'),
+      ] },
+      { id: MORE, texts: { fr: 'CLUB fr' }, options: [option(CLUB, 'reply', 'Parking', { texts: { fr: 'Parking gratuit' } })] },
+    ],
+    ...over,
+  });
+  const shown = (over = {}) => ({ menu_id: 'main', options: [HOURS, PRICE, BOOK, MORE, TEAM], language: 'fr', is_last: true, lost_count: 0, ...over });
+  const ev = (text, over = {}) => event({ ...over, message: { text }, settings: { menu: menu(over.menu), ...over.settings } });
+  const act = (text, over) => fixedChecks(ev(text, over));
+
+  it('its word opens it, in the language it was written in', () => {
+    assert.deepEqual(act('Menu').actions, [{ type: 'menu_show', menu_id: 'main', language: 'fr', lost: false, text: 'MENU fr' }]);
+    assert.equal(act('القائمة').analysis.source, 'rules');
+    assert.equal(act('menu', { menu: { enabled: false } }).needsAi, true);
+    assert.equal(fixedChecks(event({ message: { text: 'menu' } })).needsAi, true); // a number without menu settings
+  });
+  it('a number right after the list picks the option, without Gemini', () => {
+    const at = (t, over) => act(t, { menu: { shown: shown() }, ...over }).actions;
+    assert.deepEqual(at('1'), [{ type: 'send', step: 'menu_reply', source: 'menu', text: 'De 8h à 23h, Sami\n\n0 = menu', ref: null }]);
+    assert.deepEqual(at('٢'), [{ type: 'send', step: 'menu_reply', source: 'menu', text: '40 DT\n\n0 = menu', ref: FAQ }]);
+    assert.deepEqual(at('4'), [{ type: 'menu_show', menu_id: MORE, language: 'fr', lost: false, text: 'CLUB fr' }]);
+    assert.deepEqual(at('5'), [{ type: 'handoff', reason: 'menu:Équipe', rule_id: null, language: 'fr' }]);
+    assert.deepEqual(at('tarifs (EN)')[0].ref, FAQ);
+    assert.equal(at('0')[0].menu_id, 'main');
+  });
+  it('the order option asks for the details, or hands over while orders are off', () => {
+    const over = { menu: { shown: shown() } };
+    assert.equal(act('3', over).actions[0].reason, 'ai:wants_to_order');
+    const on = act('3', { ...over, orders: { enabled: true, pending: null, shared_location: null, texts: { ask: { fr: 'Nom, adresse ?' } } } });
+    assert.equal(on.actions[0].type, 'order_ask');
+    assert.equal(on.actions[0].text, 'Nom, adresse ?');
+  });
+  it('a number that answers something else goes to Gemini; 0 still opens the menu', () => {
+    const over = { menu: { shown: shown({ is_last: false }) } };
+    assert.equal(act('4', over).needsAi, true);
+    assert.equal(act('0', over).actions[0].menu_id, 'main');
+  });
+  it('a wrong number shows the list again, then a person takes over', () => {
+    const at = (n, over) => act('9', { menu: { shown: shown({ lost_count: n }), ...over } }).actions;
+    assert.equal(at(0)[0].lost, true);
+    assert.equal(at(1)[0].type, 'menu_show');
+    assert.deepEqual(at(2), [{ type: 'handoff', reason: 'menu_lost', rule_id: null, language: 'fr' }]);
+    assert.deepEqual(at(2, { handoff_when_lost: false }), []);
+  });
+  it('comes after the welcome once the language is picked', () => {
+    const r = act('2', { welcome: { welcomed: false, awaiting_language_choice: true, asked_options: ['fr', 'ar-TN'], ask_count: 1 } });
+    assert.deepEqual(r.actions.map((a) => a.type), ['send', 'menu_show']);
+    assert.equal(r.actions[1].language, 'ar-TN');
+  });
+  it('answers a greeting instead of Gemini, and shows after an unanswered question', () => {
+    const plan = (over, menuOver) => planAfterGemini(ev('x', { menu: menuOver }), ai({ confidence: 0.9, ...over }), {});
+    assert.equal(plan({ intent: 'greeting', reply: 'Bonjour !' })[0].type, 'menu_show');
+    assert.equal(plan({ intent: 'greeting', reply: 'Bonjour !' }, { show_on_greeting: false })[0].source, 'ai');
+    assert.equal(plan({ intent: 'question', reply: 'Oui' })[0].source, 'ai');
+    assert.equal(plan({ intent: 'question', reply: '' })[0].lost, true);
+    assert.deepEqual(plan({ intent: 'question', reply: '' }, { show_when_lost: false }), []);
+    assert.deepEqual(plan({ intent: 'thanks', reply: '' }), []);
+    assert.deepEqual(plan({ intent: 'other', reply: '' }), []);
+    assert.equal(plan({ intent: 'other', reply: '' }, { shown: shown() })[0].lost, true);
+    assert.equal(planAfterGemini(ev('x'), ai({ reply: '' }), { step: 'welcome' }).at(-1).lost, false);
+    assert.equal(planAfterGemini(ev('x', { ai: { handoff_when_unsure: true } }), ai({ reply: '' }), {})[0].reason, 'ai:unsure');
+  });
+  it('Gemini can pick an option or open the menu; an unknown id is an error', () => {
+    const e = ev('je veux les horaires');
+    const out = (over) => ({ language: 'fr', intent: 'question', match_kind: 'menu', match_id: HOURS, reply: '', wants_human: false, confidence: 0.9, ...over });
+    const a = parseGeminiAnswer(e, out());
+    assert.equal(a.match, null);
+    assert.deepEqual(a.menu, { option: HOURS });
+    assert.equal(planAfterGemini(e, a, {})[0].step, 'menu_reply');
+    assert.equal(planAfterGemini(e, parseGeminiAnswer(e, out({ match_id: 'main' })), {})[0].menu_id, 'main');
+    assert.equal(parseGeminiAnswer(e, out({ confidence: 0.3 })).menu, null);
+    assert.throws(() => parseGeminiAnswer(e, out({ match_id: 'nope' })), /UNKNOWN_MATCH_ID/);
+  });
+  it('without Gemini: words in a sentence, an option\'s name, else the list again', () => {
+    const plan = (text, over) => { const e = ev(text, over); return planActions(e, fallbackAnalysis(e, 'GEMINI_ERROR'), {}); };
+    assert.equal(plan('je veux voir le menu svp')[0].menu_id, 'main');
+    assert.equal(plan('horaires')[0].step, 'menu_reply');
+    assert.equal(plan('2', { menu: { shown: shown({ is_last: false }) } })[0].ref, FAQ);
+    assert.equal(plan('Bonjour')[0].lost, false);
+    assert.equal(plan('avez-vous des vestiaires')[0].lost, true);
+    assert.deepEqual(plan('merci'), []);
+    assert.equal(plan('c’est quoi le prix')[0].source, 'faq');
+    // Our order question, then the menu: the next words are not an address.
+    const orders = { enabled: true, awaiting_details: true, keywords: ['commander'], keywords_normalized: ['commander'], pending: null, texts: {} };
+    assert.equal(plan('des vestiaires ?', { orders, menu: { shown: shown() } })[0].type, 'menu_show');
+    assert.equal(plan('12 rue du Lac', { orders })[0].type, 'order_place');
+  });
+  it('tells Gemini about the menu, never the customer\'s names', () => {
+    const e = ev('4', { menu: { shown: shown({ is_last: false }) }, customer: { name: 'Sami', names: ['Sami', 'Sami B', 'Mr Ali'] }, recent_messages: [{ role: 'customer', text: 'ici Sami B, avant Mr Ali' }] });
+    const { system, prompt } = buildPrompt(e, {});
+    assert.match(system, /chat_menu/);
+    assert.match(prompt, /on_screen/);
+    assert.doesNotMatch(prompt + system, /Sami|Ali/);
+    assert.doesNotMatch(buildPrompt(event(), {}).prompt, /chat_menu/);
+  });
+});
