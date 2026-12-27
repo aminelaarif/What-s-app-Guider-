@@ -84,7 +84,6 @@ export function OverviewPage() {
           highlight={data?.unreadMessages > 0}
         />
       </div>
-      <p className="mt-6 text-sm text-slate-500">{t('overview.inboxSoon')}</p>
     </>
   );
 }

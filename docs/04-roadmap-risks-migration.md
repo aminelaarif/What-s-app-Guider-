@@ -1,5 +1,7 @@
 # 04 — Roadmap, Open Decisions & Cloud API Migration
 
+> **Design document.** Written before and during the work; some parts were planned and never built, or changed later. For version 1.0.0 as it is, see the [changelog](../CHANGELOG.md).
+
 Covers: development roadmap (§12), risks and decisions to settle before coding (§13), and the migration strategy to the official WhatsApp Cloud API (§14).
 
 ---
