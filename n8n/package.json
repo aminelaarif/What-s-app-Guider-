@@ -1,6 +1,6 @@
 {
   "name": "wa-platform-n8n",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "description": "n8n workflows: tests for the code of their Code nodes (read straight from workflows/*.json)",
   "type": "module",

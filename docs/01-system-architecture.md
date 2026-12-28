@@ -1,5 +1,7 @@
 # 01 — System Architecture
 
+> **Design document.** Written before and during the work; some parts were planned and never built, or changed later. For version 1.0.0 as it is, see [How it works](how-it-works.md).
+
 Covers: recommended architecture and alternatives (§1), the message-flow diagram (§2), what each technology is responsible for (§3), folder structures (§4), WhatsApp session management (§5) and the multi-business session strategy (§11).
 
 ---

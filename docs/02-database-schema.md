@@ -1,5 +1,7 @@
 # 02 — PostgreSQL Schema (§6)
 
+> **Design document.** Written before and during the work; some parts were planned and never built, or changed later. For version 1.0.0 as it is, see [How it works](how-it-works.md#the-data) and [`schema.prisma`](../backend/prisma/schema.prisma).
+
 PostgreSQL 16. All primary keys are `uuid` (`gen_random_uuid()`), so IDs aren't guessable or enumerable across tenants. All timestamps are `timestamptz` stored in UTC, with the business timezone applied only for display and for working-hours logic.
 
 ---

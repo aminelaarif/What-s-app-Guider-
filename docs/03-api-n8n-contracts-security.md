@@ -1,5 +1,7 @@
 # 03 — APIs, n8n Workflows, Payloads & Security
 
+> **Design document.** Written before and during the work; some parts were planned and never built, or changed later. For version 1.0.0 as it is, see the [API reference](api-reference.md).
+
 Covers: backend API endpoints for Module 1 (§7), n8n workflow structure and webhook contracts (§8), example payloads (§9), backend↔n8n security (§10), and the overall security and reliability strategy.
 
 ---

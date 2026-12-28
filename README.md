@@ -1,70 +1,73 @@
-# WhatsApp Business Automation Platform
+# Guider: WhatsApp automation for service businesses
 
-A multi-tenant SaaS that lets service businesses (padel clubs, restaurants, gyms, salons, hotels, real-estate agencies…) automate WhatsApp customer communication: welcome messages, menus, FAQs, keyword replies, working hours, away messages and human handoff, all managed from a web dashboard.
+**Version 1.0.0** · [What's in it](CHANGELOG.md) · [Full documentation](docs/README.md)
 
-> **Status: M11 (chat menus) and the Customers page built, per WhatsApp number; real-phone tests for M3 to M12 pending.** Next: the rest of M13 (overview, errors page, notifications). See [docs/milestones/M11-chat-menus.md](docs/milestones/M11-chat-menus.md) and [customers.md](docs/milestones/customers.md). The WhatsApp gateway now uses **Baileys** instead of whatsapp-web.js + Chromium (see `docs/milestones/baileys-switch.md`): after pulling, rebuild and scan the QR code once more for each number. The backend now uses **Prisma** for PostgreSQL (switched after M7, see `docs/milestones/prisma-switch.md`): after pulling, run `docker compose up -d --build`.
+Guider answers a business's WhatsApp customers, in their own language, and passes the chat to a person when one is needed. The business connects its WhatsApp numbers by QR code and manages everything from a web dashboard. It is made for padel clubs, restaurants, gyms, salons, hotels, agencies and similar businesses.
 
-## Stack
+![The Conversations page: a customer walks through the chat menu](docs/images/conversations-menu.png)
 
-| Layer | Technology |
+## What it does
+
+| | |
 |---|---|
-| Frontend | React + Vite + JavaScript + Tailwind CSS + Lucide icons |
-| Backend | Node.js + Express (JavaScript) |
-| Database | PostgreSQL |
-| Queues / cache | Redis (BullMQ) |
-| WhatsApp | `Baileys` (QR auth, WebSocket, **no browser**), behind a provider layer so it can be swapped for the official Cloud API. `whatsapp-web.js` + Chromium stays available as `WA_PROVIDER=wwebjs` |
-| Automation | n8n (webhooks + HTTP to backend) |
-| Infra | Docker + Docker Compose |
+| **Several WhatsApp numbers** | Each number has its own customers and chats, and can have its own settings or share them with the others |
+| **AI answers** | Google Gemini reads each message and answers from your FAQs, rules, description and opening hours. Without AI, keywords answer |
+| **Four languages** | English, French, Arabic and Tunisian (also in Latin letters: "9adeh soum?"), for customers and in the dashboard |
+| **Welcome, FAQs, keyword rules, chat menus** | Written once per language, with a "Test a message" box to try them |
+| **Orders** | The bot collects the order, your team confirms or rejects it, the customer is told |
+| **Opening hours and away messages** | Lunch breaks, holidays, evenings past midnight, and an "I'm away" switch |
+| **Team inbox** | Live conversations, takeover from the bot, assignments, and owner, admin and agent roles |
+| **Spam protection** | A customer who floods the bot is paused, and no message is lost |
 
-## Quick start (development)
+## Quick start
 
-Requirements: Docker Desktop (or Docker Engine + Compose v2).
+You need [Docker](https://docs.docker.com/get-docker/) with Compose v2, and Git.
 
 ```bash
+git clone https://github.com/aminelaarif/what-s-app-guider-.git
+cd what-s-app-guider-
 cp .env.example .env
-# Replace every "change-me" value. This fills the secrets with random values:
+
+# Fill the secrets with random values (once, before the first start)
 for k in N8N_WEBHOOK_SECRET N8N_INTERNAL_API_KEY CONTEXT_TOKEN_SECRET N8N_ENCRYPTION_KEY; do
-  sed -i.bak "s|^$k=.*|$k=$(openssl rand -hex 32)|" .env
-done
-sed -i.bak "s|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=$(openssl rand -hex 16)|; s|^REDIS_PASSWORD=.*|REDIS_PASSWORD=$(openssl rand -hex 16)|" .env
-rm .env.bak
+  sed -i.bak "s|^$k=.*|$k=$(openssl rand -hex 32)|" .env; done
+for k in POSTGRES_PASSWORD REDIS_PASSWORD; do
+  sed -i.bak "s|^$k=.*|$k=$(openssl rand -hex 16)|" .env; done
+rm -f .env.bak
 
-docker compose up --build
+docker compose up -d --build     # start everything
+./n8n/scripts/import.sh          # load the bot's workflows into n8n
 ```
 
-| What | Where |
+Open **http://localhost:5173**, create your account, then connect a number on **WhatsApp connections**. For AI answers, put a `GEMINI_API_KEY` in `.env`. Every step is explained in [Getting started](docs/getting-started.md).
+
+## Documentation
+
+| Read this | To |
 |---|---|
-| Dashboard (React) | http://localhost:5173 |
-| System status page | http://localhost:5173/status |
-| API health | http://localhost:3000/health |
-| n8n editor | http://localhost:5678 |
+| [Getting started](docs/getting-started.md) | Install it, connect a number and get a first automatic answer |
+| [User guide](docs/user-guide.md) | Use every page of the dashboard, with screenshots |
+| [Configuration](docs/configuration.md) | Look up a setting of the `.env` file |
+| [Operations](docs/operations.md) | Update, back up, restore, read logs and fix problems |
+| [How it works](docs/how-it-works.md) | Understand the parts and the path of a message |
+| [Development](docs/development.md) | Change the code, the database or the n8n workflows, and run the tests |
+| [API reference](docs/api-reference.md) | Look up an endpoint |
 
-Run the backend tests with `docker compose exec api npm test`. The full test steps for each milestone are in [docs/milestones](docs/milestones/), and ready-made API requests are in [docs/api](docs/api/).
+The design documents and the notes of each milestone are listed in the [documentation index](docs/README.md).
 
-## Architecture documents
-
-| Doc | Contents (sections of the brief) |
-|---|---|
-| [01 — System architecture](docs/01-system-architecture.md) | §1 recommended architecture and alternatives · §2 message-flow diagram · §3 responsibilities · §4 folder structures · §5 WhatsApp session management and risks · §11 multi-business session strategy |
-| [02 — Database schema](docs/02-database-schema.md) | §6 PostgreSQL tables, relationships, indexes, constraints, tenant isolation, text normalization |
-| [03 — APIs, n8n, payloads, security](docs/03-api-n8n-contracts-security.md) | §7 API endpoints (public, internal, webhooks) · §8 n8n workflows and contracts · §9 example payloads · §10 backend↔n8n security · security and reliability checklist |
-| [04 — Roadmap, decisions, migration](docs/04-roadmap-risks-migration.md) | §12 milestones with tests · §13 decisions and risks · §14 Cloud API migration |
-
-## Architecture at a glance
+## How it fits together
 
 ```
-Customer ─▶ WhatsApp ─▶ Baileys (wa-gateway)         ─▶ Redis ─▶ Express API ─▶ n8n
-Customer ◀─ WhatsApp ◀─ Baileys (wa-gateway)         ◀─ Redis ◀─ Express API ◀─ n8n
-                                                                   │
-                                          PostgreSQL ◀─────────────┤
-                                          React dashboard ◀── SSE ─┘
+Customer ◀─▶ WhatsApp ◀─▶ wa-gateway ◀─▶ Redis ◀─▶ API ◀─▶ n8n ◀─▶ Google Gemini
+                                                    │
+                                    PostgreSQL ◀────┤
+                                    Dashboard  ◀────┘
 ```
 
-- **wa-gateway** owns every WhatsApp client (one Baileys WebSocket per number, no browser) and the session files. It knows nothing about businesses or automation.
-- **Express API** owns tenants, data, security and the bridge to n8n.
-- **n8n** decides what to reply, and can only reply inside the conversation it was given.
-- **The frontend** only ever talks to the API.
+React, Vite and Tailwind CSS · Node.js and Express · PostgreSQL with Prisma · Redis with BullMQ · Baileys · n8n · Docker Compose.
 
-## Important: Baileys (like whatsapp-web.js) is unofficial
+## Before real customers use it
 
-It connects as a "linked device", speaking the same protocol as WhatsApp Web. It is not the WhatsApp Business Platform, carries a real risk of number restrictions or bans, and can break when WhatsApp changes its web app. The design keeps that risk contained and keeps a path open to the official Cloud API, per business, without rewriting automation or business logic. See [01 §5.6](docs/01-system-architecture.md#56-risks-of-whatsapp-webjs-you-must-accept-these-knowingly) and [04 §14](docs/04-roadmap-risks-migration.md#14-migration-strategy-whatsapp-webjs--whatsapp-cloud-api).
+- **The WhatsApp connection is unofficial.** Guider connects as a linked device, like WhatsApp Web, not through the WhatsApp Business Platform. WhatsApp can restrict or ban a number. Use a dedicated number, and only answer people who wrote first.
+- **The free Gemini plan is for testing.** Google may use what is sent to improve its products. Use a paid plan for real customers.
+- **Version 1 is set up for one machine you control.** It has no ready-made internet deployment (HTTPS, production images) yet. See [Known limits](CHANGELOG.md#known-limits).

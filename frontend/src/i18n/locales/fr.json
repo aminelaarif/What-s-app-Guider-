@@ -260,7 +260,6 @@
     "connectTitle": "Connectez WhatsApp pour recevoir des messages",
     "connectDescription": "Les messages envoyés au numéro de votre entreprise seront enregistrés ici automatiquement.",
     "connectCta": "Connecter WhatsApp",
-    "inboxSoon": "La boîte de réception complète, avec les réponses depuis le tableau de bord, arrive en M6.",
     "allNumbers": "Tous vos numéros WhatsApp ensemble. Ces chiffres se mettent à jour en direct.",
     "forNumber": "Uniquement le numéro {{label}} : ses propres clients et conversations."
   },
